@@ -1,0 +1,51 @@
+# Kabul kriterleri ve test planı
+
+Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan komut kaydedilir. GUI testleri gerçekten GUI açılmadan PASS olmaz. Mock veriden canlı erişim başarısı çıkarılmaz.
+
+| ID | Kabul kriteri |
+|---|---|
+| ENV-01 | VM işletim sistemi, mimari, Python ve GUI paketleri doğrulandı. |
+| ENV-02 | OS Python değiştirilmedi; onaysız sudo/paket kurulumu yok. |
+| LAB-01 | Java 11 Swing fixture derleniyor, başlıyor ve resetleniyor. |
+| LAB-02 | GTK fixture mevcutsa kaynak koddan çalışıyor. |
+| LAB-03 | Java accessibility gerçekten gözlendi veya BLOCKED nedeni açıkça yazıldı. |
+| GUI-01 | UI gerçek masaüstünde açılıyor; açık/koyu tema, panel boyutları, arama ve filtre çalışıyor. |
+| GUI-02 | 1280x720 ve mümkünse 4K/DPI davranışı doğrulandı; taşma/okunmaz metin yok. |
+| GUI-03 | Uzun capture UI'ı kilitlemiyor; iptal ve hata durumu görünür. |
+| CAP-01 | Yalnızca harness'ın başlattığı fixture seçilebiliyor. |
+| CAP-02 | Scan Window fixture'da bulunan erişilebilir nesneleri listeliyor, bulunmayanı iddia etmiyor. |
+| CAP-03 | Live Capture sekme gezinimiyle yeni fixture nesnelerini topluyor, stop çalışıyor. |
+| CAP-04 | Tekrar gezinim duplicate oluşturmaz; pencere/sekme kapsamı korunur. |
+| CAP-05 | Hidden, disabled, not-yet-discovered ve unsupported ayrılır. |
+| MOD-01 | Aynı label farklı pencerelerde/sekmede ayrı kayıttır. |
+| MOD-02 | Unicode label ve çok kelimeli seçenekler bozulmaz. |
+| MOD-03 | Bilinmeyen renk/state bilgisi false veya gerçek değer gibi sunulmaz. |
+| MOD-04 | Geçici nesne kimliği kalıcı alias olarak kullanılmaz. |
+| EXP-01 | Tekli, çoklu, pencere ve proje export önizlemesi çalışır. |
+| EXP-02 | Katalog ve Python/Jython uyumlu fixture tanımları beklenen dizine yazılır. |
+| EXP-03 | Geçerli, kararlı, çakışmasız alias; çakışmada export açıkça engellenir. |
+| EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
+| EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
+| LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
+| RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
+| RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. |
+| DOC-01 | README, environment, architecture, roadmap, offline_setup ve handoff güncel. |
+
+## Test sırası
+1. Unit: alias normalization, JSON round-trip, duplicate kontrolü, scope, export preview/diff, atomik yazım, collision.
+2. Integration: yalnızca sentetik fixture keşfi; Java/GTK backend destek matrisi ve capability sonuçları. Erişilebilirlik yoksa BLOCKED.
+3. GUI: seçme, scan, live capture, filtre, çoklu seçim, export preview, tema ve pencere boyutu; gerçek ekran gözlemi.
+4. Offline smoke: ağ bağlantısına ihtiyaç olmadan uygulama açılır ve sentetik örnek katalog dışa aktarılır.
+
+## Ek çapraz platform kriterleri
+| ID | Kabul kriteri |
+|---|---|
+| WIN-01 | Windows gerçek Qt UI ve Java fixture açılıyor; gerçek GUI kullanımı kanıtlandı. |
+| WIN-02 | Windows Qt ve Java fixture erişim desteği ayrı ayrı doğrulandı veya BLOCKED. |
+| LNX-01 | RHEL/CentOS ev VM'de aynı kaynak ağacı başlatıldı ve Qt UI gözlemlendi. |
+| LNX-02 | Linux Qt/Swing/GTK fixture desteği ayrı ayrı doğrulandı veya BLOCKED. |
+| XPL-01 | Python 3.6 ve 3.11 kaynak uyumluluğu ayrı test edildi; OS Python değiştirilmedi. |
+| XPL-02 | Her platforma özgü kurulum/başlatma ve offline manifestler mevcut. |
+| XPL-03 | Ortak sentetik katalog, Unicode, çakışma ve export çıktısı iki platformda tutarlı. |
+| XPL-04 | Mock ve gerçek erişim açıkça ayrılıyor; platforma özgü import diğer OS'yi bozmuyor. |
+| XPL-05 | Java fixture dışında proje build adımı gerektirmiyor. |
