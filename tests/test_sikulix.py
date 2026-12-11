@@ -22,10 +22,13 @@ class SikuliXProjectTests(unittest.TestCase):
     def test_project_shape_and_component_wrappers(self):
         field = observation("Name", "textbox", {"value": "Sample", "read_only": False})
         combo = observation("Profile", "combobox", {"options": ["Koyu Mod", "Köyü Mod", "Same", "Same"]})
-        hidden = observation("Description", "textbox", {"value": "", "read_only": False})
+        hidden = observation("Description", "textbox", {"value": "", "read_only": False}, "Appearance")
         hidden["availability"] = "hidden"
-        files = sikulix_project("lab_demo", [field, combo, hidden])
-        self.assertEqual(files, sikulix_project("lab_demo", [hidden, combo, field]))
+        hidden["properties"]["visible"] = property_value(False, "supported")
+        unavailable = observation("Other field", "textbox", {"value": "", "read_only": False})
+        unavailable["availability"] = "unavailable"
+        files = sikulix_project("lab_demo", [field, combo, hidden, unavailable])
+        self.assertEqual(files, sikulix_project("lab_demo", [unavailable, hidden, combo, field]))
         for path, content in files.items():
             if path.suffix == ".py":
                 ast.parse(content.decode("utf-8"))
@@ -42,12 +45,14 @@ class SikuliXProjectTests(unittest.TestCase):
         self.assertIn(b"def read_" + field_alias, files[generated])
         self.assertIn(b"def clear_" + field_alias, files[generated])
         self.assertIn(b"def set_text_" + field_alias, files[generated])
-        self.assertNotIn(b"def set_text_" + hidden["alias"].encode("ascii"), files[generated])
+        self.assertIn(b"def set_text_" + hidden["alias"].encode("ascii"), files[generated])
+        self.assertNotIn(b"def set_text_" + unavailable["alias"].encode("ascii"), files[generated])
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory)
             Preview(destination, files, create_only=(library,)).write()
             catalog = Catalog.load(destination / generated.parent / "components.json")
-            self.assertEqual({row["alias"] for row in catalog.records}, {field["alias"], combo["alias"], hidden["alias"]})
+            self.assertEqual({row["alias"] for row in catalog.records},
+                             {field["alias"], combo["alias"], hidden["alias"], unavailable["alias"]})
 
     def test_dispatch_scopes_arguments_and_named_cells(self):
         record = observation("Inventory", "table", {

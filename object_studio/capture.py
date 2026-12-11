@@ -123,13 +123,15 @@ def available_actions(session, record):
     return record_actions(record)
 
 
-def record_actions(record):
+def record_actions(record, with_tab_navigation=False):
     """Return the operations evidenced by a captured Qt or Swing record."""
-    if (record["fixture"] not in ("qt", "swing") or record.get("ambiguous")
-            or record["availability"] != "observed"):
+    if record["fixture"] not in ("qt", "swing") or record.get("ambiguous"):
         return ()
+    tab = record["tab"].split(" › ", 1)[0]
+    hidden_tab = (with_tab_navigation and record["availability"] == "hidden"
+                  and record["window"] == "Settings Window" and tab in FIXTURE_TABS[record["fixture"]])
     props = record["properties"]
-    if props.get("visible", {}).get("value") is not True:
+    if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
         return ()
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in ("value", "selected", "selection", "options", "cells")) else ()
@@ -331,6 +333,22 @@ def pair_labels(raw, observations, source):
     return [(index, item) for index, item in observations if index not in removed]
 
 
+def collection_bounds(raw, index):
+    """Clip virtual Java collection bounds to the exposed viewport and window."""
+    bounds = raw[index].get("rect")
+    parent = raw[index]["parent"]
+    while bounds and parent >= 0:
+        container = raw[parent]
+        clip = container.get("rect")
+        if clip and (parent == 0 or container["role"].lower() == "viewport"):
+            x, y, width, height = bounds
+            left, top = max(x, clip[0]), max(y, clip[1])
+            right, bottom = min(x + width, clip[0] + clip[2]), min(y + height, clip[1] + clip[3])
+            bounds = [left, top, right - left, bottom - top] if right > left and bottom > top else None
+        parent = container["parent"]
+    return bounds
+
+
 def normalize(raw, fixture, window, source):
     tabs = FIXTURE_TABS[fixture]
     positions = tab_positions(raw)
@@ -414,6 +432,8 @@ def normalize(raw, fixture, window, source):
             role = "textbox"
         item = dict(row, role=role, window=window.split(" · ")[0], tab=tab, panel=panel, tab_path=path,
                     ancestors=ancestors, fixture_key=row.get("key", ""), properties=props)
+        if "Java" in source and visible and role in ("list", "table"):
+            item["rect"] = collection_bounds(raw, index)
         observations.append((index, item))
 
     results = []

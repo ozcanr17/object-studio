@@ -78,7 +78,8 @@ def exercise(kind):
             session.select(target, options[-1])
             assert options[-1] in session.read_property(target, "selection")
         table = component(session, "Inventory Table", "table", "Lists")
-        assert session.cell(table, 39, 3) == "200"
+        bounds = session.window_region("Settings Window")
+        assert session.cell(table, 39, 3, region=bounds) == "200"
         session.open_tab(u"Advanced › Defaults")
         assert session.read_property(component(session, "Mode", "textbox", u"Advanced › Defaults"), "value") == "Defaults"
     print("PASS " + kind + " · write, read, clear, button, checkbox, radio, toggle, secondary, number, date, combo, list, cell, nested tab, region guard, lookup timeout and window bounds")

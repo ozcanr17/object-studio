@@ -97,7 +97,7 @@ def sikulix_project(project_name, records):
         raise ValueError("SikuliX projesi yerel Qt ve Swing örnek pencereleri için üretilebilir.")
     components = {}
     for row in records:
-        actions = list(record_actions(row))
+        actions = list(record_actions(row, with_tab_navigation=True))
         if "read" in actions and row["role"] == "table" and row["properties"].get("cells", {}).get("status") == "supported":
             actions.append("cell")
         components[row["alias"]] = {field: row[field] for field in ("label", "locator", "source")}
