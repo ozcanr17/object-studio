@@ -4,6 +4,7 @@ import unittest
 
 from object_studio.catalog import Catalog, key, observed, property_value
 from object_studio.capture import normalize
+from object_studio.colors import color_family
 from object_studio.export import Preview
 from object_studio.objects import load_objects, objects_file
 
@@ -19,6 +20,21 @@ def sample():
 
 
 class ObjectExportTests(unittest.TestCase):
+    def test_color_families_preserve_raw_observation(self):
+        cases = {"#16734e": "Yeşil", "#a52336": "Kırmızı", "#ffa347": "Turuncu",
+                 "#f3d24a": "Sarı", "#808080": "Gri", "#0c0b0a": "Siyah", "#fafafa": "Beyaz",
+                 "#2862b5": "Mavi", "#8539a5": "Mor", "#996633": "Kahverengi"}
+        for value, family in cases.items():
+            with self.subTest(value=value):
+                self.assertEqual(color_family(value), family)
+        self.assertIsNone(color_family("#80ff0000"))
+        widget = sample()
+        widget["properties"]["background"] = property_value("#ffa347", "supported", "Fixture")
+        legacy = {"format": "object-studio-fixtures", "schema": 1, "components": [widget]}
+        props = Catalog.from_document(legacy).records[0]["properties"]
+        self.assertEqual(props["background"], property_value("#ffa347", "supported", "Fixture"))
+        self.assertEqual(props["background_family"]["value"], "Turuncu")
+
     def test_one_data_module_preserves_dynamic_fields_and_blank_source_label(self):
         record = sample()
         record["display_label"] = "Özel alan"

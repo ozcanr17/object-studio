@@ -8,9 +8,18 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Canlı Tarama** ile pencereyi seçin veya **Tıklayarak Seç** ile bir bileşen alın. **Tara** anlık görüntü alır. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlenen süreyle sarı çerçeveyle işaretler. **Dışa Aktar…** → **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
+Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Canlı Tarama** ile pencereyi seçin veya **Tıklayarak Seç** ile tek bir bileşen ekleyin. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlenen süreyle sarı çerçeveyle işaretler. **Dışa Aktar…** → **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
 
-## Güncel teslim · Canlı liste ve doğrulama
+## Güncel teslim · Kompakt Inspector
+
+- Python adı düzenlenince onay ve vazgeçme simgeleri açılır. Başka bileşene geçip geri dönüldüğünde taslak görülebilir. Kopyalama onaylanan adı panoya alır. Tabloda F2 ve Python adı hücresine çift tıklama aynı düzenleyiciyi açar. [Simgeli ad düzenleme](../.evidence/windows-compact-alias-draft.png)
+- Bileşenler ve diğer üst sekmeler, gövde yazısı ve form kontrolleri daha kompakt ölçüler kullanır. Alt durum çubuğunun yüksekliği 30 mantıksal pikseldir.
+- Tıklayarak Seç kapsamındaki pencere, kullanıcı tıklayana kadar odak değiştirmez. İlk tıklama bileşeni ekler. Tekrar tıklama aynı kaydı seçer. Canlı erişim proje sahibinin sentetik örnek oturumlarıyla sınırlıdır.
+- Okunabilen sRGB renkler, ayrı bir yaklaşık renk ailesi alanıyla dışa aktarılır. Inspector renk örneğini, aileyi ve hex değeri bir arada gösterir. [Renk görünümü](../.evidence/windows-compact-color-families.png) · [Nesne alanları](objects_format.md)
+- Windows’ta Qt ve Swing ile tam masaüstü testi ve %150 ölçek testi geçti. 84 bileşenli dışa aktarımda renk ailesi doğrulandı. CPython 3.6 ve 3.11’de 13 birim test geçti. [Windows günlüğü](../.evidence/windows-compact-inspector.log) · [%150 ölçek](../.evidence/windows-compact-inspector-150.log)
+
+## Önceki teslim · Canlı liste ve doğrulama
+
 
 - Qt ve Swing renk örnekleri aynı erişilebilir adı koruyarak beş ön plan ve arka plan çifti arasında geçiş yapar. Inspector **Özellikler** sekmesinde kaynak, hex değer ve renk örneği görünür. Renk şeması kendi başına etkinlik veya Apply kanıtı sayılmaz.
 - Sentetik Qt/Swing General sekmesindeki Name alanı, aynı penceredeki salt okunur Status bilgisinden doğrulanır. `confirmed`, bildirilen son uygulanmış değerin düzenleyicideki değerle eşleştiğini gösterir. `pending` farklı taslak, `unconfirmed` ilk onay öncesi anlamına gelir. Bu kanıtı sağlayan bir okuma yoksa doğrulama bilinmiyor olarak ele alınır.

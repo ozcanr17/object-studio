@@ -19,6 +19,8 @@ Object Studio seçilen kapsamı `<proje>_objects.sikuli/<proje>_objects.py` dosy
 
 `status` ile `value` birlikte değerlendirilir. `supported` durumunda boş metin, boş liste ve `False` geçerli değerlerdir. `unsupported` sağlayıcının alanı sunmadığını, `unavailable` okumanın tamamlanamadığını ve `unknown` bilginin doğrulanamadığını belirtir. Eski kayıtlarda veya farklı sağlayıcılarda bazı anahtarlar bulunmayabilir.
 
+Desteklenen `#RRGGBB` renklerde `foreground_family`, `background_family` ve `border_family` alanları, rengin yaklaşık Türkçe adını taşır. Hex değer ve özgün kaynağı kendi alanında durur. Renk ailesi görsel sınıflandırmadır. Etkinlik veya Apply durumu kendi kanıt alanlarından okunur.
+
 Ağaç yolu, PID, pencere tutamacı, çalışma kimliği ve koordinatlar anlık teşhis verileridir. Tüketici pencere, sekme, grup ve rolü karşılaştırmalı, eşleşme tekilse kullanmalıdır. Kimlik adaylarını yeniden açılan örnek oturumlarında ölçün. Anlık tekil eşleşme, oturumlar arasında kararlılık kanıtı sağlamaz. Sağlayıcı ilişkisi varsa `caption_method` bunu belirtir. Yakınlık çıkarımı aynı kapsayıcıdaki tek bir alan çiftiyle sınırlıdır.
 
 Windows UI Automation bildirilen özellikleri çalışma anında sorgular. Java Access Bridge ve AT-SPI farklı alan kümeleri sunar. Qt modelinden tamamlanan tablo ve liste değerlerinin kaynağı ayrıdır. Katalog, daha önce taranan gizli ve erişilemeyen kayıtları durumlarıyla saklar. Açılmamış veya erişilebilirlik ağacında temsil edilmeyen bileşenler için gözlem oluşmaz. [UI Automation özellikleri](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-properties-for-clients) · [AT-SPI nesne arayüzü](https://gnome.pages.gitlab.gnome.org/at-spi2-core/devel-docs/doc-org.a11y.atspi.Accessible.html)

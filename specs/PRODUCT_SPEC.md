@@ -8,8 +8,8 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 ## 2. Arayüz / UI-UX
 - Modern, sakin, profesyonel masaüstü görünümü; açık/koyu tema, okunabilir font, dengeli boşluk, yüksek kontrast, 4K ve DPI ölçekleme; 1280x720'de de erişilebilir temel işlemler.
 - Türkçe ana görünümün solunda pencere, sekme ve bileşen ağacı, sağında seçili bileşenin Inspector verileri bulunur. İsteğe bağlı tablo görünümü etiket, tür, pencere, sekme, grup, Python adı ve durumu ayrı sütunlarda gösterir. Arama, tür filtresi ve çoklu seçim desteklenir. Katalog açma, çalışan bir örnek gerektirmez.
-- Üst bölüm örnek açma, pencereyi tarama, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Canlı tarama hedefi, açık örnek pencereye tıklanarak seçilir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
-- Python adı hücreden düzenlenebilir. İsteğe bağlı Ayrıntılar panelinde etiket, rol, sınıf, değer, etkinlik, görünürlük, seçim, renk bilgisi, liste seçenekleri ve teknik seçici bulunur. Özelliklerin kaynağı ve sınırları gösterilir.
+- Üst bölüm örnek açma, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Hedef, açık örnek pencereye tıklanarak seçilir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
+- Python adı Ayrıntılar panelindeki onay ve vazgeçme simgeleriyle düzenlenir. Tablodaki ad hücresine çift tıklamak aynı düzenleyiciyi açar. Ayrıntılar panelinde etiket, rol, sınıf, değer, etkinlik, görünürlük, seçim, renk bilgisi, liste seçenekleri ve teknik seçici bulunur. Özelliklerin kaynağı ve sınırları gösterilir.
 - Kod, katalog, dosya değişiklikleri ve proje önizlemesi Dışa Aktar sayfasındadır. Yakalama günlüğü ve uyarılar İşlem Geçmişi sayfasındadır. Alt satırlar aktif erişilebilirlik kaynağını, kayıt ve seçim sayılarını, katalog uyarılarını ve tarama durumunu bildirir.
 - Türkçe araç ipuçları, F1 ile açılabilen çevrimdışı Yardım sayfası, klavye kısayolları, tarama ilerlemesi ve iptal bulunur. Tablo sütunları ve tema tercihleri yerel saklanabilir.
 - Inspector yalnız harness'ın başlattığı Qt ve Swing örneklerinde gözlemlenen bileşen için geçerli işlemleri gösterir. Metin değiştirme, tıklama ve seçenek seçme sonrasında değerler ile açık pencereler yeniden okunur. Ayrıntı sekmeleri bileşenin verisine göre açılır. Pencere ve sekme katalog adları otomatik Python adlarını günceller.
@@ -19,8 +19,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 - Seçim, pencere veya tüm katalog `<proje>_objects.sikuli/<proje>_objects.py` içinde veri olarak yazılır. Sağlayıcının gözlenen alanları, hiyerarşi yolu ve anlık adres bilgisi ortak kayıtla birlikte korunur. Dışa aktarma önizleme, diff ve onay üzerinden ilerler.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
-- Pick Element: fixture'ın seçili bileşeninin inceleme görünümü; kapsam dışı pencereye geçildiğinde yakalamayı durdur.
-- Scan Window: fixture'ın erişilebilir tüm mevcut bileşenlerini tek işlemde listele. Henüz yaratılmamış lazy tab bileşenlerine erişim garantisi yok.
+- Pick Element, açık fixture’da tıklanan bileşeni ilk seferde kataloğa ekler. Aynı teknik seçiciyle daha önce eklenen kayıt seçilir. Kapsam dışı pencereye geçilirse yakalama durur.
 - Live Capture: kullanıcı fixture sekmelerini ve menülerini gezinirken erişilebilirlik değişikliklerini doğrudan kataloğa ekle. Durdurulduğunda bulunan kayıtlar listede kalır ve günlüğe yazılır. Yinelenen kayıtları ayıkla. Hidden, visible, not-yet-discovered ve unavailable ayrı.
 - Compare/Merge: yeni snapshot ile katalog arasındaki farkı göster; alias ve elle düzenlenen açıklamaları koru.
 

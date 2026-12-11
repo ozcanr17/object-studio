@@ -13,7 +13,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | GUI-02 | 1280x720 ve mümkünse 4K/DPI davranışı doğrulandı; taşma/okunmaz metin yok. |
 | GUI-03 | Uzun capture UI'ı kilitlemiyor; iptal ve hata durumu görünür. |
 | CAP-01 | Yalnızca harness'ın başlattığı fixture seçilebiliyor. |
-| CAP-02 | Scan Window fixture'da bulunan erişilebilir nesneleri listeliyor, bulunmayanı iddia etmiyor. |
+| CAP-02 | Canlı tarama, örneğin erişilebilirlik ağacında bulunan bileşenleri listeler. Tıklayarak Seç, tıklanan tek bileşeni ekler veya kaydını seçer. |
 | CAP-03 | Live Capture sekme gezinimiyle yeni fixture nesnelerini topluyor, stop çalışıyor. |
 | CAP-04 | Tekrar gezinim duplicate oluşturmaz; pencere/sekme kapsamı korunur. |
 | CAP-05 | Hidden, disabled, not-yet-discovered ve unsupported ayrılır. |

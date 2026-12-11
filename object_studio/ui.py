@@ -12,7 +12,7 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
+from .catalog import COLORS, Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
 from .export import Preview
 from .objects import load_objects, objects_file, project_name
 from .typography import Typography
@@ -34,7 +34,7 @@ LIGHT = {
 TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "gtk": "GTK örnek uygulaması"}
 COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
 ALIAS_COLUMN = COLUMNS.index("Python adı")
-ALIAS_HINT = "Üretilen kodda kullanılacak adı çift tıklayarak veya F2 ile düzenleyin."
+ALIAS_HINT = "Python adını ayrıntılarda düzenlemek için çift tıklayın veya F2’ye basın."
 ACTION_TITLES = {
     "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
     "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
@@ -65,10 +65,10 @@ def stylesheet(theme):
         QTableWidget {{ background:{surface}; alternate-background-color:{stripe}; }}
         QTableWidget::item {{ padding:0 7px; border-bottom:1px solid {app}; }}
         QTableWidget::item:selected {{ background:{selection}; color:{text}; }}
-        QTableWidget QHeaderView::section {{ background:{input}; padding:8px;
+        QTableWidget QHeaderView::section {{ background:{input}; padding:5px 7px;
             border-right:1px solid {border}; border-bottom:1px solid {border}; font-weight:600; }}
         QTextBrowser#help {{ border:0; background:{surface}; }}
-        QLineEdit, QComboBox {{ padding:4px 9px; min-height:{control_height}px; }}
+        QLineEdit, QComboBox {{ padding:3px 8px; min-height:{control_height}px; }}
         QComboBox {{ padding-right:28px; }}
         QComboBox::drop-down {{ subcontrol-origin:padding; subcontrol-position:top right;
                                width:26px; border:none; background:transparent; }}
@@ -84,6 +84,7 @@ def stylesheet(theme):
         QPushButton {{ background:{surface}; border:1px solid {border}; border-radius:5px;
                        padding:2px 7px; min-height:{button_height}px; font-weight:600; }}
         QPushButton:hover, QToolButton:hover {{ background:{hover}; }}
+        QPushButton#aliasIcon {{ padding:0; min-height:25px; }}
         QPushButton#captionButton, QPushButton#captionClose {{ background:transparent; border-radius:6px;
                                                                border:0; min-height:30px; padding:0; }}
         QPushButton#captionButton:hover {{ background:{hover}; }}
@@ -104,7 +105,9 @@ def stylesheet(theme):
         QTabWidget::pane {{ border:1px solid {border}; background:{surface}; }}
         QTabWidget#workspace::pane {{ border:0; background:{app}; }}
         QTabWidget#inspector::pane {{ border:0; background:{surface}; }}
-        QTabBar::tab {{ background:{input}; color:{muted}; padding:6px 12px; margin-right:2px; }}
+        QTabBar::tab {{ background:{input}; color:{muted}; padding:4px 9px; margin-right:2px;
+                       font-size:{tab_size}px; }}
+        QTabWidget#workspace > QTabBar::tab {{ padding:3px 9px; }}
         QTabBar::tab:selected {{ background:{surface}; color:{text}; border-bottom:2px solid {accent}; }}
         QSplitter::handle {{ background:{app}; }}
         QScrollArea {{ border:0; }}
@@ -463,6 +466,7 @@ class Studio(W.QMainWindow):
         self.pick_for_live = False
         self.pick_point = None
         self.active_record = None
+        self.alias_drafts = {}
         self.highlight = Highlight(self)
         self.source = "Örnek uygulama kapalı"
         self.preview = None
@@ -495,6 +499,7 @@ class Studio(W.QMainWindow):
             self.pages.addTab(page, name)
         layer.addWidget(self.pages, 1)
         self.statusBar().setSizeGripEnabled(True)
+        self.statusBar().setMinimumHeight(30)
         self.status_activity = W.QStackedWidget()
         self.status_activity.setFixedSize(32, 12)
         self.status_activity.addWidget(W.QWidget())
@@ -510,7 +515,7 @@ class Studio(W.QMainWindow):
         self.live_timer.timeout.connect(self.live_tick)
         self.pick_timer = C.QTimer(self, interval=35)
         self.pick_timer.timeout.connect(self.pick_tick)
-        for keys, action in [("Ctrl+P", self.arm_pick), ("Ctrl+R", self.scan_window),
+        for keys, action in [("Ctrl+P", self.arm_pick),
                              ("Ctrl+L", self.toggle_live), ("Esc", self.cancel),
                              ("Ctrl+F", self.focus_search), ("Ctrl+E", self.prepare_selected),
                              ("F1", self.show_help)]:
@@ -617,11 +622,11 @@ class Studio(W.QMainWindow):
         self.fixture.setToolTip("Bileşenlerini görmek istediğiniz yerel örnek uygulamayı seçin.")
         self.fixture.currentIndexChanged.connect(self.fixture_changed)
         self.launch = button("Örneği Aç", self.launch_fixture, "Seçilen örnek uygulamayı yeni bir pencerede başlatın.")
-        self.scan_button = button("Tara", self.scan_window, "Açık pencerenin anlık görüntüsünü alın. Ctrl+R")
-        self.pick_button = button("Tıklayarak Seç", self.arm_pick, "Örnek pencerede tıkladığınız tek bileşeni bulun. Ctrl+P")
+        self.pick_button = button("Tıklayarak Seç", self.arm_pick,
+                                  "Açık örnekte tıkladığınız bileşeni kataloğa ekleyin veya seçin. Ctrl+P")
         self.live_button = button("Canlı Tarama", self.toggle_live,
                                   "Örnek pencereye tıklayın, ardından sekmeler ve açılan pencerelerde gezinin. Ctrl+L", True)
-        for widget in (self.fixture, self.launch, self.scan_button, self.pick_button, self.live_button):
+        for widget in (self.fixture, self.launch, self.pick_button, self.live_button):
             capture_bar.addWidget(widget)
         capture_bar.addStretch()
         layout.addLayout(capture_bar)
@@ -681,7 +686,7 @@ class Studio(W.QMainWindow):
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
-        self.table.setEditTriggers(W.QAbstractItemView.DoubleClicked | W.QAbstractItemView.EditKeyPressed)
+        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.verticalHeader().hide()
@@ -701,9 +706,8 @@ class Studio(W.QMainWindow):
         self.table.sortItems(-1, C.Qt.AscendingOrder)
         self.table.itemSelectionChanged.connect(self.selection_changed)
         self.table.currentCellChanged.connect(self.selection_changed)
-        self.table.itemChanged.connect(self.edit_table_alias)
         self.table.cellDoubleClicked.connect(self.show_row_details)
-        W.QShortcut(G.QKeySequence("F2"), self.table, activated=self.start_alias_edit)
+        W.QShortcut(G.QKeySequence("F2"), self.table, activated=self.focus_alias)
 
         self.empty = W.QFrame(objectName="empty")
         empty_layout = W.QVBoxLayout(self.empty)
@@ -781,11 +785,16 @@ class Studio(W.QMainWindow):
         self.alias = W.QLineEdit(placeholderText="Python adı", objectName="alias")
         self.alias.setAccessibleName("Python adı")
         self.alias.setToolTip("Bileşenin üretilen kodda kullanılacak adı.")
-        self.alias.textEdited.connect(self.edit_record)
+        self.alias.textEdited.connect(self.edit_alias_draft)
+        self.alias.returnPressed.connect(self.apply_alias)
+        self.alias.installEventFilter(self)
         alias_row = W.QHBoxLayout()
         alias_row.addWidget(self.alias, 1)
-        self.copy_alias_button = button("Adı Kopyala", self.copy_alias, "Python adını panoya kopyala.")
-        alias_row.addWidget(self.copy_alias_button)
+        self.copy_alias_button = self.alias_icon("Python adını kopyala", self.copy_alias)
+        self.apply_alias_button = self.alias_icon("Adı uygula", self.apply_alias)
+        self.discard_alias_button = self.alias_icon("Değişiklikten vazgeç", self.discard_alias)
+        for control in (self.copy_alias_button, self.apply_alias_button, self.discard_alias_button):
+            alias_row.addWidget(control)
         self.reveal_button = button("Göster", self.reveal_window,
                                     "Açık örnek penceredeki bileşeni sarı çerçeveyle gösterin. Süreyi Ayarlar’dan değiştirin.")
         alias_row.addWidget(self.reveal_button)
@@ -876,6 +885,15 @@ class Studio(W.QMainWindow):
         layout.addWidget(self.inspector, 1)
         return frame
 
+    @staticmethod
+    def alias_icon(name, handler):
+        control = button("", handler, name)
+        control.setObjectName("aliasIcon")
+        control.setAccessibleName(name)
+        control.setFixedSize(28, 25)
+        control.setIconSize(C.QSize(15, 15))
+        return control
+
     def build_output(self):
         frame, layout = panel()
         top = W.QHBoxLayout()
@@ -951,19 +969,23 @@ class Studio(W.QMainWindow):
             palette.setColor(role, G.QColor(theme[color]))
         W.QApplication.instance().setPalette(palette)
         font = self.typography.font(self.font_family, self.font_style, self.font_size)
+        font_px = self.font_size + 1
+        font.setPixelSize(font_px)
         W.QApplication.instance().setFont(font)
         chevron = ASSETS / "chrome" / ("chevron-dark.svg" if self.dark else "chevron-light.svg")
-        font_px = round(self.font_size * self.logicalDpiY() / 72)
         self.setStyleSheet(stylesheet(dict(theme, font_size=font_px,
-                                           title_size=font_px + 6, tree_height=font_px + 15,
-                                           heading_size=font_px + 1, component_size=font_px + 10,
-                                           chip_size=max(11, font_px - 2),
+                                           title_size=font_px + 6, tree_height=font_px + 11,
+                                           heading_size=font_px + 1, component_size=font_px + 9,
+                                           chip_size=max(10, font_px - 2), tab_size=max(10, font_px - 1),
                                            chevron=chevron.as_posix(),
-                                           control_height=max(19, font_px + 4),
-                                           button_height=max(19, font_px + 3))))
+                                           control_height=max(17, font_px + 3),
+                                           button_height=max(17, font_px + 2))))
         for action, tool in self.action_tools.items():
             tool.setIcon(material_icon(action, theme["text"]))
         self.action_header.arrange()
+        self.copy_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "copy.svg", theme["text"]))
+        self.apply_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "confirm.svg", theme["accent"]))
+        self.discard_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "close.svg", theme["text"]))
         self.settings_button.setIcon(material_icon("settings", theme["text"]))
         self.open_button.setIcon(tinted_icon(ASSETS / "chrome" / "folder.svg", theme["text"]))
         next_theme = "Açık Tema" if self.dark else "Koyu Tema"
@@ -974,9 +996,9 @@ class Studio(W.QMainWindow):
         self.progress.color = G.QColor(theme["accent"])
         self.progress.update()
         self.update_caption_icons(theme)
-        self.action_text.setFixedHeight(max(47, self.font_size * 2 + 10))
-        self.table.verticalHeader().setDefaultSectionSize(self.font_size + 17)
-        self.cells.verticalHeader().setDefaultSectionSize(self.font_size + 17)
+        self.action_text.setFixedHeight(max(39, font_px * 2 + 8))
+        self.table.verticalHeader().setDefaultSectionSize(font_px + 12)
+        self.cells.verticalHeader().setDefaultSectionSize(font_px + 12)
         self.navigation.resizeColumnToContents(1)
         self.help_text.document().setDefaultStyleSheet(
             "p {{ color:{text}; line-height:136%; }} h2 {{ color:{text}; font-size:21px; }}"
@@ -1090,8 +1112,10 @@ class Studio(W.QMainWindow):
         card.addWidget(preview)
 
         def preview_font():
-            preview.setFont(self.typography.font(family.currentText(), face.currentText(), size.value()))
-            preview.setStyleSheet("font-size:{}pt;".format(size.value()))
+            font = self.typography.font(family.currentText(), face.currentText(), size.value())
+            font.setPixelSize(size.value() + 1)
+            preview.setFont(font)
+            preview.setStyleSheet("font-size:{}px;".format(size.value() + 1))
 
         def update_faces():
             face.blockSignals(True)
@@ -1172,7 +1196,9 @@ class Studio(W.QMainWindow):
             self.details_button.setText("Ayrıntıları Gizle")
 
     def show_row_details(self, row, column):
-        if column != ALIAS_COLUMN and self.details.isHidden():
+        if column == ALIAS_COLUMN:
+            self.focus_alias()
+        elif self.details.isHidden():
             self.toggle_details()
 
     def controls(self):
@@ -1182,17 +1208,15 @@ class Studio(W.QMainWindow):
         self.status_activity.setCurrentIndex(int(self.job is not None))
         self.fixture.setEnabled(not busy and editing)
         self.launch.setEnabled(not busy and editing)
-        for widget in (self.pick_button, self.scan_button):
-            widget.setEnabled(session and not busy and editing)
+        self.pick_button.setEnabled(session and not busy and editing)
         self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
         self.live_button.setText("Taramayı Durdur" if self.live else
                                  "Seçimi İptal Et" if self.pick_armed else "Canlı Tarama")
-        self.alias.setEnabled(editing and self.active_record is not None)
+        self.alias.setEnabled(editing and not busy and self.active_record is not None)
         self.description.setEnabled(editing and self.active_record is not None)
-        self.table.setEditTriggers((W.QAbstractItemView.DoubleClicked | W.QAbstractItemView.EditKeyPressed)
-                                   if editing else W.QAbstractItemView.NoEditTriggers)
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
+        self.update_alias_controls()
         self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
                                           and not self.active_record.get("ambiguous")
                                           and self.active_record["fixture"] == self.session.kind))
@@ -1239,7 +1263,7 @@ class Studio(W.QMainWindow):
             self.active_title = self.session.titles[0]
             self.source = "Tarama bekleniyor"
             self.open_tabs.clear()
-            self.notify("Örnek açıldı. Bileşenleri listelemek için Tara’ya basın.", True)
+            self.notify("Örnek açıldı. Canlı Tarama’yı başlatın veya tıklayarak bir bileşen ekleyin.", True)
             self.rebuild()
         except (RuntimeError, OSError) as error:
             self.report(str(error))
@@ -1254,11 +1278,6 @@ class Studio(W.QMainWindow):
         self.open_tabs.clear()
         self.rebuild()
         self.controls()
-
-    def scan_window(self):
-        if self.session and not self.job and not self.live and not self.pick_armed:
-            self.pages.setCurrentWidget(self.components_page)
-            self.run_scan(self.active_title)
 
     def run_scan(self, title=None, live_scope=None):
         self.job = ScanJob(self.session, title, live_scope=live_scope)
@@ -1296,14 +1315,17 @@ class Studio(W.QMainWindow):
                 matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
                 if len(matches) != 1:
                     raise ValueError("Seçici birden fazla bileşenle eşleşiyor. Ayırt etmek için pencereyi tarayın.")
+                known = any(key(row) == key(record) and not row.get("ambiguous") for row in self.catalog.records)
                 self.catalog, _ = self.catalog.merge([record], record["fixture"], record["window"])
+                self.clear_export()
                 self.search.clear()
                 self.role.setCurrentIndex(0)
                 self.rebuild()
                 self.select_key(key(record))
                 if self.active_record and self.details.isHidden():
                     self.toggle_details()
-                self.notify("Bileşen seçildi · {}".format(record["label"] or ROLES.get(record["role"], record["role"])), True)
+                self.notify("{} · {}".format("Bileşen seçildi" if known else "Bileşen eklendi",
+                                             self.component_name(record)), True)
             except ValueError as error:
                 self.report(str(error))
         else:
@@ -1382,9 +1404,6 @@ class Studio(W.QMainWindow):
             self.pick_has_fixture = False
             self.pick_armed = True
             self.pages.setCurrentWidget(self.components_page)
-            title = self.session.titles[0] if for_live else self.active_title
-            if title:
-                platform.show_window(self.session, title)
             self.pick_for_live = for_live
             self.notify("Canlı tarama için örnek pencereye tıklayın. İptal etmek için Esc’ye basın."
                         if for_live else "Örnek penceredeki bileşene tıklayın. İptal etmek için Esc’ye basın.")
@@ -1404,7 +1423,7 @@ class Studio(W.QMainWindow):
                     self.cancel()
                     return
                 self.pick_has_fixture = True
-            elif self.pick_has_fixture or foreground != self.pick_foreground:
+            elif self.pick_has_fixture or (not pressed and foreground != self.pick_foreground):
                 self.cancel()
                 return
             if pressed and not self.pick_pressed:
@@ -1513,11 +1532,8 @@ class Studio(W.QMainWindow):
             for column, value in enumerate(self.row_text(record, all_fixtures)):
                 item = W.QTableWidgetItem(value)
                 item.setData(C.Qt.UserRole, index)
-                if column == ALIAS_COLUMN:
-                    item.setToolTip(summary_alias(value))
-                else:
-                    item.setToolTip(value)
-                    item.setFlags(item.flags() & ~C.Qt.ItemIsEditable)
+                item.setToolTip(summary_alias(value) if column == ALIAS_COLUMN else value)
+                item.setFlags(item.flags() & ~C.Qt.ItemIsEditable)
                 self.table.setItem(index, column, item)
         self.table.setSortingEnabled(True)
         model = self.table.selectionModel()
@@ -1539,7 +1555,7 @@ class Studio(W.QMainWindow):
             if query or role:
                 title, message = "Eşleşen bileşen yok", "Aramayı temizleyin veya tür filtresini değiştirin."
             elif self.session:
-                title, message = "Bu örnek henüz taranmadı", "Tara düğmesiyle bileşenleri listeleyin."
+                title, message = "Bu örnek henüz taranmadı", "Canlı Tarama’yı başlatın veya tıklayarak bir bileşen ekleyin."
             elif self.catalog.records:
                 title, message = "Bu örnek için kayıt yok", "Tüm örnekleri göster seçeneğiyle katalogdaki diğer bileşenlere bakın."
             else:
@@ -1746,7 +1762,7 @@ class Studio(W.QMainWindow):
         self.sync_navigation_selection()
         self.properties.clear()
         self.options.clear()
-        self.alias.setText(record["alias"] if record else "")
+        self.alias.setText(self.alias_drafts.get(self.alias_draft_key(), record["alias"]) if record else "")
         self.description.setText(record["description"] if record else "")
         selector = {}
         if record:
@@ -1757,8 +1773,10 @@ class Studio(W.QMainWindow):
         self.detail_title.setText(self.component_name(record) if record else "Bir bileşen seçin")
         self.breadcrumb.setText(" › ".join(filter(None, (scope_title(record), display_tab(record), record["panel"])))
                                 if record else "")
+        self.breadcrumb.setVisible(bool(self.breadcrumb.text()))
         self.detail_status.setText("{}  ·  {}".format(ROLES.get(record["role"], record["role"]),
                                                        self.row_text(record, False)[-1]) if record else "")
+        self.detail_status.setVisible(record is not None)
         self.summary_text.setText(self.read_feedback(record, summary=True) if record else
                                   "Taranan bileşenlerin verileri burada görünür.")
         if record:
@@ -1790,10 +1808,12 @@ class Studio(W.QMainWindow):
                     source = props[field].get("source", "")
                     item = W.QTreeWidgetItem(self.properties, [name, value])
                     item.setToolTip(1, "{} · {}".format(value, SOURCES.get(source, source)) if source else value)
-                    if field in ("foreground", "background", "border") and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                    family = props.get(field + "_family", {}) if field in COLORS else {}
+                    if family.get("status") == "supported" and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
                         swatch = G.QPixmap(12, 12)
                         swatch.fill(G.QColor(value))
                         item.setIcon(1, G.QIcon(swatch))
+                        item.setText(1, "{} · {}".format(family["value"], value))
             observation = record.get("observation", {})
             native = observation.get("provider_properties", {})
             if native:
@@ -1999,6 +2019,16 @@ class Studio(W.QMainWindow):
             self.alias.setFocus()
             self.alias.selectAll()
 
+    def eventFilter(self, watched, event):
+        if (watched is getattr(self, "alias", None)
+                and event.type() in (C.QEvent.KeyPress, C.QEvent.ShortcutOverride)
+                and event.key() == C.Qt.Key_Escape and self.alias_draft_key() in self.alias_drafts):
+            event.accept()
+            if event.type() == C.QEvent.KeyPress:
+                self.discard_alias()
+            return True
+        return super().eventFilter(watched, event)
+
     def reset_order(self):
         self.table.sortItems(-1, C.Qt.AscendingOrder)
         self.rebuild()
@@ -2085,43 +2115,62 @@ class Studio(W.QMainWindow):
         W.QApplication.clipboard().setText(payload)
         self.notify("{} panoya kopyalandı.".format(kind.upper()))
 
-    def start_alias_edit(self):
-        row = self.table.currentRow()
-        if row >= 0 and self.table.editTriggers() != W.QAbstractItemView.NoEditTriggers:
-            self.table.setCurrentCell(row, ALIAS_COLUMN, C.QItemSelectionModel.NoUpdate)
-            self.table.editItem(self.table.item(row, ALIAS_COLUMN))
+    def alias_draft_key(self):
+        if self.active_record is None:
+            return None
+        return id(self.active_record) if self.active_record.get("ambiguous") else key(self.active_record)
 
-    def edit_table_alias(self, item):
-        if item.column() == ALIAS_COLUMN:
-            record = self.items[item.data(C.Qt.UserRole)]
-            record["alias"] = item.text()
-            signals = self.table.blockSignals(True)
-            item.setToolTip(summary_alias(item.text()))
-            self.table.blockSignals(signals)
-            if record is self.active_record:
-                self.alias.setText(item.text())
-            self.update_counts()
+    def edit_alias_draft(self, text):
+        record = self.active_record
+        if record is not None:
+            identity = self.alias_draft_key()
+            if text == record["alias"]:
+                self.alias_drafts.pop(identity, None)
+            else:
+                self.alias_drafts[identity] = text
+            self.update_alias_controls()
+
+    def update_alias_controls(self):
+        dirty = self.alias_draft_key() in self.alias_drafts
+        for control in (self.apply_alias_button, self.discard_alias_button):
+            control.setVisible(dirty)
+            control.setEnabled(dirty and self.alias.isEnabled())
+
+    def apply_alias(self):
+        if not self.apply_alias_button.isEnabled():
+            return
+        record = self.active_record
+        value = self.alias.text().strip()
+        if not valid_alias(value):
+            self.notify(summary_alias(value))
+            return
+        if any(row is not record and row["alias"] == value for row in self.catalog.records):
+            self.notify("Bu Python adı katalogda zaten kullanılıyor.")
+            return
+        self.alias_drafts.pop(self.alias_draft_key(), None)
+        record["alias"] = value
+        self.clear_export()
+        self.rebuild()
+        self.notify("Python adı güncellendi.")
+
+    def discard_alias(self):
+        if self.active_record is not None:
+            self.alias_drafts.pop(self.alias_draft_key(), None)
+            self.alias.setText(self.active_record["alias"])
+            self.update_alias_controls()
+            self.notify("Python adı değişikliğinden vazgeçildi.")
 
     def edit_record(self):
         if self.active_record is not None:
-            self.active_record["alias"] = self.alias.text()
             self.active_record["description"] = self.description.text()
-            for row in range(self.table.rowCount()):
-                if self.record_at(row) is self.active_record:
-                    item = self.table.item(row, ALIAS_COLUMN)
-                    signals = self.table.blockSignals(True)
-                    item.setText(self.alias.text())
-                    item.setToolTip(summary_alias(self.alias.text()))
-                    self.table.blockSignals(signals)
-                    break
-            self.update_counts()
-
+            self.clear_export()
 
     def open_catalog(self):
         path = self.open_catalog_path()
         if path:
             try:
                 self.catalog = load_objects(Path(path))
+                self.alias_drafts.clear()
                 if self.session is None:
                     self.source = "Kayıtlı katalog"
                 self.clear_export()

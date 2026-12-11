@@ -224,7 +224,10 @@ def main():
             chosen_folder = studio.choose_folder("Kayıt klasörünü seçin", str(destination))
             assert chosen_folder and Path(chosen_folder).resolve() == child_folder.resolve(), chosen_folder
             print("PASS Themed shell · icon toolbar and frameless appearance and folder dialogs")
-        assert "Örneği Aç" in studio.launch.text() and "Ctrl+R" in studio.scan_button.toolTip()
+        assert "Örneği Aç" in studio.launch.text() and not hasattr(studio, "scan_button")
+        assert studio.statusBar().height() >= 30
+        tab_height = studio.pages.tabBar().tabRect(0).height()
+        assert studio.search.font().pixelSize() == 13 and tab_height <= 30, (studio.search.font().pixelSize(), tab_height)
         switch_page(studio, studio.help_page)
         assert "Python adı" in studio.help_text.toPlainText()
         assert "Klavye kısayolları" in studio.help_text.toPlainText()
@@ -250,8 +253,29 @@ def main():
             title = qt.titles[0]
             platform = capture.adapter()
             wait_until(lambda: bool(platform.windows(qt)))
+            show_studio(studio)
+            foreground = platform.user32.GetForegroundWindow()
+            click(studio.pick_button)
+            assert platform.user32.GetForegroundWindow() == foreground
+            native_click(qt, title, ("Name", "Edit"))
+            wait_until(lambda: studio.job is None and not studio.pick_armed)
+            assert len(studio.catalog.records) == 1 and studio.active_record["label"] == "Name"
+            assert "Bileşen eklendi" in studio.statusBar().currentMessage()
+            first_identity = key(studio.active_record)
+            show_studio(studio)
+            click(studio.pick_button)
+            native_click(qt, title, ("Name", "Edit"))
+            wait_until(lambda: studio.job is None and not studio.pick_armed)
+            assert len(studio.catalog.records) == 1 and key(studio.active_record) == first_identity
+            assert "Bileşen seçildi" in studio.statusBar().currentMessage()
+            print("PASS Pick on open fixture · add once, select existing, preserve focus when armed")
+            show_studio(studio)
             started = perf_counter()
-            click(studio.scan_button)
+            click(studio.live_button)
+            native_click(qt, title, ("General", "TabItem"))
+            wait_until(lambda: studio.live and len(studio.catalog.records) > 1)
+            show_studio(studio)
+            click(studio.live_button)
             wait_until(lambda: studio.job is None)
             duration = perf_counter() - started
             assert studio.source == "real · Windows UI Automation", studio.validation.toPlainText()
@@ -310,7 +334,17 @@ def main():
             colors = component(studio, "Foreground sample", "label", "Appearance")["properties"]
             assert colors["foreground"]["value"] == "#ffffff" and colors["background"]["value"] == "#a52336"
             apply_action(studio, component(studio, "Next color", "button", "Appearance"), "click")
-            assert component(studio, "Foreground sample", "label", "Appearance")["properties"]["background"]["value"] == "#ffa347"
+            color = component(studio, "Foreground sample", "label", "Appearance")
+            assert color["properties"]["background"]["value"] == "#ffa347"
+            assert color["properties"]["background_family"]["value"] == "Turuncu"
+            assert color["properties"]["foreground_family"]["value"] == "Gri"
+            studio.select_key(key(color))
+            studio.inspector.setCurrentWidget(studio.properties)
+            swatch = next(studio.properties.topLevelItem(index) for index in range(studio.properties.topLevelItemCount())
+                          if studio.properties.topLevelItem(index).text(1) == "Turuncu · #ffa347")
+            assert not swatch.icon(1).isNull()
+            studio.properties.scrollToItem(swatch, W.QAbstractItemView.PositionAtCenter)
+            capture_image(studio, evidence, "windows-compact-color-families.png")
             day = component(studio, "Delivery Date", "date", "Appearance")
             apply_action(studio, day, "value", "2026-03-05")
             apply_action(studio, component(studio, "Delivery Date", "date", "Appearance"), "read")
@@ -340,11 +374,23 @@ def main():
             wait_until(lambda: isinstance(W.QApplication.focusWidget(), W.QLineEdit), timeout=1000)
             edit = W.QApplication.focusWidget()
             assert edit is not None and edit.isVisible()
-            assert studio.table.isAncestorOf(edit)
+            assert edit is studio.alias
+            committed = studio.active_record["alias"]
             edit.selectAll()
-            QTest.keyClicks(edit, "fixture_sample_name")
-            QTest.keyClick(edit, C.Qt.Key_Return)
-            wait_until(lambda: studio.table.item(studio.table.currentRow(), ALIAS_COLUMN).text() == "fixture_sample_name", timeout=1000)
+            QTest.keyClicks(edit, "canceled_name")
+            assert studio.active_record["alias"] == committed
+            for control in (studio.copy_alias_button, studio.apply_alias_button, studio.discard_alias_button):
+                assert control.isVisible() and control.accessibleName() and not control.text() and not control.icon().isNull()
+            capture_image(studio, evidence, "windows-compact-alias-draft.png")
+            click(studio.discard_alias_button)
+            assert studio.alias.text() == committed and studio.apply_alias_button.isHidden()
+            studio.alias.selectAll()
+            QTest.keyClicks(studio.alias, "fixture_sample_name")
+            assert studio.active_record["alias"] == committed
+            click(studio.apply_alias_button)
+            assert studio.table.item(studio.table.currentRow(), ALIAS_COLUMN).text() == "fixture_sample_name"
+            click(studio.copy_alias_button)
+            assert W.QApplication.clipboard().text() == "fixture_sample_name"
             assert studio.table.item(studio.table.currentRow(), 0).text() == "Name"
             studio.search.clear()
             studio.role.setCurrentIndex(0)
@@ -355,7 +401,8 @@ def main():
             click(studio.theme_button)
             capture_image(studio, evidence, "windows-table-dark.png")
             assert studio.size() == expected
-            click(studio.details_button)
+            if studio.details.isHidden():
+                click(studio.details_button)
             assert studio.details.isVisible() and studio.alias.text() == "fixture_sample_name"
             studio.columns.setSizes([840, 340])
             click(studio.details_button)
@@ -370,6 +417,7 @@ def main():
             print("PASS Pick Element · fixture-scoped desktop click and selected table row")
             show_studio(studio)
             click(studio.pick_button)
+            platform.show_window(qt, title)
             wait_until(lambda: studio.pick_has_fixture)
             platform.user32.keybd_event(0x1b, 0, 0, 0)
             try:
@@ -386,12 +434,12 @@ def main():
             show_studio(studio)
             wait_until(lambda: not studio.pick_armed)
             assert "iptal" in studio.statusBar().currentMessage().lower()
-            click(studio.scan_button)
+            studio.run_scan(studio.active_title)
             studio.cancel()
             wait_until(lambda: studio.job is None)
             assert "iptal" in studio.statusBar().currentMessage().lower()
             studio.active_title = qt.titles[1]
-            click(studio.scan_button)
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             assert "kapalı" in studio.validation.toPlainText()
             studio.active_title = title
@@ -503,7 +551,7 @@ def main():
 
             studio.active_title = title
             native_click(qt, title, ("Lists", "TabItem"))
-            studio.scan_window()
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
                 target = component(studio, name, role, "Lists")
@@ -522,7 +570,7 @@ def main():
             if studio.details.isHidden():
                 click(studio.details_button)
             native_click(qt, title, ("Lists", "TabItem"))
-            studio.scan_window()
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             listed = records(studio, "Lists", "list", "Inventory List")[0]
             show_studio(studio)
@@ -553,7 +601,7 @@ def main():
             swing = studio.session
             sessions.append(swing)
             wait_until(lambda: bool(platform.windows(swing)))
-            studio.scan_window()
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             assert "Java Access Bridge" in studio.source, studio.validation.toPlainText()
             assert records(studio, "General", "textbox", "Name")[-1]["properties"]["value"]["value"] == "Sample"
@@ -605,7 +653,7 @@ def main():
             studio.active_title = swing.titles[0]
             show_studio(studio)
             native_click(swing, swing.titles[0], ("Lists", "page tab"))
-            studio.scan_window()
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
                 target = component(studio, name, role, "Lists")
@@ -634,7 +682,7 @@ def main():
             show_studio(studio)
             native_click(swing, swing.titles[0], ("Advanced", "page tab"))
             native_click(swing, swing.titles[0], ("Defaults", "page tab"))
-            studio.scan_window()
+            studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             assert component(studio, "Mode", "textbox", "Advanced › Defaults")["properties"]["value"]["value"] == "Defaults"
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
@@ -664,6 +712,7 @@ def main():
             assert len(exported) == len(studio.catalog.records)
             assert {"qt", "swing"} == {row["fixture"] for row in exported}
             assert all(row["observation"].get("provider_properties") for row in exported)
+            assert any(row["properties"].get("background_family", {}).get("value") == "Turuncu" for row in exported)
             print("PASS full objects catalog · {} components · {}".format(len(exported), catalog_file))
 
             offline = Studio(C.QSettings(str(destination / "offline.ini"), C.QSettings.IniFormat))

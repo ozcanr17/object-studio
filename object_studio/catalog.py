@@ -6,6 +6,8 @@ import re
 import unicodedata
 from collections import Counter
 
+from .colors import color_family
+
 
 SCHEMA = 1
 COLORS = ("foreground", "background", "border")
@@ -27,6 +29,17 @@ def property_value(value=None, status="unsupported", source=None):
     if source:
         data["source"] = source
     return data
+
+
+def describe_colors(properties):
+    for name in COLORS:
+        observed_color = properties.get(name, {})
+        family = (color_family(observed_color.get("value"))
+                  if isinstance(observed_color, dict) and observed_color.get("status") == "supported" else None)
+        if family:
+            properties[name + "_family"] = property_value(family, "supported", "Approximate sRGB color family")
+        else:
+            properties.pop(name + "_family", None)
 
 
 def snake_case(text):
@@ -65,6 +78,7 @@ def observed(row, fixture, source):
     props = copy.deepcopy(row.get("properties", {}))
     for key in COLORS:
         props.setdefault(key, property_value(status="unknown", source="No accessible color value"))
+    describe_colors(props)
     for key in ("enabled", "visible", "selected", "value", "read_only", "options", "class",
                 "rows", "columns", "shapes"):
         props.setdefault(key, property_value())
@@ -140,6 +154,7 @@ class Catalog:
                 raise ValueError("Invalid fixture component in catalog.")
             if not isinstance(record.get("display_label", ""), str) or not isinstance(record.get("observation", {}), dict):
                 raise ValueError("Invalid fixture observation in catalog.")
+            describe_colors(record["properties"])
         return cls(records)
 
     def rename_scope(self, fixture, window, prefix, new_name):

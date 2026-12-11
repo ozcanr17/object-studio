@@ -31,6 +31,7 @@ SOURCES = {
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
     "No accessible color value": "Erişilebilirlik kaynağı renk değeri sunmadı.",
+    "Approximate sRGB color family": "Yaklaşık sRGB renk ailesi",
     "Painted shapes have no accessible nodes": "Çizilen şekiller ayrı bileşen olarak okunamıyor.",
     "Accumulated accessibility observations": "Tarama sırasında gözlemlenen seçenekler",
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
@@ -123,9 +124,9 @@ HELP = """
 Tablodaki kayıtları düzenleyip bir test kataloğuna aktarın.</p>
 
 <h3>1. Bileşenleri bulun</h3>
-<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Tara</b>, örnek pencerede
-erişilebilen bileşenleri ağaca ekler. <b>Tıklayarak Seç</b> ile örnek pencerede tek bir
-bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katalog Aç</b> yeterlidir.</p>
+<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Tıklayarak Seç</b>’e basıp açık
+örnekte bir bileşene tıklayın. Bileşen katalogda varsa seçilir, ilk kez bulunuyorsa listeye
+eklenir. <b>Katalog Aç</b> ile kaydedilmiş bir kataloğu inceleyebilirsiniz.</p>
 
 <h3>2. Ağaçta bulun ve inceleyin</h3>
 <p>Aramaya bir etiket, Python adı, pencere veya sekme yazın. Tür filtresiyle
@@ -134,6 +135,8 @@ Sağda <b>Python adı</b>, özellikler, seçenekler ve teknik seçici görünür
 sütunlu listeyi açar. <b>Göster</b> açık örnek penceredeki bileşeni sarı çerçeveyle işaretler.
 Süreyi Ayarlar’dan değiştirebilirsiniz. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
 <b>Oku</b> düğmesinin güncel sonucu sağ panelde, bileşen adının altında görünür.</p>
+<p><b>Python adı</b> alanını düzenleyince onay ve vazgeçme simgeleri görünür.
+<b>Özellikler</b> sekmesi, okunan renklerin hex kodunu ve yaklaşık renk ailesini gösterir.</p>
 
 <h3>3. Birden fazla sekmeyi tarayın</h3>
 <p><b>Canlı Tarama</b>’ya basıp ekrandaki örnek pencereye tıklayın. Sekmeleri, iç içe
@@ -154,7 +157,7 @@ Tamlık göstergesi, okunabilen hücre sayısını bildirir.</p>
 aktarabilirsiniz. <b>Katalog Aç</b> ile dosyayı daha sonra yeniden açabilirsiniz.</p>
 
 <h3>Klavye kısayolları</h3>
-<p><b>Ctrl+F</b> Ara &nbsp; · &nbsp; <b>Ctrl+R</b> Pencereyi tara &nbsp; · &nbsp;
+<p><b>Ctrl+F</b> Ara &nbsp; · &nbsp;
 <b>Ctrl+P</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+L</b> Canlı tarama<br>
 <b>Ctrl+O</b> Katalog aç &nbsp; · &nbsp;
 <b>F2</b> Python adını düzenle &nbsp; · &nbsp; <b>Ctrl+E</b> Seçileni önizle
