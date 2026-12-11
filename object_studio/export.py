@@ -119,7 +119,7 @@ def stage(path, payload):
 
 
 class Preview:
-    def __init__(self, root, files):
+    def __init__(self, root, files, create_only=()):
         self.root = root.resolve()
         self.files = {}
         for relative, content in sorted(files.items()):
@@ -127,7 +127,10 @@ class Preview:
             if target.resolve() != target:
                 raise ValueError("Use an export destination without redirected files.")
             before = read_file(target)
-            if relative.suffix == ".py":
+            if relative in create_only:
+                if before is not None:
+                    content = before
+            elif relative.suffix == ".py":
                 content = managed_python(before, content)
             elif before is not None:
                 Catalog.load(target)

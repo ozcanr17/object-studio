@@ -59,6 +59,32 @@ class CatalogTests(unittest.TestCase):
 
 
 class ExportTests(unittest.TestCase):
+    def test_create_only_hook_keeps_unmanaged_file_and_detects_creation_race(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            hook = Path("playground_lib.sikuli/playground_lib.py")
+            files = {hook: b"def hook():\n    return 'example'\n"}
+            preview = Preview(root, files, create_only=(hook,))
+            self.assertIn("+def hook()", preview.diff())
+            self.assertEqual(preview.write(), [])
+            path = root / hook
+            self.assertEqual(path.read_bytes(), files[hook])
+            custom = b"# Manual hook\r\ndef hook():\r\n    return 'user'\r\n"
+            path.write_bytes(custom)
+            preserved = Preview(root, files, create_only=(hook,))
+            self.assertIn("Unchanged", preserved.diff())
+            self.assertEqual(preserved.write(), [])
+            self.assertEqual(path.read_bytes(), custom)
+
+            new_hook = Path("other_lib.sikuli/other_lib.py")
+            stale = Preview(root, {new_hook: files[hook]}, create_only=(new_hook,))
+            other = root / new_hook
+            other.parent.mkdir()
+            other.write_bytes(custom)
+            with self.assertRaisesRegex(ValueError, "changed since preview"):
+                stale.write()
+            self.assertEqual(other.read_bytes(), custom)
+
     def test_preview_round_trip_determinism_and_python_syntax(self):
         widget = record()
         options = [(widget, ["Koyu Mod", "Örnek Uzun Kelimeli Seçenek"])]
