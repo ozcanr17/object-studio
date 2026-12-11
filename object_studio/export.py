@@ -11,6 +11,7 @@ from .catalog import SCHEMA, Catalog, snake_case
 LIBRARY = Path("components_lib.sikuli")
 CATALOG = LIBRARY / "components.json"
 PYTHON = LIBRARY / "components_lib.py"
+CLIENT = LIBRARY / "fixture_client.py"
 EXAMPLE = Path("examples/fixture_example.py")
 BEGIN = b"# >>> Object Studio generated fixture definitions"
 END = b"# <<< Object Studio generated fixture definitions"
@@ -57,12 +58,29 @@ def definitions(records, choices=(), project=False):
         CATALOG: (json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8"),
     }
     if project:
+        files[CLIENT] = Path(__file__).with_name("fixture_client.py").read_bytes()
         files[EXAMPLE] = (
             "# Example test function for a synthetic fixture oracle.\n\n"
             "def describe_component(component):\n"
             "    return (component[u'locator'][u'window'], component[u'label'])\n\n"
             "def assert_fixture_label(component, expected_label):\n"
-            "    assert component[u'label'] == expected_label\n"
+            "    assert component[u'label'] == expected_label\n\n"
+            "if __name__ == '__main__':\n"
+            "    import os, sys\n"
+            "    script = globals().get('__file__') or sys.argv[0]\n"
+            "    project = os.path.dirname(os.path.dirname(os.path.abspath(script)))\n"
+            "    sys.path.insert(0, os.path.join(project, 'components_lib.sikuli'))\n"
+            "    from components_lib import fixture_catalog\n"
+            "    from fixture_client import Fixture\n"
+            "    checkout = sys.argv[1] if len(sys.argv) == 2 else os.environ.get('OBJECT_STUDIO_CHECKOUT')\n"
+            "    if not checkout:\n"
+            "        raise SystemExit('Provide the Object Studio checkout as the argument.')\n"
+            "    fixtures = sorted(set(component[u'locator'][u'fixture'] for component in fixture_catalog))\n"
+            "    for kind in fixtures:\n"
+            "        if kind not in ('qt', 'swing'):\n"
+            "            continue\n"
+            "        with Fixture(checkout, kind) as fixture:\n"
+            "            print('{}: {} components'.format(kind, len(fixture.components())))\n"
         ).encode("utf-8")
     return files
 

@@ -3,4 +3,5 @@
 /.evidence/
 /playground/java/build/
 __pycache__/
+*$py.class
 *.py[cod]

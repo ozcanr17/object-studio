@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from object_studio.catalog import Catalog, key, observed, property_value, suggestion
-from object_studio.export import CATALOG, EXAMPLE, PYTHON, Preview, definitions
+from object_studio.export import CATALOG, CLIENT, EXAMPLE, PYTHON, Preview, definitions
 
 
 def record(label="Örnek Tema", tab="Görünüm", window="Settings Window", role="combobox", **extra):
@@ -71,9 +71,11 @@ class ExportTests(unittest.TestCase):
             self.assertIn("+fixture_catalog", preview.diff())
             self.assertEqual(preview.write(), [])
             self.assertTrue((root / EXAMPLE).is_file())
+            self.assertTrue((root / CLIENT).is_file())
             self.assertEqual(key(Catalog.load(root / CATALOG).records[0]), key(widget))
             self.assertIn("Örnek Uzun Kelimeli Seçenek", (root / PYTHON).read_text(encoding="utf-8"))
             ast.parse((root / PYTHON).read_text(encoding="utf-8"))
+            ast.parse((root / CLIENT).read_text(encoding="utf-8"))
             self.assertEqual(Preview(root, files).write(), [])
 
     def test_option_viewports_merge_by_label_and_keep_current_visibility(self):

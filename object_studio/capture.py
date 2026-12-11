@@ -1,8 +1,10 @@
 from collections import Counter
 import base64
+import datetime
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import site
 import subprocess
@@ -22,7 +24,8 @@ CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "
 ROLES = {
     "push button": "button", "check box": "checkbox", "radio button": "radio",
     "radiobutton": "radio", "toggle button": "toggle", "text": "label", "edit": "textbox",
-    "spinbutton": "spinbox", "spin box": "spinbox", "combo box": "combobox", "page tab": "tabitem",
+    "spinbutton": "spinbox", "spinner": "spinbox", "spin box": "spinbox",
+    "combo box": "combobox", "page tab": "tabitem",
     "page tab list": "tab", "dataitem": "cell", "table cell": "cell", "datagrid": "table",
     "list item": "listitem", "menu item": "menuitem",
     "heading": "label", "list box": "list", "grouping": "group", "static": "label",
@@ -40,7 +43,7 @@ def adapter():
 
 
 class FixtureSession:
-    def __init__(self, kind):
+    def __init__(self, kind, quiet=False):
         if kind not in SUFFIX or (kind == "gtk" and not sys.platform.startswith("linux")):
             raise ValueError("Unavailable fixture for this host.")
         self.kind = kind
@@ -89,7 +92,8 @@ class FixtureSession:
                 self.inspector_path = directory / "model.json"
                 environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
         try:
-            self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment)
+            self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment,
+                                            stdout=subprocess.DEVNULL if quiet else None)
         except OSError:
             if self.inspector_directory:
                 self.inspector_directory.cleanup()
@@ -118,28 +122,67 @@ def available_actions(session, record):
             or record["availability"] != "observed"):
         return ()
     props = record["properties"]
-    if props.get("visible", {}).get("value") is not True or props.get("enabled", {}).get("value") is not True:
+    if props.get("visible", {}).get("value") is not True:
         return ()
+    readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
+                                for name in ("value", "selected", "selection", "options", "cells")) else ()
+    if props.get("enabled", {}).get("value") is not True:
+        return readable
     role = record["role"]
     if role == "textbox" and props.get("read_only", {}).get("value") is False:
-        return ("text",)
-    if role in ("button", "checkbox", "radio", "toggle"):
-        return ("click",)
+        return ("text", "clear") + readable
+    if role in ("spinbox", "date") and props.get("read_only", {}).get("value") is not True:
+        return ("value",) + readable
+    if role == "checkbox":
+        return ("click", "check", "uncheck") + readable
+    if role in ("button", "radio", "toggle"):
+        return ("click",) + readable
     if role in ("combobox", "list") and props.get("options", {}).get("value"):
-        return ("select",)
-    return ()
+        return ("select",) + readable
+    return readable
 
 
-def perform_action(session, record, action, value, cancelled):
+def perform_action(session, record, action, value, cancelled, snapshot=None):
     title = record["window"] + " · " + SUFFIX[session.kind]
     if title not in session.titles:
         raise ValueError("İşlem için geçerli bir örnek pencere seçin.")
-    rows, _, _, _ = scan(session, title, cancelled)
+    before = snapshot if snapshot is not None else scan(session, title, cancelled)
+    rows = before[0]
     matches = [current for current, _, _ in rows if key(current) == key(record)]
     if len(matches) != 1 or action not in available_actions(session, matches[0]):
         raise RuntimeError("Bileşen artık bu işleme uygun değil. Pencereyi yeniden tarayın.")
     if action == "select" and matches[0]["properties"]["options"]["value"].count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
+    if action == "read":
+        return before
+    if action == "value":
+        if record["role"] == "spinbox" and not re.fullmatch(r"-?[0-9]{1,9}", value):
+            raise ValueError("Geçerli bir tam sayı girin.")
+        if record["role"] == "date":
+            try:
+                if datetime.datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d") != value:
+                    raise ValueError()
+            except ValueError:
+                raise ValueError("Tarihi YYYY-AA-GG biçiminde girin.")
+    send_fixture_action(session, title, record["panel"], record["label"], record["role"],
+                        action, value, cancelled)
+    return None
+
+
+def open_fixture_tab(session, window, path, cancelled):
+    if session.kind not in ("qt", "swing") or not session.action_path:
+        raise ValueError("Bu örnekte sekme açma desteklenmiyor.")
+    title = window + " · " + SUFFIX[session.kind]
+    if title != session.titles[0] or not isinstance(path, str):
+        raise ValueError("Geçerli bir örnek sekmesi seçin.")
+    parts = path.split(" › ")
+    if (parts[0] not in FIXTURE_TABS[session.kind] or len(parts) > 2
+            or (len(parts) == 2 and (parts[0] != "Advanced" or parts[1] not in ("Defaults", "Profiles")))):
+        raise ValueError("Örnek uygulamada bu sekme yolu tanımlı değil.")
+    send_fixture_action(session, title, "", path, "tabitem", "navigate", "", cancelled)
+
+
+def send_fixture_action(session, title, panel, label, role, action, value, cancelled):
     if cancelled.is_set():
         raise InterruptedError("Capture canceled.")
     request = session.action_path
@@ -148,7 +191,7 @@ def perform_action(session, record, action, value, cancelled):
     token = uuid.uuid4().hex
     reply = request.with_name(token + ".reply")
     temporary = request.with_name(token + ".tmp")
-    fields = (title, record["panel"], record["label"], record["role"], action, value, token)
+    fields = (title, panel, label, role, action, value, token)
     temporary.write_bytes(b"\n".join(base64.b64encode(part.encode("utf-8")) for part in fields) + b"\n")
     os.replace(str(temporary), str(request))
     deadline = time.monotonic() + 3
@@ -215,6 +258,9 @@ def apply_collection_data(item, fixture):
     elif kind == "os-headers" and fixture == "swing" and item["role"] == "table":
         if isinstance(content, list) and all(isinstance(header, str) for header in content):
             props["headers"] = property_value(content, "supported", MODEL_SOURCE)
+    elif kind == "os-value" and fixture == "qt" and item["role"] in ("spinbox", "date"):
+        if type(content) in (str, int):
+            props["value"] = property_value(content, "supported", MODEL_SOURCE)
 
 
 def pair_labels(raw, observations, source):
@@ -226,7 +272,7 @@ def pair_labels(raw, observations, source):
             labeled_by.setdefault(item["caption_id"], []).append(item)
         if item.get("native_signature") and item["role"] != "label":
             signatures.setdefault(tuple(item["native_signature"]), []).append(item)
-        if item["role"] in ("textbox", "combobox", "spinbox", "button", "checkbox", "radio",
+        if item["role"] in ("textbox", "combobox", "spinbox", "date", "button", "checkbox", "radio",
                             "toggle", "list", "table", "slider") and item["label"]:
             scope = (item["tab"], item["panel"], item["label"])
             fields.setdefault(scope, []).append(item)
@@ -291,6 +337,7 @@ def normalize(raw, fixture, window, source):
     scope = {}
     observations = []
     choices_by_id, table_cells, option_totals = {}, {}, {}
+    pending_scalars = {}
     coverage = {""}
     for index, row in enumerate(raw):
         native_role = row["role"].lower()
@@ -298,11 +345,21 @@ def normalize(raw, fixture, window, source):
         label, props = row["label"], dict(row["props"])
         if label == "Geometry canvas":
             role = "canvas"
+        if fixture in ("qt", "swing") and label == "Delivery Date" and role in ("spinbox", "textbox"):
+            role = "date"
         path, panel, ancestors, list_id, table_id, ignored = scope.get(
             row["parent"], ((), "", [], None, None, False))
         separate_window = index > 0 and role in ("window", "frame") and " · " in label
-        descendant_ignored = (ignored or separate_window or role == "spinbox" or
+        descendant_ignored = (ignored or separate_window or role in ("spinbox", "date") or
                               native_role in ("scrollbar", "scroll bar"))
+        if role in ("spinbox", "date"):
+            pending_scalars[index] = []
+        elif ignored and props.get("value", {}).get("status") == "supported":
+            parent = row["parent"]
+            while parent >= 0 and parent not in pending_scalars:
+                parent = raw[parent]["parent"]
+            if parent in pending_scalars:
+                pending_scalars[parent].append(props["value"]["value"])
         if role == "tabitem" and label:
             path += (label,)
             ranks[path] = positions.get(index, 0)
@@ -314,8 +371,10 @@ def normalize(raw, fixture, window, source):
             if top_page or (label in qt_tabs.get(container, ()) and (not path or path[-1] != label)):
                 path += (label,)
         tab = " › ".join(path)
-        if tab and (props.get("selected", {}).get("value") is True or
-                    (role in ("panel", "pane", "group", "filler") and props.get("visible", {}).get("value") is True)):
+        visible = props.get("visible", {}).get("value") is True
+        selected_tab = role == "tabitem" and props.get("selected", {}).get("value") is True
+        tab_panel = role in ("panel", "pane", "group", "filler")
+        if tab and visible and (selected_tab or tab_panel):
             coverage.add(tab)
         if label in ("Panel A", "Panel B", "Details"):
             panel = label
@@ -373,6 +432,11 @@ def normalize(raw, fixture, window, source):
         item["layout_order"] = [offsets[path]]
         offsets[path] += 1
         props = item["properties"]
+        if item["role"] == "date":
+            for value in pending_scalars.get(index, []) + [props.get("value", {}).get("value")]:
+                if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                    props["value"] = property_value(value, "supported", source)
+                    break
         options = choices_by_id.get(index, [])
         if options:
             props["options"] = property_value([label for label, _ in options], "supported", source)
@@ -402,7 +466,8 @@ def scan(session, title, cancelled):
             models = {}
         if isinstance(models, dict):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
-                        "Inventory List": "list", "Inventory Table": "table"}
+                        "Inventory List": "list", "Inventory Table": "table",
+                        "Font Size": "spinbox", "Delivery Date": "spinbox"}
             matches = {}
             for row in rows:
                 name = row["label"]

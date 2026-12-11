@@ -99,6 +99,11 @@ class Playground(W.QWidget):
         self.theme.addItems(["Dark Mode", "Light Mode", "System Default"])
         self.font = self.field(appearance, "Font Size", W.QSpinBox())
         self.font.setRange(8, 36)
+        self.delivery = self.field(appearance, "Delivery Date", W.QDateEdit())
+        self.delivery.setDisplayFormat("yyyy-MM-dd")
+        self.delivery.setCalendarPopup(True)
+        self.font.valueChanged.connect(self.describe_values)
+        self.delivery.dateChanged.connect(self.describe_values)
         self.color = W.QLabel("Foreground sample")
         appearance.addRow(self.color)
         self.button(appearance, "Apply", self.apply_appearance)
@@ -147,6 +152,7 @@ class Playground(W.QWidget):
         self.button(graphics, "Reset Shapes", self.canvas.reset)
         self.reset()
         self.describe_collections()
+        self.describe_values()
         action_path = os.environ.get("OBJECT_STUDIO_FIXTURE_ACTION")
         if action_path:
             self.action_path = Path(action_path)
@@ -176,10 +182,27 @@ class Playground(W.QWidget):
     def apply_inspector_action(self, title, panel, label, role, action, value):
         kinds = {
             ("text", "textbox"): (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit),
+            ("clear", "textbox"): (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit),
             ("click", "button"): W.QAbstractButton, ("click", "checkbox"): W.QAbstractButton,
             ("click", "radio"): W.QRadioButton, ("click", "toggle"): W.QAbstractButton,
             ("select", "combobox"): W.QComboBox, ("select", "list"): W.QListWidget,
+            ("check", "checkbox"): W.QCheckBox, ("uncheck", "checkbox"): W.QCheckBox,
+            ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit,
         }
+        if action == "navigate" and role == "tabitem" and title == self.windowTitle() and self.isVisible():
+            parts = label.split(" › ")
+            tabs = self.tabs
+            for part in parts:
+                matches = [i for i in range(tabs.count()) if tabs.tabText(i) == part]
+                if len(matches) != 1:
+                    return False
+                tabs.setCurrentIndex(matches[0])
+                if part != parts[-1]:
+                    children = tabs.currentWidget().findChildren(W.QTabWidget)
+                    if len(children) != 1:
+                        return False
+                    tabs = children[0]
+            return True
         kind = kinds.get((action, role))
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
         if not kind or len(windows) != 1:
@@ -199,15 +222,36 @@ class Playground(W.QWidget):
         if len(matches) != 1:
             return False
         widget = matches[0]
-        if action == "text":
+        if action in ("text", "clear"):
             if widget.isReadOnly():
                 return False
-            if isinstance(widget, W.QLineEdit):
+            if action == "clear":
+                widget.clear()
+            elif isinstance(widget, W.QLineEdit):
                 widget.setText(value)
             else:
                 widget.setPlainText(value)
         elif action == "click":
             widget.click()
+        elif action in ("check", "uncheck"):
+            if widget.isChecked() != (action == "check"):
+                widget.click()
+        elif action == "value":
+            if widget.isReadOnly():
+                return False
+            if isinstance(widget, W.QDateEdit):
+                date = C.QDate.fromString(value, "yyyy-MM-dd")
+                if not date.isValid() or not widget.minimumDate() <= date <= widget.maximumDate():
+                    return False
+                widget.setDate(date)
+            else:
+                try:
+                    number = int(value)
+                except ValueError:
+                    return False
+                if not widget.minimum() <= number <= widget.maximum():
+                    return False
+                widget.setValue(number)
         else:
             if isinstance(widget, W.QComboBox):
                 choices = [widget.itemText(i) for i in range(widget.count())]
@@ -231,6 +275,13 @@ class Playground(W.QWidget):
         data = {"items": [self.options.item(i).text() for i in range(self.options.count())],
                 "selected": [self.options.row(item) for item in self.options.selectedItems()]}
         self.inspector_data[self.options.accessibleName()] = "os-options:" + json.dumps(data, ensure_ascii=False)
+        self.publish_inspector_data()
+
+    def describe_values(self):
+        if not self.inspector_path:
+            return
+        self.inspector_data["Font Size"] = "os-value:" + json.dumps(self.font.value())
+        self.inspector_data["Delivery Date"] = "os-value:" + json.dumps(self.delivery.date().toString("yyyy-MM-dd"))
         self.publish_inspector_data()
 
     def publish_inspector_data(self):
@@ -315,6 +366,7 @@ class Playground(W.QWidget):
         self.status.setText("Ready")
         self.theme.setCurrentIndex(2)
         self.font.setValue(12)
+        self.delivery.setDate(C.QDate(2026, 1, 15))
         self.apply_appearance()
         self.option.setCurrentIndex(0)
         self.options.setCurrentRow(-1)

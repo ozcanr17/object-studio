@@ -5,6 +5,9 @@ import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Objects;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Date;
 import javax.swing.*;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
@@ -24,6 +27,8 @@ public final class Playground {
     private final JComboBox<String> theme = new JComboBox<>(
         new String[]{"Dark Mode", "Light Mode", "System Default"});
     private final JSpinner fontSize = new JSpinner(new SpinnerNumberModel(12, 8, 36, 1));
+    private final JSpinner delivery = new JSpinner(new SpinnerDateModel());
+    private final JLabel colorSample = new JLabel("Foreground sample");
     private final String[] choices = new String[64];
     private final JComboBox<String> options;
     private final JList<String> list;
@@ -38,6 +43,7 @@ public final class Playground {
     private final JPanel advanced = section("Advanced");
     private final JPanel dynamic = section("Panel B");
     private boolean advancedLoaded;
+    private JTabbedPane advancedTabs;
     private final Canvas canvas = new Canvas();
 
     private Playground() {
@@ -128,15 +134,34 @@ public final class Playground {
         JFrame window = fields[0].equals(main.getTitle()) ? main
             : fields[0].equals(secondary.getTitle()) ? secondary : null;
         if (window == null || !window.isShowing()) return false;
+        if (fields[4].equals("navigate") && fields[3].equals("tabitem") && window == main) {
+            String[] parts = fields[2].split(" › ", -1);
+            JTabbedPane target = tabs;
+            for (int part = 0; part < parts.length; part++) {
+                int index = target.indexOfTab(parts[part]);
+                if (index < 0) return false;
+                target.setSelectedIndex(index);
+                if (part + 1 < parts.length) {
+                    if (target != tabs || target.getSelectedComponent() != advanced || advancedTabs == null) return false;
+                    target = advancedTabs;
+                }
+            }
+            return true;
+        }
         Class<?> type;
         switch (fields[4] + ":" + fields[3]) {
             case "text:textbox": type = JTextComponent.class; break;
+            case "clear:textbox": type = JTextComponent.class; break;
             case "click:button": type = JButton.class; break;
             case "click:checkbox": type = JCheckBox.class; break;
             case "click:radio": type = JRadioButton.class; break;
             case "click:toggle": type = JToggleButton.class; break;
             case "select:combobox": type = JComboBox.class; break;
             case "select:list": type = JList.class; break;
+            case "check:checkbox":
+            case "uncheck:checkbox": type = JCheckBox.class; break;
+            case "value:spinbox":
+            case "value:date": type = JSpinner.class; break;
             default: return false;
         }
         java.util.List<Component> matches = new ArrayList<>();
@@ -146,9 +171,25 @@ public final class Playground {
         if (target instanceof JTextComponent) {
             JTextComponent text = (JTextComponent) target;
             if (!text.isEditable()) return false;
-            text.setText(fields[5]);
+            text.setText(fields[4].equals("clear") ? "" : fields[5]);
         } else if (target instanceof AbstractButton) {
-            ((AbstractButton) target).doClick(0);
+            AbstractButton button = (AbstractButton) target;
+            if (fields[4].equals("click") || button.isSelected() != fields[4].equals("check")) button.doClick(0);
+        } else if (target instanceof JSpinner) {
+            JSpinner spinner = (JSpinner) target;
+            try {
+                if (spinner.getModel() instanceof SpinnerDateModel && fields[3].equals("date")) {
+                    spinner.setValue(date(fields[5]));
+                } else if (spinner.getModel() instanceof SpinnerNumberModel && fields[3].equals("spinbox")) {
+                    SpinnerNumberModel model = (SpinnerNumberModel) spinner.getModel();
+                    int number = Integer.parseInt(fields[5]);
+                    if (number < ((Number) model.getMinimum()).intValue()
+                        || number > ((Number) model.getMaximum()).intValue()) return false;
+                    model.setValue(number);
+                } else return false;
+            } catch (IllegalArgumentException | java.time.DateTimeException invalid) {
+                return false;
+            }
         } else {
             JComboBox<?> combo = target instanceof JComboBox ? (JComboBox<?>) target : null;
             JList<?> list = target instanceof JList ? (JList<?>) target : null;
@@ -169,6 +210,10 @@ public final class Playground {
             }
         }
         return true;
+    }
+
+    private static Date date(String value) {
+        return Date.from(LocalDate.parse(value).atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 
     private JPanel general() {
@@ -201,11 +246,12 @@ public final class Playground {
         JPanel panel = section("Appearance");
         row(panel, "Theme", theme);
         row(panel, "Font Size", fontSize);
-        JLabel color = new JLabel("Foreground sample");
-        color.setForeground(new Color(0x265bbc));
-        row(panel, "", color);
-        row(panel, "", button("Apply", () -> color.setFont(
-            color.getFont().deriveFont(((Number) fontSize.getValue()).floatValue()))));
+        delivery.setEditor(new JSpinner.DateEditor(delivery, "yyyy-MM-dd"));
+        row(panel, "Delivery Date", delivery);
+        colorSample.setForeground(new Color(0x265bbc));
+        row(panel, "", colorSample);
+        row(panel, "", button("Apply", () -> colorSample.setFont(
+            colorSample.getFont().deriveFont(((Number) fontSize.getValue()).floatValue()))));
         return panel;
     }
 
@@ -273,6 +319,7 @@ public final class Playground {
         toggleDynamic();
         row(advanced, "", button("Remove / Recreate", this::toggleDynamic));
         JTabbedPane nested = new JTabbedPane();
+        advancedTabs = nested;
         for (String title : new String[]{"Profiles", "Defaults"}) {
             JPanel page = section(title);
             row(page, "Mode", new JTextField(title, 18));
@@ -299,8 +346,8 @@ public final class Playground {
         status.setText("Ready");
         theme.setSelectedIndex(2);
         fontSize.setValue(12);
-        JLabel sample = (JLabel) ((JPanel) tabs.getComponentAt(1)).getComponent(2);
-        sample.setFont(UIManager.getFont("Label.font"));
+        delivery.setValue(date("2026-01-15"));
+        colorSample.setFont(UIManager.getFont("Label.font"));
         options.setSelectedIndex(0);
         list.clearSelection();
         filter.setText("");
