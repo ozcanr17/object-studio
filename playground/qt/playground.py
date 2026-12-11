@@ -1,5 +1,8 @@
+import base64
 import json
 import os
+from pathlib import Path
+import re
 import sys
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
@@ -78,12 +81,12 @@ class Playground(W.QWidget):
         self.name = self.field(general, "Name", W.QLineEdit())
         self.description = self.field(general, "Description", W.QTextEdit())
         self.description.setFixedHeight(70)
-        self.enabled = W.QCheckBox("Enabled")
+        self.enabled = self.field(general, "Enabled", W.QCheckBox())
         self.standard = W.QRadioButton("Standard")
         self.extended = W.QRadioButton("Extended")
         self.toggle = W.QPushButton("Toggle")
         self.toggle.setCheckable(True)
-        for widget in (self.enabled, self.standard, self.extended, self.toggle):
+        for widget in (self.standard, self.extended, self.toggle):
             general.addRow(widget)
         self.status = self.field(general, "Status", W.QLineEdit())
         self.status.setReadOnly(True)
@@ -144,6 +147,79 @@ class Playground(W.QWidget):
         self.button(graphics, "Reset Shapes", self.canvas.reset)
         self.reset()
         self.describe_collections()
+        action_path = os.environ.get("OBJECT_STUDIO_FIXTURE_ACTION")
+        if action_path:
+            self.action_path = Path(action_path)
+            self.action_timer = C.QTimer(self, interval=40)
+            self.action_timer.timeout.connect(self.poll_action)
+            self.action_timer.start()
+
+    def poll_action(self):
+        try:
+            data = self.action_path.read_bytes()
+            self.action_path.unlink()
+        except OSError:
+            return
+        try:
+            title, panel, label, role, action, value, token = [
+                base64.b64decode(field, validate=True).decode("utf-8") for field in data.splitlines()]
+        except (ValueError, UnicodeError):
+            return
+        if not re.fullmatch("[a-f0-9]{32}", token):
+            return
+        result = self.apply_inspector_action(title, panel, label, role, action, value)
+        reply = C.QSaveFile(str(self.action_path.with_name(token + ".reply")))
+        if reply.open(C.QIODevice.WriteOnly):
+            reply.write(b"ok" if result else b"rejected")
+            reply.commit()
+
+    def apply_inspector_action(self, title, panel, label, role, action, value):
+        kinds = {
+            ("text", "textbox"): (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit),
+            ("click", "button"): W.QAbstractButton, ("click", "checkbox"): W.QAbstractButton,
+            ("click", "radio"): W.QRadioButton, ("click", "toggle"): W.QAbstractButton,
+            ("select", "combobox"): W.QComboBox, ("select", "list"): W.QListWidget,
+        }
+        kind = kinds.get((action, role))
+        windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
+        if not kind or len(windows) != 1:
+            return False
+        window = windows[0]
+        matches = []
+        for widget in window.findChildren(W.QWidget):
+            if (not isinstance(widget, kind) or widget.window() is not window or not widget.isVisible()
+                    or not widget.isEnabled() or (widget.accessibleName() or
+                    (widget.text() if isinstance(widget, W.QAbstractButton) else "")) != label):
+                continue
+            parent = widget.parentWidget()
+            while panel and parent is not None and parent.accessibleName() != panel:
+                parent = parent.parentWidget()
+            if not panel or parent is not None:
+                matches.append(widget)
+        if len(matches) != 1:
+            return False
+        widget = matches[0]
+        if action == "text":
+            if widget.isReadOnly():
+                return False
+            if isinstance(widget, W.QLineEdit):
+                widget.setText(value)
+            else:
+                widget.setPlainText(value)
+        elif action == "click":
+            widget.click()
+        else:
+            if isinstance(widget, W.QComboBox):
+                choices = [widget.itemText(i) for i in range(widget.count())]
+                if choices.count(value) != 1:
+                    return False
+                widget.setCurrentIndex(choices.index(value))
+            else:
+                choices = [widget.item(i).text() for i in range(widget.count())]
+                if choices.count(value) != 1:
+                    return False
+                widget.setCurrentRow(choices.index(value))
+        return True
 
     def describe_collections(self):
         if not self.inspector_path:

@@ -78,6 +78,23 @@ def key(record):
     return json.dumps(record["locator"], sort_keys=True, ensure_ascii=False)
 
 
+def scope_title(record, prefix=""):
+    names = record.get("scope_names", {})
+    if prefix:
+        return names.get("tab:" + prefix, prefix.rsplit(" › ", 1)[-1])
+    return names.get("window", record["window"])
+
+
+def display_tab(record):
+    parts = record["tab"].split(" › ") if record["tab"] else ()
+    return " › ".join(scope_title(record, " › ".join(parts[:i])) for i in range(1, len(parts) + 1))
+
+
+def default_alias(record):
+    return suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+                      record["panel"], record["role"], record["label"])
+
+
 class Catalog:
     def __init__(self, records=()):
         self.records = list(copy.deepcopy(records))
@@ -101,17 +118,60 @@ class Catalog:
                     or not isinstance(record.get("locator"), dict)
                     or not isinstance(record.get("properties"), dict)):
                 raise ValueError("Invalid fixture component in catalog.")
+            names = record.get("scope_names", {})
+            if not isinstance(names, dict) or any(not isinstance(value, str) for value in names.values()):
+                raise ValueError("Invalid fixture component in catalog.")
         return cls(records)
+
+    def rename_scope(self, fixture, window, prefix, new_name):
+        new_name = new_name.strip()
+        if not new_name or any(char in new_name for char in "\r\n"):
+            raise ValueError("Tek satırlık bir ad girin.")
+        affected = [record for record in self.records if record["fixture"] == fixture and record["window"] == window]
+        if not affected:
+            raise ValueError("Yeniden adlandırılacak kapsam bulunamadı.")
+        parent, _, _ = prefix.rpartition(" › ")
+        if prefix:
+            parts = prefix.split(" › ")
+            siblings = {" › ".join(record["tab"].split(" › ")[:len(parts)]) for record in affected
+                        if record["tab"] and len(record["tab"].split(" › ")) >= len(parts)}
+            if any(other != prefix and other.rpartition(" › ")[0] == parent
+                   and scope_title(affected[0], other).casefold() == new_name.casefold() for other in siblings):
+                raise ValueError("Bu ad aynı düzeydeki başka bir sekmede kullanılıyor.")
+        elif any(record["fixture"] == fixture and record["window"] != window
+                 and scope_title(record).casefold() == new_name.casefold() for record in self.records):
+            raise ValueError("Bu ad aynı örnekteki başka bir pencerede kullanılıyor.")
+        scope = "tab:" + prefix if prefix else "window"
+        names = dict(affected[0].get("scope_names", {}), **{scope: new_name})
+        proposed = []
+        for record in affected:
+            updated = dict(record, scope_names=names)
+            if record["alias"] == default_alias(record):
+                updated["alias"] = default_alias(updated)
+            proposed.append((record, updated))
+        previous_keys = {id(record) for record in affected}
+        aliases = Counter(record["alias"] for record in self.records if id(record) not in previous_keys)
+        aliases.update(updated["alias"] for _, updated in proposed)
+        if any(updated["alias"] and before["alias"] != updated["alias"] and aliases[updated["alias"]] > 1
+               for before, updated in proposed):
+            raise ValueError("Yeni ad bir Python adı çakışmasına neden oluyor.")
+        for before, updated in proposed:
+            before.update(updated)
 
     def merge(self, incoming, fixture, window, covered_tabs=None):
         """Merge complete window/tab snapshots or a partial Pick without erasing prior observations."""
         seen = Counter(key(record) for record in incoming)
         previous = {key(record): record for record in self.records if not record.get("ambiguous")}
+        names = next((record["scope_names"] for record in self.records
+                      if record["fixture"] == fixture and record["window"] == window and "scope_names" in record), None)
         proposed = []
         changes = []
         for record in incoming:
             record = copy.deepcopy(record)
             identity = key(record)
+            if names is not None:
+                record["scope_names"] = dict(names)
+                record["alias"] = default_alias(record)
             record["ambiguous"] = seen[identity] > 1
             old = previous.get(identity)
             if old and not record["ambiguous"]:

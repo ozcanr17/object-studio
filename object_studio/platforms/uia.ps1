@@ -89,8 +89,13 @@ function Visit($node, [int]$parent, [int]$depth) {
     $index = $rows.Count
     $helpText = $current.HelpText
     $key = if ($helpText -match '^os-fixture:([\w.-]+)$') { $Matches[1] } else { '' }
+    $labeledBy = $current.LabeledBy
+    $captionId = if ($labeledBy -and $labeledBy.Current.ProcessId -eq $request.pid) {
+        $labeledBy.GetRuntimeId() -join '.'
+    } else { '' }
     $rows.Add(@{parent=$parent; depth=$depth; role=$role; label=$current.Name; rect=$rect;
-                focused=$current.HasKeyboardFocus; props=$props; key=$key})
+                focused=$current.HasKeyboardFocus; props=$props; key=$key;
+                runtime_id=($node.GetRuntimeId() -join '.'); caption_id=$captionId})
     if ($grid -and $role -in @('Table', 'DataGrid') -and $props.cells -and !$props.cell_access) {
         return
     }

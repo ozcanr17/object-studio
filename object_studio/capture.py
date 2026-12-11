@@ -1,4 +1,5 @@
 from collections import Counter
+import base64
 import json
 import os
 from pathlib import Path
@@ -7,8 +8,10 @@ import site
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 
-from .catalog import FIXTURE_TABS, observed, property_value
+from .catalog import FIXTURE_TABS, key, observed, property_value
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,6 +50,7 @@ class FixtureSession:
         self.java = None
         self.inspector_directory = None
         self.inspector_path = None
+        self.action_path = None
         environment = None
         if kind == "swing":
             jar = ROOT / "playground/java/build/playground.jar"
@@ -74,12 +78,16 @@ class FixtureSession:
                 executable = sys._base_executable
                 environment = os.environ.copy()
                 environment["PYTHONPATH"] = os.pathsep.join(site.getsitepackages())
-            if kind == "qt":
-                environment = environment if environment is not None else os.environ.copy()
-                self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
-                self.inspector_path = Path(self.inspector_directory.name) / "model.json"
-                environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
             command = [executable, str(ROOT / "playground" / kind / "playground.py")]
+        if kind in ("qt", "swing"):
+            environment = environment if environment is not None else os.environ.copy()
+            self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
+            directory = Path(self.inspector_directory.name)
+            self.action_path = directory / "action.req"
+            environment["OBJECT_STUDIO_FIXTURE_ACTION"] = str(self.action_path)
+            if kind == "qt":
+                self.inspector_path = directory / "model.json"
+                environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
         try:
             self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment)
         except OSError:
@@ -102,6 +110,58 @@ class FixtureSession:
                 self.process.wait()
         if self.inspector_directory:
             self.inspector_directory.cleanup()
+
+
+def available_actions(session, record):
+    if (not session or not session.action_path or not record or record["fixture"] != session.kind
+            or session.process.poll() is not None or record.get("ambiguous")
+            or record["availability"] != "observed"):
+        return ()
+    props = record["properties"]
+    if props.get("visible", {}).get("value") is not True or props.get("enabled", {}).get("value") is not True:
+        return ()
+    role = record["role"]
+    if role == "textbox" and props.get("read_only", {}).get("value") is False:
+        return ("text",)
+    if role in ("button", "checkbox", "radio", "toggle"):
+        return ("click",)
+    if role in ("combobox", "list") and props.get("options", {}).get("value"):
+        return ("select",)
+    return ()
+
+
+def perform_action(session, record, action, value, cancelled):
+    title = record["window"] + " · " + SUFFIX[session.kind]
+    if title not in session.titles:
+        raise ValueError("İşlem için geçerli bir örnek pencere seçin.")
+    rows, _, _, _ = scan(session, title, cancelled)
+    matches = [current for current, _, _ in rows if key(current) == key(record)]
+    if len(matches) != 1 or action not in available_actions(session, matches[0]):
+        raise RuntimeError("Bileşen artık bu işleme uygun değil. Pencereyi yeniden tarayın.")
+    if action == "select" and matches[0]["properties"]["options"]["value"].count(value) != 1:
+        raise ValueError("Seçenek tekil olarak doğrulanamadı.")
+    if cancelled.is_set():
+        raise InterruptedError("Capture canceled.")
+    request = session.action_path
+    if request.exists():
+        raise RuntimeError("Örnek uygulama önceki işlemi henüz almadı.")
+    token = uuid.uuid4().hex
+    reply = request.with_name(token + ".reply")
+    temporary = request.with_name(token + ".tmp")
+    fields = (title, record["panel"], record["label"], record["role"], action, value, token)
+    temporary.write_bytes(b"\n".join(base64.b64encode(part.encode("utf-8")) for part in fields) + b"\n")
+    os.replace(str(temporary), str(request))
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        session.check()
+        if reply.is_file():
+            status = reply.read_text(encoding="utf-8").strip()
+            reply.unlink()
+            if status != "ok":
+                raise RuntimeError("Örnek uygulama işlemi reddetti. Bileşeni ve değeri kontrol edin.")
+            return
+        time.sleep(0.025)
+    raise RuntimeError("İşlemin sonucu doğrulanamadı. Yeniden denemeden önce pencereyi tarayın.")
 
 
 def tab_positions(raw):
@@ -159,13 +219,30 @@ def apply_collection_data(item, fixture):
 
 def pair_labels(raw, observations, source):
     fields = {}
+    labeled_by = {}
+    signatures = {}
     for index, item in observations:
-        if item["role"] in ("textbox", "combobox", "spinbox") and item["label"]:
+        if item.get("caption_id") and item["role"] != "label":
+            labeled_by.setdefault(item["caption_id"], []).append(item)
+        if item.get("native_signature") and item["role"] != "label":
+            signatures.setdefault(tuple(item["native_signature"]), []).append(item)
+        if item["role"] in ("textbox", "combobox", "spinbox", "button", "checkbox", "radio",
+                            "toggle", "list", "table", "slider") and item["label"]:
             scope = (item["tab"], item["panel"], item["label"])
             fields.setdefault(scope, []).append(item)
     matches = {}
     for index, caption in observations:
         if caption["role"] != "label" or not caption["label"]:
+            continue
+        related = labeled_by.get(caption.get("runtime_id"), [])
+        if caption.get("relation_targets"):
+            related = [field for signature in caption["relation_targets"] for field in signatures.get(tuple(signature), [])
+                       if field["tab"] == caption["tab"]]
+        if related:
+            for field in related:
+                field["properties"]["caption"] = property_value(caption["label"], "supported", source)
+            if len(related) == 1:
+                matches.setdefault(id(related[0]), []).append((index, caption, related[0]))
             continue
         scope = (caption["tab"], caption["panel"], caption["label"])
         candidates = []

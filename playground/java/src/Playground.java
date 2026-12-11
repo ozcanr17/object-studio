@@ -1,8 +1,15 @@
 import java.awt.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Objects;
 import javax.swing.*;
 import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
+import javax.swing.text.JTextComponent;
 
 public final class Playground {
     private final JFrame main = new JFrame("Settings Window · Swing");
@@ -64,6 +71,104 @@ public final class Playground {
         secondary.setSize(380, 210);
         secondary.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         reset();
+        String actionPath = System.getenv("OBJECT_STUDIO_FIXTURE_ACTION");
+        if (actionPath != null) {
+            Path request = Path.of(actionPath);
+            new Timer(40, event -> pollAction(request)).start();
+        }
+    }
+
+    private void pollAction(Path request) {
+        java.util.List<String> lines;
+        try {
+            lines = Files.readAllLines(request, StandardCharsets.US_ASCII);
+            Files.delete(request);
+        } catch (IOException unavailable) {
+            return;
+        }
+        if (lines.size() != 7) return;
+        String[] fields;
+        try {
+            fields = lines.stream().map(line -> new String(Base64.getDecoder().decode(line), StandardCharsets.UTF_8))
+                .toArray(String[]::new);
+        } catch (IllegalArgumentException malformed) {
+            return;
+        }
+        if (!fields[6].matches("[a-f0-9]{32}")) return;
+        boolean result = applyInspectorAction(fields);
+        Path temporary = request.resolveSibling(fields[6] + ".out");
+        try {
+            Files.writeString(temporary, result ? "ok" : "rejected");
+            Files.move(temporary, request.resolveSibling(fields[6] + ".reply"), StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException unavailable) {
+            System.err.println("Fixture action reply could not be published.");
+        }
+    }
+
+    private static String accessibleName(Component component) {
+        return component.getAccessibleContext() == null ? null : component.getAccessibleContext().getAccessibleName();
+    }
+
+    private static void findVisible(Container root, String panel, String label, Class<?> type,
+                                    java.util.List<Component> matches) {
+        for (Component child : root.getComponents()) {
+            if (!child.isShowing()) continue;
+            if (type.isInstance(child) && child.isEnabled() && Objects.equals(accessibleName(child), label)) {
+                Container ancestor = child.getParent();
+                while (!panel.isEmpty() && ancestor != null && !panel.equals(accessibleName(ancestor))) {
+                    ancestor = ancestor.getParent();
+                }
+                if (panel.isEmpty() || ancestor != null) matches.add(child);
+            }
+            if (child instanceof Container) findVisible((Container) child, panel, label, type, matches);
+        }
+    }
+
+    private boolean applyInspectorAction(String[] fields) {
+        JFrame window = fields[0].equals(main.getTitle()) ? main
+            : fields[0].equals(secondary.getTitle()) ? secondary : null;
+        if (window == null || !window.isShowing()) return false;
+        Class<?> type;
+        switch (fields[4] + ":" + fields[3]) {
+            case "text:textbox": type = JTextComponent.class; break;
+            case "click:button": type = JButton.class; break;
+            case "click:checkbox": type = JCheckBox.class; break;
+            case "click:radio": type = JRadioButton.class; break;
+            case "click:toggle": type = JToggleButton.class; break;
+            case "select:combobox": type = JComboBox.class; break;
+            case "select:list": type = JList.class; break;
+            default: return false;
+        }
+        java.util.List<Component> matches = new ArrayList<>();
+        findVisible(window.getContentPane(), fields[1], fields[2], type, matches);
+        if (matches.size() != 1) return false;
+        Component target = matches.get(0);
+        if (target instanceof JTextComponent) {
+            JTextComponent text = (JTextComponent) target;
+            if (!text.isEditable()) return false;
+            text.setText(fields[5]);
+        } else if (target instanceof AbstractButton) {
+            ((AbstractButton) target).doClick(0);
+        } else {
+            JComboBox<?> combo = target instanceof JComboBox ? (JComboBox<?>) target : null;
+            JList<?> list = target instanceof JList ? (JList<?>) target : null;
+            int count = combo != null ? combo.getItemCount() : list.getModel().getSize();
+            int index = -1;
+            for (int i = 0; i < count; i++) {
+                Object option = combo != null ? combo.getItemAt(i) : list.getModel().getElementAt(i);
+                if (fields[5].equals(option)) {
+                    if (index >= 0) return false;
+                    index = i;
+                }
+            }
+            if (index < 0) return false;
+            if (combo != null) combo.setSelectedIndex(index);
+            else {
+                list.setSelectedIndex(index);
+                list.ensureIndexIsVisible(index);
+            }
+        }
+        return true;
     }
 
     private JPanel general() {
@@ -81,7 +186,9 @@ public final class Playground {
         row(panel, "", toggle);
         status.setEditable(false);
         row(panel, "Status", status);
-        row(panel, "", button("Apply", () -> status.setText("Applied: " + name.getText())));
+        JButton apply = button("Apply", () -> status.setText("Applied: " + name.getText()));
+        row(panel, "Apply changes", apply);
+        named(apply, "Apply");
         row(panel, "", button("Reset", this::reset));
         row(panel, "", button("Open Secondary Window", () -> {
             secondary.setLocation(main.getX() + 90, main.getY() + 95);
@@ -165,6 +272,13 @@ public final class Playground {
         row(advanced, "", dynamic);
         toggleDynamic();
         row(advanced, "", button("Remove / Recreate", this::toggleDynamic));
+        JTabbedPane nested = new JTabbedPane();
+        for (String title : new String[]{"Profiles", "Defaults"}) {
+            JPanel page = section(title);
+            row(page, "Mode", new JTextField(title, 18));
+            nested.addTab(title, page);
+        }
+        row(advanced, "", nested);
         advancedLoaded = true;
     }
 

@@ -40,6 +40,18 @@ class CellInfo(C.Structure):
                 ("row_extent", INT), ("column_extent", INT), ("selected", C.c_ubyte)]
 
 
+class RelationInfo(C.Structure):
+    _fields_ = [("key", C.c_wchar * 256), ("count", INT), ("targets", REF * 25)]
+
+
+class RelationSetInfo(C.Structure):
+    _fields_ = [("count", INT), ("relations", RelationInfo * 5)]
+
+
+def signature(info):
+    return [info.role_en, info.name, info.index, info.x, info.y, info.width, info.height]
+
+
 def value(item):
     return property_value(item, "supported", SOURCE)
 
@@ -61,6 +73,7 @@ class Bridge:
             ("getAccessibleSelectionCountFromContext", INT, (VM, REF)),
             ("getAccessibleTableInfo", W.BOOL, (VM, REF, PTR(TableInfo))),
             ("getAccessibleTableCellInfo", W.BOOL, (VM, REF, INT, INT, PTR(CellInfo))),
+            ("getAccessibleRelationSet", W.BOOL, (VM, REF, PTR(RelationSetInfo))),
             ("releaseJavaObject", None, (VM, REF)),
         ]
         for name, result, arguments in signatures:
@@ -162,6 +175,23 @@ class Bridge:
                     self.dll.releaseJavaObject(self.vm, cell.context)
         return cells
 
+    def label_targets(self, context):
+        relations = RelationSetInfo()
+        targets = []
+        if self.dll.getAccessibleRelationSet(self.vm, context, C.byref(relations)):
+            for relation in relations.relations[:relations.count]:
+                for target in relation.targets[:relation.count]:
+                    if not target:
+                        continue
+                    try:
+                        if relation.key == "labelFor":
+                            info = Context()
+                            if self.dll.getAccessibleContextInfo(self.vm, target, C.byref(info)):
+                                targets.append(signature(info))
+                    finally:
+                        self.dll.releaseJavaObject(self.vm, target)
+        return targets
+
     def walk(self, context, parent=-1, depth=0):
         try:
             if depth > 32 or len(self.rows) >= 6000:
@@ -175,6 +205,8 @@ class Bridge:
             index = len(self.rows)
             self.rows.append(dict(parent=parent, depth=depth, role=info.role_en, label=info.name,
                                   rect=rect, focused="focused" in states, props=props, child_count=info.count,
+                                  native_signature=signature(info),
+                                  relation_targets=self.label_targets(context) if info.role_en == "label" else [],
                                   fixture_data=info.description if info.description.startswith("os-headers:") else ""))
             if props.get("cells") and "cell_access" not in props:
                 return
