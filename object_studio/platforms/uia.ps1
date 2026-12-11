@@ -91,6 +91,9 @@ function Visit($node, [int]$parent, [int]$depth) {
     $key = if ($helpText -match '^os-fixture:([\w.-]+)$') { $Matches[1] } else { '' }
     $rows.Add(@{parent=$parent; depth=$depth; role=$role; label=$current.Name; rect=$rect;
                 focused=$current.HasKeyboardFocus; props=$props; key=$key})
+    if ($grid -and $role -in @('Table', 'DataGrid') -and $props.cells -and !$props.cell_access) {
+        return
+    }
     $child = $walker.GetFirstChild($node)
     while ($null -ne $child) {
         Visit $child $index ($depth + 1)

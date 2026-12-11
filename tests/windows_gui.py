@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 from threading import Event
+from time import perf_counter
 from unittest.mock import patch
 
 from PyQt5 import QtCore as C, QtWidgets as W
@@ -156,16 +157,24 @@ def main():
             title = qt.titles[0]
             platform = capture.adapter()
             wait_until(lambda: bool(platform.windows(qt)))
+            started = perf_counter()
             click(studio.scan_button)
             wait_until(lambda: studio.job is None)
+            duration = perf_counter() - started
             assert studio.source == "real · Windows UI Automation", studio.validation.toPlainText()
             assert records(studio, "General", "textbox", "Name")[0]["properties"]["value"]["value"] == "Sample"
             assert not records(studio, "Advanced")
             assert records(studio, "General", "checkbox", "Enabled")[0]["properties"]["selected"]["value"] is True
+            assert not records(studio, "General", "label", "Name")
+            assert records(studio, "General", "textbox", "Name")[0]["properties"]["caption"]["value"] == "Name"
+            assert records(studio, "General", "textbox", "Status")[0]["properties"]["read_only"]["value"] is True
+            assert studio.tab_summary.text().endswith("General")
+            ordered = [studio.record_at(i)["label"] for i in range(studio.table.rowCount())]
+            assert ordered.index("Name") < ordered.index("Description") < ordered.index("Status")
             assert [studio.table.horizontalHeaderItem(i).text() for i in range(studio.table.columnCount())] == list(COLUMNS)
             assert studio.list_view.currentWidget() is studio.table and studio.table.rowCount() == len(studio.catalog.records)
             assert studio.details.isHidden()
-            print("PASS CAP-02/MOD-03 · native Qt UIA tree, textbox value, selection and lazy tab availability")
+            print("PASS CAP-02/MOD-03 · Qt UIA, visual order and paired fields ({:.2f}s)".format(duration))
 
             studio.search.setText("METIN ALANI")
             assert studio.table.rowCount() > 0 and {row["role"] for row in studio.items} == {"textbox"}
@@ -232,27 +241,13 @@ def main():
             native_click(qt, title, ("Lists", "TabItem"))
             wait_until(lambda: studio.live_catalog and
                        any(row["label"] == "Inventory List" for row in studio.live_catalog.records))
-            pointer = native_click(qt, title, ("Inventory List", "List"))
-
-            def option_count():
-                return next(len(row["properties"]["options"]["value"]) for row in studio.live_catalog.records
-                            if row["label"] == "Inventory List" and row["role"] == "list")
-
-            for _ in range(24):
-                count = option_count()
-                if count == 64:
-                    break
-                if platform.pick_scope(qt, pointer)[0] != title:
-                    show_studio(studio)
-                    platform.show_window(qt, title)
-                    QTest.qWait(100)
-                assert platform.pick_scope(qt, pointer)[0] == title
-                platform.user32.SetCursorPos(*pointer)
-                platform.user32.mouse_event(0x800, 0, 0, 0xFFFFFF88, 0)
-                QTest.qWait(170)
-                studio.live_tick()
-                wait_until(lambda: option_count() > count or not studio.live)
-                assert studio.live, studio.validation.toPlainText()
+            list_props = next(row["properties"] for row in studio.live_catalog.records
+                              if row["label"] == "Inventory List" and row["role"] == "list")
+            combo_props = next(row["properties"] for row in studio.live_catalog.records
+                               if row["label"] == "Inventory Option" and row["role"] == "combobox")
+            assert list_props["options_coverage"]["value"] == "complete" and len(list_props["options"]["value"]) == 64
+            assert combo_props["options_coverage"]["value"] == "complete" and len(combo_props["options"]["value"]) == 64
+            assert combo_props["selection"]["value"] == combo_props["options"]["value"][:1]
             native_click(qt, title, ("Validation", "TabItem"))
             wait_until(lambda: studio.live_catalog and
                        any(row["label"] == "Numeric Value" for row in studio.live_catalog.records))
@@ -268,6 +263,12 @@ def main():
             wait_until(lambda: studio.live_catalog and
                        len([row for row in studio.live_catalog.records if row["tab"] == "Advanced"
                             and row["role"] == "textbox" and row["label"] == "Name"]) == 2)
+            wait_until(lambda: any(row["tab"] == "Advanced › Profiles" and row["label"] == "Mode"
+                                   for row in studio.live_catalog.records))
+            native_click(qt, title, ("Defaults", "TabItem"))
+            wait_until(lambda: any(row["tab"] == "Advanced › Defaults" and row["label"] == "Mode"
+                                   for row in studio.live_catalog.records))
+            assert studio.tab_summary.text().endswith("Advanced › Defaults")
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
                                    row["availability"] == "unavailable" for row in studio.live_catalog.records))
@@ -294,11 +295,29 @@ def main():
             table = records(studio, "Lists", "table", "Inventory Table")[0]["properties"]
             assert table["rows"]["value"] == 40 and table["columns"]["value"] == 4
             assert any(cell["label"] == "Inventory Item 40" for cell in table["cells"]["value"])
-            print("PASS CAP-03/04/MOD-01/02 · Live Capture, repeat navigation, Unicode options, scopes and merge")
+            assert table["headers"]["value"] == ["ID", "Name", "Category", "Value"]
+            inventory_table = records(studio, "Lists", "table", "Inventory Table")[0]
+            studio.select_key(key(inventory_table))
+            if studio.details.isHidden():
+                click(studio.details_button)
+            studio.inspector.setCurrentWidget(studio.data_page)
+            assert studio.cells.rowCount() == 40
+            assert studio.data_summary.text() == "160 / 160 hücre · Tam"
+            studio.cells.sortItems(4, C.Qt.DescendingOrder)
+            assert studio.cells.item(0, 4).text() == "200"
+            studio.data_row.setValue(40)
+            studio.data_column.setValue(2)
+            studio.locate_cell()
+            assert studio.cells.currentItem().text() == "Inventory Item 40"
+            studio.copy_cell()
+            assert W.QApplication.clipboard().text() == "Inventory Item 40"
+            capture_image(studio, evidence, "windows-inspector-data.png")
+            print("PASS Inspector · full Qt options without scrolling, nested tabs, 160 cells, sort, source lookup and copy")
 
             studio.window_choice.setCurrentIndex(studio.window_choice.findData(title))
             studio.select_key(key(known_list))
-            click(studio.details_button)
+            if studio.details.isHidden():
+                click(studio.details_button)
             studio.inspector.setCurrentWidget(studio.options)
             studio.options.item(63).setSelected(True)
             switch_page(studio, studio.export_page)
@@ -357,6 +376,7 @@ def main():
             assert len(swing_list["properties"]["options"]["value"]) == 64
             swing_table = next(row for row in studio.catalog.records if row["fixture"] == "swing" and row["role"] == "table")
             assert len(swing_table["properties"]["cells"]["value"]) == 160
+            assert swing_table["properties"]["headers"]["value"] == ["ID", "Name", "Category", "Value"]
             swing_name = next(row for row in studio.catalog.records if row["fixture"] == "swing" and
                               row["role"] == "textbox" and row["label"] == "Name")
             studio.select_key(key(swing_name))

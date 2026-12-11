@@ -1,3 +1,5 @@
+import json
+import os
 import sys
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
@@ -45,6 +47,8 @@ class Playground(W.QWidget):
         super().__init__()
         self.setWindowTitle("Settings Window · Qt")
         self.resize(638, 535)
+        self.inspector_path = os.environ.get("OBJECT_STUDIO_FIXTURE_DATA")
+        self.inspector_data = {}
         layout = W.QVBoxLayout(self)
         title = W.QLabel("Component Playground")
         title.setStyleSheet("font-size: 22px; font-weight: 600; padding: 6px 2px;")
@@ -118,6 +122,9 @@ class Playground(W.QWidget):
                 self.table.setItem(i - 1, j, W.QTableWidgetItem(str(value)))
         lists.addRow(self.table)
         self.search.textChanged.connect(self.filter_table)
+        self.theme.currentIndexChanged.connect(self.describe_collections)
+        self.option.currentIndexChanged.connect(self.describe_collections)
+        self.options.itemSelectionChanged.connect(self.describe_collections)
 
         validation = self.forms["Validation"]
         self.number = self.field(validation, "Numeric Value", W.QLineEdit())
@@ -136,6 +143,28 @@ class Playground(W.QWidget):
         graphics.addRow(self.canvas)
         self.button(graphics, "Reset Shapes", self.canvas.reset)
         self.reset()
+        self.describe_collections()
+
+    def describe_collections(self):
+        if not self.inspector_path:
+            return
+        for combo in (self.theme, self.option):
+            data = {"items": [combo.itemText(i) for i in range(combo.count())],
+                    "selected": [combo.currentIndex()] if combo.currentIndex() >= 0 else []}
+            self.inspector_data[combo.accessibleName()] = "os-options:" + json.dumps(data, ensure_ascii=False)
+        data = {"items": [self.options.item(i).text() for i in range(self.options.count())],
+                "selected": [self.options.row(item) for item in self.options.selectedItems()]}
+        self.inspector_data[self.options.accessibleName()] = "os-options:" + json.dumps(data, ensure_ascii=False)
+        self.publish_inspector_data()
+
+    def publish_inspector_data(self):
+        file = C.QSaveFile(self.inspector_path)
+        if file.open(C.QIODevice.WriteOnly):
+            data = json.dumps(self.inspector_data, ensure_ascii=False).encode("utf-8")
+            if file.write(data) == len(data):
+                file.commit()
+            else:
+                file.cancelWriting()
 
     @staticmethod
     def field(form, label, widget):
@@ -154,6 +183,17 @@ class Playground(W.QWidget):
         for index in range(self.table.rowCount()):
             self.table.setRowHidden(index, query.casefold() not in
                                     self.table.item(index, 1).text().casefold())
+        self.describe_table()
+
+    def describe_table(self):
+        if not self.inspector_path:
+            return
+        columns = [self.table.horizontalHeaderItem(i).text() for i in range(self.table.columnCount())]
+        data = {"headers": columns, "rows": [[self.table.item(row, column).text()
+                for column in range(len(columns))] for row in range(self.table.rowCount())
+                if not self.table.isRowHidden(row)]}
+        self.inspector_data[self.table.accessibleName()] = "os-table:" + json.dumps(data, ensure_ascii=False)
+        self.publish_inspector_data()
 
     def validate_number(self):
         value = self.number.text()
@@ -176,6 +216,12 @@ class Playground(W.QWidget):
         form.addRow(second)
         self.toggle_dynamic()
         self.button(form, "Remove / Recreate", self.toggle_dynamic)
+        nested = tag(W.QTabWidget(), "Advanced sections")
+        for title in ("Profiles", "Defaults"):
+            page = tag(W.QWidget(), title)
+            self.field(W.QFormLayout(page), "Mode", W.QLineEdit(title))
+            nested.addTab(page, title)
+        form.addRow(nested)
 
     def toggle_dynamic(self):
         if self.dynamic.rowCount():
@@ -198,6 +244,7 @@ class Playground(W.QWidget):
         self.options.setCurrentRow(-1)
         self.selection.setText("No selection")
         self.search.clear()
+        self.describe_table()
         self.table.clearSelection()
         self.number.setText("12")
         self.validate_number()

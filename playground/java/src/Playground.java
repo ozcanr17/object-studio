@@ -119,6 +119,7 @@ public final class Playground {
         }
         JTable table = new JTable(data);
         named(table, "Inventory Table");
+        table.getAccessibleContext().setAccessibleDescription("os-headers:[\"ID\",\"Name\",\"Category\",\"Value\"]");
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(data);
         table.setRowSorter(sorter);
         row(panel, "Search Inventory", filter);

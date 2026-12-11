@@ -67,6 +67,7 @@ def observed(row, fixture, source):
     return {
         "source": source, "fixture": fixture, "window": window, "tab": tab, "panel": panel,
         "role": role, "label": label, "locator": locator, "properties": props,
+        "tab_order": row.get("tab_order", []), "layout_order": row.get("layout_order", []),
         "alias": suggestion(fixture + " " + window, tab, panel, role, label), "description": "",
         "availability": "hidden" if visible.get("value") is False else "observed",
         "observed_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
@@ -118,12 +119,13 @@ class Catalog:
                     record[field] = old[field]
                 previous_options = old["properties"].get("options", {}).get("value", [])
                 new_options = record["properties"].get("options", {}).get("value", [])
-                if previous_options:
+                exact = record["properties"].get("options_coverage", {}).get("value") == "complete"
+                if previous_options and not exact:
                     options = list(dict.fromkeys(previous_options + new_options))
                     record["properties"]["options"] = property_value(options, "supported", record["source"])
                     record["properties"]["options_coverage"] = property_value(
                         status="unknown", source="Accumulated accessibility observations")
-                duplicates = set(old["properties"].get("ambiguous_options", {}).get("value", []))
+                duplicates = set() if exact else set(old["properties"].get("ambiguous_options", {}).get("value", []))
                 duplicates.update(record["properties"].get("ambiguous_options", {}).get("value", []))
                 if duplicates:
                     record["properties"]["ambiguous_options"] = property_value(

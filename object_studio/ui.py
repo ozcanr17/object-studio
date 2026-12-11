@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import sys
 from threading import Event
 import unicodedata
@@ -128,6 +129,14 @@ def summary_alias(alias):
     return "{}\n{}".format(alias, ALIAS_HINT)
 
 
+class DataItem(W.QTableWidgetItem):
+    def __lt__(self, other):
+        def parts(text):
+            return [(0, int(part)) if part.isdecimal() else (1, part.casefold())
+                    for part in re.split(r"([0-9]+)", text)]
+        return parts(self.text()) < parts(other.text())
+
+
 class ScanSignals(C.QObject):
     done = C.pyqtSignal(object, object)
     failed = C.pyqtSignal(object, str)
@@ -175,6 +184,7 @@ class Studio(W.QMainWindow):
         self.export_files = None
         self.code_payload = ""
         self.items = []
+        self.open_tabs = {}
         self.dark = self.settings.value("theme", "light") == "dark"
 
         shell = W.QWidget(objectName="shell")
@@ -241,6 +251,7 @@ class Studio(W.QMainWindow):
         self.window_choice.addItem("Taranacak pencere")
         self.window_choice.setMinimumContentsLength(14)
         self.window_choice.setToolTip("Örnek uygulamanın taranacak penceresini seçin.")
+        self.window_choice.currentIndexChanged.connect(self.update_counts)
         self.scan_button = button("Pencereyi Tara", self.scan_window, "Penceredeki erişilebilir bileşenleri listeleyin. Ctrl+R", True)
         self.pick_button = button("Tıklayarak Seç", self.arm_pick, "Örnek pencerede tıkladığınız tek bileşeni bulun. Ctrl+P")
         self.live_button = button("Canlı Tarama", self.toggle_live, "Sekmelerde gezinirken ve listeleri kaydırırken bileşenleri toplayın. Ctrl+L")
@@ -271,6 +282,7 @@ class Studio(W.QMainWindow):
         self.repository_button.toggled.connect(self.rebuild)
         filters.addWidget(self.search, 1)
         filters.addWidget(self.role)
+        filters.addWidget(button("Ekran Sırası", self.reset_order, "Bileşenleri pencere, sekme ve ekrandaki konumlarına göre sırala."))
         filters.addWidget(self.repository_button)
         layout.addLayout(filters)
 
@@ -296,7 +308,7 @@ class Studio(W.QMainWindow):
         ]):
             self.table.horizontalHeaderItem(column).setToolTip(hint)
         self.table.setSortingEnabled(True)
-        self.table.sortItems(0, C.Qt.AscendingOrder)
+        self.table.sortItems(-1, C.Qt.AscendingOrder)
         self.table.itemSelectionChanged.connect(self.selection_changed)
         self.table.currentCellChanged.connect(self.selection_changed)
         self.table.itemChanged.connect(self.edit_table_alias)
@@ -329,6 +341,8 @@ class Studio(W.QMainWindow):
         footer = W.QHBoxLayout()
         self.table_summary = label("", "muted")
         footer.addWidget(self.table_summary, 1)
+        self.tab_summary = label("", "muted")
+        footer.addWidget(self.tab_summary)
         self.details_button = button("Ayrıntılar", self.toggle_details,
                                      "Seçili bileşenin özelliklerini, seçeneklerini ve teknik seçicisini açın.")
         self.export_button = button("Seçilenleri Dışa Aktar", self.prepare_selected,
@@ -375,10 +389,34 @@ class Studio(W.QMainWindow):
         self.options.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.options.setToolTip("Dışa aktarılacak seçenekleri Ctrl veya Shift ile seçebilirsiniz.")
         self.inspector.addTab(self.options, "Seçenekler")
-        self.cells = W.QTreeWidget()
-        self.cells.setHeaderLabels(["Satır", "Sütun", "Gözlemlenen hücre"])
-        self.cells.setRootIsDecorated(False)
-        self.inspector.addTab(self.cells, "Hücreler")
+        self.data_page = W.QWidget()
+        data_layout = W.QVBoxLayout(self.data_page)
+        data_layout.setContentsMargins(4, 5, 4, 4)
+        self.data_summary = label("", "muted")
+        data_layout.addWidget(self.data_summary)
+        self.cells = W.QTableWidget()
+        self.cells.setAccessibleName("Okunan tablo verisi")
+        self.cells.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        self.cells.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        self.cells.setAlternatingRowColors(True)
+        self.cells.verticalHeader().hide()
+        self.cells.horizontalHeader().setMinimumSectionSize(55)
+        self.cells.setSortingEnabled(True)
+        data_layout.addWidget(self.cells, 1)
+        coordinates = W.QHBoxLayout()
+        self.data_row = W.QSpinBox()
+        self.data_column = W.QSpinBox()
+        for field, title in ((self.data_row, "Satır"), (self.data_column, "Sütun")):
+            field.setRange(1, 1)
+            field.setAccessibleName("Kaynak " + title.lower())
+            field.setToolTip("Sıralamadan önceki kaynak " + title.lower() + " numarası")
+            coordinates.addWidget(W.QLabel(title))
+            coordinates.addWidget(field)
+        coordinates.addWidget(button("Git", self.locate_cell, "Kaynak satır ve sütundaki hücreyi seç."))
+        coordinates.addStretch()
+        data_layout.addLayout(coordinates)
+        data_layout.addWidget(button("Hücreyi Kopyala", self.copy_cell, "Seçili hücrenin özgün değerini kopyala."))
+        self.inspector.addTab(self.data_page, "Tablo Verisi")
         layout.addWidget(self.inspector, 1)
         return frame
 
@@ -571,6 +609,8 @@ class Studio(W.QMainWindow):
         else:
             self.table_summary.setToolTip("")
         self.table_summary.setText(text)
+        active = self.open_tabs.get(self.window_choice.currentData())
+        self.tab_summary.setText("Açık sekme · " + active if active else "")
         self.source_label.setText(SOURCES.get(self.source, self.source))
 
     def launch_fixture(self):
@@ -580,6 +620,7 @@ class Studio(W.QMainWindow):
                 self.session = None
             self.session = capture.FixtureSession(self.fixture.currentData())
             self.source = "Tarama bekleniyor"
+            self.open_tabs.clear()
             self.window_choice.clear()
             for title in self.session.titles:
                 name = title.split(" · ")[0]
@@ -596,6 +637,7 @@ class Studio(W.QMainWindow):
             self.session.close()
             self.session = None
         self.source = "Örnek uygulama kapalı"
+        self.open_tabs.clear()
         self.window_choice.clear()
         self.window_choice.addItem("Taranacak pencere")
         self.rebuild()
@@ -622,6 +664,12 @@ class Studio(W.QMainWindow):
             self.controls()
             return
         self.source = snapshots[-1][1][3]
+        for title, (_, coverage, _, _) in snapshots:
+            paths = sorted((path for path in coverage if path), key=lambda path: -path.count(" › "))
+            if paths and (len(paths) == 1 or paths[0].startswith(paths[1] + " › ")):
+                self.open_tabs[title] = paths[0]
+            else:
+                self.open_tabs.pop(title, None)
         if self.pick_point is not None:
             point, self.pick_point = self.pick_point, None
             try:
@@ -636,6 +684,8 @@ class Studio(W.QMainWindow):
                 self.role.setCurrentIndex(0)
                 self.rebuild()
                 self.select_key(key(record))
+                if self.active_record and self.details.isHidden():
+                    self.toggle_details()
                 self.notify("Bileşen seçildi · {}".format(record["label"] or ROLES.get(record["role"], record["role"])), True)
             except ValueError as error:
                 self.report(str(error))
@@ -794,6 +844,9 @@ class Studio(W.QMainWindow):
         self.items = [record for record in scope if (not role or record["role"] == role)
                       and (not query or query in search_text(" ".join(self.row_text(record, all_fixtures)
                                                                       + (record["window"], record["tab"], record["role"]))))]
+        self.items.sort(key=lambda record: (record["fixture"], record["window"] != "Settings Window",
+                                            record["window"], tuple(record.get("tab_order", ())), record["tab"],
+                                            tuple(record.get("layout_order", ()))))
         self.table.blockSignals(True)
         self.table.setUpdatesEnabled(False)
         self.table.setSortingEnabled(False)
@@ -842,11 +895,11 @@ class Studio(W.QMainWindow):
         state = "ambiguous" if record.get("ambiguous") else record["availability"]
         if state == "observed" and record["properties"].get("enabled", {}).get("value") is False:
             state = "disabled"
-        window = SCOPES.get(record["window"], record["window"])
+        window = record["window"]
         if all_fixtures:
             window += " · " + capture.SUFFIX[record["fixture"]]
         return (record["label"] or "(etiketsiz)", ROLES.get(record["role"], record["role"]), window,
-                SCOPES.get(record["tab"], record["tab"]) or "—", record["panel"] or "—",
+                record["tab"] or "—", record["panel"] or "—",
                 record["alias"], STATES.get(state, state))
 
     def record_at(self, row):
@@ -873,7 +926,6 @@ class Studio(W.QMainWindow):
             record = selection[0] if selection else None
         self.active_record = record
         self.properties.clear()
-        self.cells.clear()
         self.options.clear()
         self.alias.setText(record["alias"] if record else "")
         self.description.setText(record["description"] if record else "")
@@ -887,12 +939,14 @@ class Studio(W.QMainWindow):
                       ("Durum", self.row_text(record, False)[-1]),
                       ("Seçici eşleşmesi", "Belirsiz" if record.get("ambiguous") else "Gözlemlenen kapsamda tekil")]
             if props.get("options", {}).get("status") == "supported":
-                fields.append(("Gözlemlenen seçenek", str(len(props["options"]["value"]))))
+                complete = props.get("options_coverage", {}).get("value") == "complete"
+                fields.append(("Seçenekler", "{} · {}".format(len(props["options"]["value"]),
+                                                               "Tam liste" if complete else "Kapsam doğrulanamadı")))
             for name, value in fields:
                 item = W.QTreeWidgetItem(self.properties, [name, value])
                 item.setToolTip(1, value)
             for field, name in FIELDS.items():
-                if field in props:
+                if field in props and not (field == "options_coverage" and props[field].get("value") == "complete"):
                     value = property_text(props[field])
                     source = props[field].get("source", "")
                     item = W.QTreeWidgetItem(self.properties, [name, value])
@@ -903,14 +957,69 @@ class Studio(W.QMainWindow):
                 item.setToolTip("Son taramada görünüyordu." if title in visible
                                 else "Önceki taramada veya görünür alanın dışında gözlemlendi.")
                 self.options.addItem(item)
-            for cell in props.get("cells", {}).get("value", []):
-                row, column = cell.get("row"), cell.get("column")
-                W.QTreeWidgetItem(self.cells, [str(row + 1) if isinstance(row, int) else "—",
-                                               str(column + 1) if isinstance(column, int) else "—",
-                                               cell["label"]])
+        self.populate_cells(record["properties"] if record else {})
         self.inspector.setTabEnabled(self.inspector.indexOf(self.options), bool(self.options.count()))
-        self.inspector.setTabEnabled(self.inspector.indexOf(self.cells), bool(self.cells.topLevelItemCount()))
         self.controls()
+
+    def reset_order(self):
+        self.table.sortItems(-1, C.Qt.AscendingOrder)
+        self.rebuild()
+
+    def populate_cells(self, props):
+        rows = props.get("rows", {}).get("value")
+        columns = props.get("columns", {}).get("value")
+        headers = props.get("headers", {}).get("value", [])
+        measured = {(cell["row"], cell["column"]): cell["label"]
+                    for cell in props.get("cells", {}).get("value", [])
+                    if type(cell.get("row")) is int and type(cell.get("column")) is int}
+        # Allocate only the observed coordinate range. Unsupported or very large
+        # providers must not make the Inspector allocate their reported matrix.
+        row_ids = list(range(rows)) if type(rows) is int and 0 <= rows <= 500 else sorted({r for r, _ in measured})
+        column_ids = (list(range(columns)) if type(columns) is int and 0 <= columns <= 100
+                      else sorted({c for _, c in measured}))
+        self.cells.setSortingEnabled(False)
+        self.cells.clear()
+        self.cells.setColumnCount(len(column_ids) + 1)
+        self.cells.setRowCount(len(row_ids))
+        self.cells.setHorizontalHeaderLabels(["Satır"] + [headers[c] if c < len(headers) else "Sütun {}".format(c + 1)
+                                                          for c in column_ids])
+        for displayed, source in enumerate(row_ids):
+            self.cells.setItem(displayed, 0, DataItem(str(source + 1)))
+            for view_col, source_col in enumerate(column_ids, 1):
+                if (source, source_col) in measured:
+                    item = DataItem(measured[(source, source_col)])
+                    item.setData(C.Qt.UserRole, (source, source_col))
+                    item.setToolTip(item.text())
+                    self.cells.setItem(displayed, view_col, item)
+        self.cells.horizontalHeader().setStretchLastSection(True)
+        self.cells.sortItems(0, C.Qt.AscendingOrder)
+        self.cells.setSortingEnabled(True)
+        expected = rows * columns if type(rows) is int and type(columns) is int else None
+        self.data_summary.setText("{} / {} hücre · {}".format(
+            len(measured), expected if expected is not None else "?",
+            "Tam" if expected is not None and len(measured) == expected else "Kısmi veya doğrulanamadı"))
+        self.data_row.setMaximum(max(1, rows or max(row_ids, default=-1) + 1))
+        self.data_column.setMaximum(max(1, columns or max(column_ids, default=-1) + 1))
+        self.inspector.setTabEnabled(self.inspector.indexOf(self.data_page), expected is not None or bool(measured))
+
+    def locate_cell(self):
+        coordinate = (self.data_row.value() - 1, self.data_column.value() - 1)
+        for row in range(self.cells.rowCount()):
+            for column in range(1, self.cells.columnCount()):
+                item = self.cells.item(row, column)
+                if item is not None and item.data(C.Qt.UserRole) == coordinate:
+                    self.cells.setCurrentItem(item)
+                    self.cells.scrollToItem(item)
+                    return
+        self.notify("Bu hücre okunamadı.")
+
+    def copy_cell(self):
+        item = self.cells.currentItem()
+        if item is None or item.data(C.Qt.UserRole) is None:
+            self.notify("Kopyalamak için okunmuş bir veri hücresi seçin.")
+            return
+        W.QApplication.clipboard().setText(item.text())
+        self.notify("Hücre değeri panoya kopyalandı.")
 
     def start_alias_edit(self):
         row = self.table.currentRow()

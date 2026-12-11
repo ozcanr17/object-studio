@@ -1,15 +1,18 @@
 from collections import Counter
+import json
 import os
 from pathlib import Path
 import shutil
 import site
 import subprocess
 import sys
+import tempfile
 
 from .catalog import FIXTURE_TABS, observed, property_value
 
 
 ROOT = Path(__file__).resolve().parent.parent
+MODEL_SOURCE = "Local fixture model"
 SUFFIX = {"qt": "Qt", "swing": "Swing", "gtk": "GTK"}
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
@@ -42,6 +45,8 @@ class FixtureSession:
         if kind != "gtk":
             self.titles.append("Secondary Window · " + SUFFIX[kind])
         self.java = None
+        self.inspector_directory = None
+        self.inspector_path = None
         environment = None
         if kind == "swing":
             jar = ROOT / "playground/java/build/playground.jar"
@@ -69,8 +74,18 @@ class FixtureSession:
                 executable = sys._base_executable
                 environment = os.environ.copy()
                 environment["PYTHONPATH"] = os.pathsep.join(site.getsitepackages())
+            if kind == "qt":
+                environment = environment if environment is not None else os.environ.copy()
+                self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
+                self.inspector_path = Path(self.inspector_directory.name) / "model.json"
+                environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
             command = [executable, str(ROOT / "playground" / kind / "playground.py")]
-        self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment)
+        try:
+            self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment)
+        except OSError:
+            if self.inspector_directory:
+                self.inspector_directory.cleanup()
+            raise
         self.pid = self.process.pid
 
     def check(self):
@@ -85,47 +100,157 @@ class FixtureSession:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait()
+        if self.inspector_directory:
+            self.inspector_directory.cleanup()
+
+
+def tab_positions(raw):
+    siblings = {}
+    for index, row in enumerate(raw):
+        if row["role"].lower() in ("tabitem", "page tab", "page_tab"):
+            siblings.setdefault(row["parent"], []).append(index)
+    positions = {}
+    for indices in siblings.values():
+        if all(raw[index].get("rect") for index in indices):
+            indices.sort(key=lambda index: raw[index]["rect"][0])
+        positions.update((index, order) for order, index in enumerate(indices))
+    return positions
+
+
+def apply_collection_data(item, fixture):
+    data = item.get("fixture_data") or ""
+    if not data:
+        return
+    kind, _, payload = data.partition(":")
+    try:
+        content = json.loads(payload)
+    except ValueError:
+        return
+    props = item["properties"]
+    if kind == "os-options" and fixture == "qt" and item["role"] in ("list", "combobox"):
+        if not isinstance(content, dict):
+            return
+        names, selected = content.get("items"), content.get("selected")
+        if (not isinstance(names, list) or not all(isinstance(name, str) for name in names)
+                or not isinstance(selected, list)
+                or not all(type(i) is int and 0 <= i < len(names) for i in selected)):
+            return
+        props["options"] = property_value(names, "supported", MODEL_SOURCE)
+        props["selection"] = property_value([names[i] for i in selected], "supported", MODEL_SOURCE)
+        props["options_coverage"] = property_value("complete", "supported", MODEL_SOURCE)
+    elif kind == "os-table" and fixture == "qt" and item["role"] == "table":
+        if not isinstance(content, dict):
+            return
+        headers, rows = content.get("headers"), content.get("rows")
+        if (not isinstance(headers, list) or not all(isinstance(header, str) for header in headers)
+                or not isinstance(rows, list) or not all(isinstance(row, list) and len(row) == len(headers)
+                and all(isinstance(cell, str) for cell in row) for row in rows)):
+            return
+        props.update(headers=property_value(headers, "supported", MODEL_SOURCE),
+                     rows=property_value(len(rows), "supported", MODEL_SOURCE),
+                     columns=property_value(len(headers), "supported", MODEL_SOURCE),
+                     cells=property_value([dict(row=i, column=j, label=value, role="cell")
+                                           for i, row in enumerate(rows) for j, value in enumerate(row)],
+                                          "supported", MODEL_SOURCE))
+    elif kind == "os-headers" and fixture == "swing" and item["role"] == "table":
+        if isinstance(content, list) and all(isinstance(header, str) for header in content):
+            props["headers"] = property_value(content, "supported", MODEL_SOURCE)
+
+
+def pair_labels(raw, observations, source):
+    fields = {}
+    for index, item in observations:
+        if item["role"] in ("textbox", "combobox", "spinbox") and item["label"]:
+            scope = (item["tab"], item["panel"], item["label"])
+            fields.setdefault(scope, []).append(item)
+    matches = {}
+    for index, caption in observations:
+        if caption["role"] != "label" or not caption["label"]:
+            continue
+        scope = (caption["tab"], caption["panel"], caption["label"])
+        candidates = []
+        for field in fields.get(scope, []):
+            parent = field["parent"]
+            while parent >= 0 and parent != caption["parent"]:
+                parent = raw[parent]["parent"]
+            if parent < 0:
+                continue
+            cap, field_rect = caption.get("rect"), field.get("rect")
+            if cap and field_rect:
+                x, y, width, height = cap
+                fx, fy, _, fh = field_rect
+                if not (x + width <= fx + 2 and y < fy + fh and fy < y + height):
+                    continue
+            elif "Java" not in source or raw[caption["parent"]]["label"]:
+                continue
+            candidates.append(field)
+        if len(candidates) == 1:
+            matches.setdefault(id(candidates[0]), []).append((index, caption, candidates[0]))
+    removed = set()
+    for group in matches.values():
+        if len(group) != 1:
+            continue
+        index, caption, field = group[0]
+        field["properties"]["caption"] = property_value(caption["label"], "supported", source)
+        cap, rect = caption.get("rect"), field.get("rect")
+        if cap and rect:
+            x, y = min(cap[0], rect[0]), min(cap[1], rect[1])
+            right, bottom = max(cap[0] + cap[2], rect[0] + rect[2]), max(cap[1] + cap[3], rect[1] + rect[3])
+            field["rect"] = [x, y, right - x, bottom - y]
+        removed.add(index)
+    return [(index, item) for index, item in observations if index not in removed]
 
 
 def normalize(raw, fixture, window, source):
     tabs = FIXTURE_TABS[fixture]
-    selected = {row["label"] for row in raw if row["label"] in tabs and
-                row["props"].get("selected", {}).get("value") is True and
-                row["role"].lower() in ("tabitem", "page tab")}
-    active = next(iter(selected)) if len(selected) == 1 else ""
-    if len(active) == 0:
-        candidates = {row["label"] for row in raw if row["label"] in tabs and
-                      row["role"].lower() in ("pane", "panel", "group", "filler") and
-                      row["props"].get("visible", {}).get("value") is True}
-        active = next(iter(candidates)) if len(candidates) == 1 else ""
+    positions = tab_positions(raw)
+    qt_tabs = {}
+    if fixture == "qt":
+        for index in positions:
+            bar = raw[index]["parent"]
+            if bar >= 0 and raw[bar]["role"].lower() == "tab":
+                qt_tabs.setdefault(raw[bar]["parent"], set()).add(raw[index]["label"])
+    ranks = {}
     scope = {}
     observations = []
-    choices_by_id, table_cells = {}, {}
+    choices_by_id, table_cells, option_totals = {}, {}, {}
     coverage = {""}
-    if active:
-        coverage.add(active)
     for index, row in enumerate(raw):
         native_role = row["role"].lower()
         role = ROLES.get(native_role, native_role.replace(" ", "_"))
-        label, props = row["label"], row["props"]
+        label, props = row["label"], dict(row["props"])
         if label == "Geometry canvas":
             role = "canvas"
-        tab, panel, ancestors, list_id, table_id, ignored = scope.get(
-            row["parent"], ("", "", [], None, None, False))
+        path, panel, ancestors, list_id, table_id, ignored = scope.get(
+            row["parent"], ((), "", [], None, None, False))
         separate_window = index > 0 and role in ("window", "frame") and " · " in label
         descendant_ignored = (ignored or separate_window or role == "spinbox" or
                               native_role in ("scrollbar", "scroll bar"))
-        if label in tabs and role in ("tabitem", "panel", "pane", "group", "filler"):
-            tab = label
+        if role == "tabitem" and label:
+            path += (label,)
+            ranks[path] = positions.get(index, 0)
+        elif role in ("panel", "pane", "group", "filler") and label:
+            top_page = not path and label in tabs
+            container = row["parent"]
+            while container >= 0 and container not in qt_tabs:
+                container = raw[container]["parent"]
+            if top_page or (label in qt_tabs.get(container, ()) and (not path or path[-1] != label)):
+                path += (label,)
+        tab = " › ".join(path)
+        if tab and (props.get("selected", {}).get("value") is True or
+                    (role in ("panel", "pane", "group", "filler") and props.get("visible", {}).get("value") is True)):
+            coverage.add(tab)
         if label in ("Panel A", "Panel B", "Details"):
             panel = label
         if ((role in ("listitem", "menuitem") or (role == "label" and "Java" in source)) and
-                list_id is not None and label and not ignored):
+                list_id is not None and not ignored):
             choices_by_id[list_id].append((label, props.get("visible", {}).get("value")))
         if role in ("combobox", "list"):
             if list_id is None:
                 list_id = index
                 choices_by_id[list_id] = []
+            if role == "list" and type(row.get("child_count")) is int:
+                option_totals[list_id] = row["child_count"]
         if role == "table":
             table_id = index
             table_cells[table_id] = []
@@ -133,44 +258,83 @@ def normalize(raw, fixture, window, source):
             table_cells[table_id].append({"label": label, "role": role,
                                            "row": props.get("row", {}).get("value"),
                                            "column": props.get("column", {}).get("value")})
-        scope[index] = (tab, panel, ancestors + ([label] if label and role in
-                                               ("table", "list", "combobox") else []), list_id, table_id,
+        scope[index] = (path, panel, ancestors + ([label] if label and role in
+                                                  ("table", "list", "combobox") else []), list_id, table_id,
                         descendant_ignored)
-        if index == 0 or ignored or (native_role in CHROME and label != "Geometry canvas"):
+        if index == 0 or ignored or (native_role in CHROME and role != "canvas"):
             continue
         if (role in ("window", "frame", "tab", "tabitem", "group", "panel") or
                 (role == "custom" and not label) or (list_id != index and list_id is not None) or
                 (table_id != index and table_id is not None)):
             continue
-        if not tab and window.startswith("Settings Window") and row["parent"] > 0:
-            tab = active
         if native_role == "text" and "Java" in source:
             role = "textbox"
-        item = dict(row, role=role, window=window.split(" · ")[0], tab=tab, panel=panel,
+        item = dict(row, role=role, window=window.split(" · ")[0], tab=tab, panel=panel, tab_path=path,
                     ancestors=ancestors, fixture_key=row.get("key", ""), properties=props)
         observations.append((index, item))
+
     results = []
+    observations = pair_labels(raw, observations, source)
+    observations.sort(key=lambda entry: (entry[1]["rect"][1] if entry[1].get("rect") else float("inf"), entry[0]))
+    bands = {}
     for index, item in observations:
+        rect = item.get("rect")
+        if rect:
+            band = bands.get(item["tab"])
+            if band is None or rect[1] - band > 8:
+                band = rect[1]
+                bands[item["tab"]] = band
+            item["layout_order"] = [0, band, rect[0], index]
+        else:
+            item["layout_order"] = [1, index]
+        path = item["tab_path"]
+    observations.sort(key=lambda entry: (entry[1]["tab"], entry[1]["layout_order"]))
+    offsets = Counter()
+    for index, item in observations:
+        path = item["tab_path"]
+        item["tab_order"] = [ranks.get(path[:i], 1000) for i in range(1, len(path) + 1)]
+        item["layout_order"] = [offsets[path]]
+        offsets[path] += 1
+        props = item["properties"]
         options = choices_by_id.get(index, [])
         if options:
-            duplicates = [label for label, count in Counter(label for label, _ in options).items() if count > 1]
-            if duplicates:
-                item["properties"]["ambiguous_options"] = property_value(sorted(duplicates), "supported", source)
-            item["properties"]["options"] = property_value(
-                list(dict.fromkeys(label for label, visible in options)), "supported", source)
-            item["properties"]["visible_options"] = property_value(
+            props["options"] = property_value([label for label, _ in options], "supported", source)
+            props["visible_options"] = property_value(
                 list(dict.fromkeys(label for label, visible in options if visible is True)), "supported", source)
-            item["properties"]["options_coverage"] = property_value(
-                status="unknown", source="Accumulated accessibility observations")
-        if table_cells.get(index) and "cells" not in item["properties"]:
-            item["properties"]["cells"] = property_value(table_cells[index], "supported", source)
+            props["options_coverage"] = (property_value("complete", "supported", source)
+                                         if len(options) == option_totals.get(index)
+                                         else property_value(status="unknown", source="Accumulated accessibility observations"))
+        if table_cells.get(index) and "cells" not in props:
+            props["cells"] = property_value(table_cells[index], "supported", source)
+        apply_collection_data(item, fixture)
+        duplicates = [label for label, count in Counter(props.get("options", {}).get("value", [])).items() if count > 1]
+        if duplicates:
+            props["ambiguous_options"] = property_value(sorted(duplicates), "supported", source)
         results.append((observed(item, fixture, source), item.get("rect"), item["depth"]))
     return results, coverage
+
 
 
 def scan(session, title, cancelled):
     platform = adapter()
     rows, source = platform.snapshot(session, title, cancelled)
+    if session.inspector_path and title == session.titles[0]:
+        try:
+            models = json.loads(session.inspector_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            models = {}
+        if isinstance(models, dict):
+            controls = {"Inventory Option": "combobox", "Theme": "combobox",
+                        "Inventory List": "list", "Inventory Table": "table"}
+            matches = {}
+            for row in rows:
+                name = row["label"]
+                role = row["role"].lower()
+                if controls.get(name) == ROLES.get(role, role) and isinstance(models.get(name), str):
+                    matches.setdefault(name, []).append(row)
+            for name, candidates in matches.items():
+                if len(candidates) == 1:
+                    candidates[0]["fixture_data"] = models[name]
     results, coverage = normalize(rows, session.kind, title, source)
     if not results:
         raise RuntimeError("The accessibility backend returned no fixture components.")

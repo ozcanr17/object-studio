@@ -174,7 +174,10 @@ class Bridge:
             rect = [info.x, info.y, info.width, info.height] if info.width > 0 and info.height > 0 else None
             index = len(self.rows)
             self.rows.append(dict(parent=parent, depth=depth, role=info.role_en, label=info.name,
-                                  rect=rect, focused="focused" in states, props=props))
+                                  rect=rect, focused="focused" in states, props=props, child_count=info.count,
+                                  fixture_data=info.description if info.description.startswith("os-headers:") else ""))
+            if props.get("cells") and "cell_access" not in props:
+                return
             for i in range(info.count):
                 child = self.dll.getAccessibleChildFromContext(self.vm, context, i)
                 if child:

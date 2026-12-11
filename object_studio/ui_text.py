@@ -26,6 +26,7 @@ SCOPES = {
     "Validation": "Doğrulama", "Advanced": "Gelişmiş", "Graphics": "Çizimler",
 }
 SOURCES = {
+    "Local fixture model": "Örnek uygulamanın yerel veri modeli",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
