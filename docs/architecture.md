@@ -31,6 +31,10 @@ Etiket eşleştirmesinde UI Automation’ın ilişki bilgisi ve Swing için Java
 
 Ağaçtan yeniden adlandırma bir katalog işlemidir. Özgün pencere, sekme ve seçici kimlikleri erişim kapsamını belirler. Görünen adlar yeniden taramada ve katalog dışa aktarmada korunur. Otomatik Python adları yeni kapsamı izler, elle özelleştirilmiş adlar korunur.
 
+Proje dışa aktarımı CPython/Jython 2.7 uyumlu bir istemci içerir. İstemci alt süreç olarak Object Studio’nun Python 3 örnek çalıştırıcısını başlatır ve standart giriş/çıkışta JSON kullanır. Çalıştırıcı yalnızca kendisinin başlattığı Qt veya Swing örneğine erişir. Katalog seçicisini her işlemde yeniden çözer. Inspector ve betikler okuma, temizleme, seçim ve yazma için aynı yerel işlem katmanını kullanır.
+
+Yazı tipi ailesi ve boyutu Qt ayarlarında saklanır. İşlem ikonları yerel Material SVG dosyalarından yüklenir ve etkin temaya göre renklendirilir. [Material Icons](https://github.com/google/material-design-icons)
+
 Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kullanır. Alias önerisinde fixture öneki, kapsam, label ve rol bulunur. Aynı locator tek snapshot’ta birden fazla dönerse kayıtlar belirsiz işaretlenir ve export engellenir. Koordinat, PID, HWND ve Java referansları geçici yakalama verileridir. Veri hücreleri tablo gözlemi içinde, seçenekler kontrolün seçenekleri olarak tutulur. Ayrı sabit kimliği olan bir sentetik widget için fixture tarafından sunulan semantik anahtar kullanılabilir.
 
 ## Dışa aktarma

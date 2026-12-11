@@ -9,7 +9,7 @@ from threading import Event
 from time import perf_counter
 from unittest.mock import patch
 
-from PyQt5 import QtCore as C, QtWidgets as W
+from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtTest import QTest
 
 from object_studio import capture
@@ -82,16 +82,23 @@ def apply_action(studio, target, action, value=""):
     studio.select_key(key(target))
     if studio.details.isHidden():
         click(studio.details_button)
-    assert studio.action_panel.isVisible(), (target["label"], target["properties"])
-    if action == "text":
+    assert studio.action_tools[action].isVisible(), (target["label"], target["properties"])
+    assert not studio.action_tools[action].icon().isNull()
+    if action in ("text", "value"):
         studio.action_text.setPlainText(value)
     if action == "select":
         index = studio.action_choice.findText(value)
         assert index >= 0, value
         studio.action_choice.setCurrentIndex(index)
-    click(studio.action_button)
+    if action in ("text", "value", "select"):
+        click(studio.action_button)
+    else:
+        tool = studio.action_tools[action]
+        assert tool.isEnabled()
+        QTest.mouseClick(tool, C.Qt.LeftButton)
     wait_until(lambda: studio.job is None)
-    assert "İşlem uygulandı." in studio.action_feedback.text(), studio.action_feedback.text()
+    assert ("Okundu" if action == "read" else "İşlem uygulandı") in studio.action_feedback.text() or (
+        action == "read" and "Okunan değer" in studio.action_feedback.text()), studio.action_feedback.text()
 
 
 def show_studio(studio):
@@ -162,6 +169,22 @@ def main():
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
         assert studio.details.isVisible() and studio.list_view.currentWidget() is studio.empty
         assert studio.empty_title.text() == "Bileşen listesi boş"
+        if not scaled_layout:
+            font_name = studio.font_family
+            font_size = studio.font_size
+
+            def save_settings():
+                dialog = W.QApplication.activeModalWidget()
+                dialog.findChild(W.QFontComboBox).setCurrentFont(G.QFont("Consolas"))
+                dialog.findChild(W.QSpinBox).setValue(16)
+                dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Save).click()
+
+            C.QTimer.singleShot(100, save_settings)
+            click(studio.settings_button)
+            assert studio.font_size == 16 and studio.font_family == "Consolas"
+            assert studio.settings.value("font_size", type=int) == 16
+            studio.set_typography(font_name, font_size)
+            print("PASS Typography · local font selection, size and persistent settings")
         assert "Örneği Aç" in studio.launch.text() and "Ctrl+R" in studio.scan_button.toolTip()
         switch_page(studio, studio.help_page)
         assert "Python adı" in studio.help_text.toPlainText()
@@ -206,6 +229,7 @@ def main():
             assert ordered.index("Name") < ordered.index("Description") < ordered.index("Status")
             assert [studio.table.horizontalHeaderItem(i).text() for i in range(studio.table.columnCount())] == list(COLUMNS)
             assert studio.list_view.currentWidget() is studio.navigation and studio.table.rowCount() == len(studio.catalog.records)
+            assert studio.navigation.columnWidth(1) < studio.navigation.columnWidth(0)
             node = next(node for i, node in studio.nav_items.items() if studio.items[i]["label"] == "Name")
             assert node.parent().text(0) == "General"
             studio.navigation.scrollToItem(node)
@@ -218,8 +242,26 @@ def main():
             assert studio.action_panel.isHidden()
             apply_action(studio, component(studio, "Name", "textbox"), "text", "Qt Inspector Örnek")
             assert studio.summary_text.text().endswith("Qt Inspector Örnek")
+            apply_action(studio, component(studio, "Name", "textbox"), "read")
+            assert "Qt Inspector Örnek" in studio.action_feedback.text()
             apply_action(studio, component(studio, "Apply", "button"), "click")
             assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Qt Inspector Örnek"
+            apply_action(studio, component(studio, "Name", "textbox"), "clear")
+            assert component(studio, "Name", "textbox")["properties"]["value"]["value"] == ""
+            apply_action(studio, component(studio, "Enabled", "checkbox"), "uncheck")
+            assert component(studio, "Enabled", "checkbox")["properties"]["selected"]["value"] is False
+            apply_action(studio, component(studio, "Enabled", "checkbox"), "check")
+            assert component(studio, "Enabled", "checkbox")["properties"]["selected"]["value"] is True
+            studio.select_key(key(component(studio, "Name", "textbox")))
+            capture_image(studio, evidence, "windows-inspector-action-tools.png")
+            studio.start_action({"window": "Settings Window"}, "navigate", "Appearance")
+            wait_until(lambda: studio.job is None)
+            day = component(studio, "Delivery Date", "date", "Appearance")
+            apply_action(studio, day, "value", "2026-03-05")
+            apply_action(studio, component(studio, "Delivery Date", "date", "Appearance"), "read")
+            assert "2026-03-05" in studio.action_feedback.text()
+            studio.start_action({"window": "Settings Window"}, "navigate", "General")
+            wait_until(lambda: studio.job is None)
             apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
             assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
             apply_action(studio, component(studio, "Name", "textbox", "", "Secondary Window"), "text", "Second Qt")

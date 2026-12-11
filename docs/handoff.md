@@ -10,6 +10,12 @@
 
 **Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını F2 ile düzenleyin. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
 
+## Python 2.7 ve yeni Inspector işlemleri
+
+- Windows’ta CPython 2.7.18 ve SikuliX 2.0.5 ile gelen Jython 2.7.2, bağımsız Qt ve Swing örneklerinde aynı işlem testini geçti. Türkçe metin, boş değere temizleme, tıklama, onay kutusu, radio, toggle, sayı, tarih, açılır liste, liste, hücre ve iç içe sekme sınandı. [CPython günlüğü](../.evidence/python27-fixture.log) · [SikuliX günlüğü](../.evidence/sikulix-2.0.5.log)
+- Proje dışa aktarımı `fixture_client.py` içerir. Üretilen örnek betik her iki 2.7 çalışma ortamında Qt ve Swing bileşenlerini listeledi. Python 2.7 betiği, Python 3 örnek çalıştırıcısı ile yerel alt süreç üzerinden konuşur. SikuliX başlatıcısı Java yerel ayarını İngilizce seçer. Jython 2.7.2 ilk denemede Türkçe Java yerel ayarında başlatma hatası verdi.
+- Masaüstü testinde yazı tipi ve boyut kaydı, tür sütununun ölçüsü, ikonlu **Oku** ve **Sil** komutları, onay kutusu ve tarih seçici doğrulandı. [Inspector ekranı](../.evidence/windows-inspector-action-tools.png) · [Masaüstü günlüğü](../.evidence/windows-typography-actions.log)
+
 ## İki panelli Inspector
 
 - Windows gerçek masaüstünde Qt ve Swing taraması, ekran sırası, birleştirilmiş etiket ve salt okunur değer alanları, iç içe sekmeler, tam koleksiyon göstergesi ve yerel sütun sıralaması doğrulandı. İlk Qt pencere taraması örnek koşuda yaklaşık 0,5 saniye sürdü.

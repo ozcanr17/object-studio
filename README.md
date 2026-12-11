@@ -23,6 +23,25 @@ Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlem
 
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
+## Python 2.7 ve SikuliX
+
+**Dışa Aktar → Proje Önizle** ile `components_lib.py`, `fixture_client.py` ve `examples/fixture_example.py` oluşturabilirsiniz. Bunlar CPython 2.7 ve Jython 2.7 ile kullanılabilir. İstemci, Object Studio proje dizinindeki Python 3 ortamıyla yerel Qt veya Swing örneğini açar ve `with` bloğu bitince kapatır.
+
+```python
+from fixture_client import Fixture
+from components_lib import qt_settings_window_general_name_textbox as name
+
+with Fixture(r'C:\ObjectStudio', 'qt') as fixture:
+    fixture.set_text(name, u'Yeni metin')
+    assert fixture.read_property(name, 'value') == u'Yeni metin'
+    fixture.clear(name)
+    assert fixture.read_property(name, 'value') == u''
+```
+
+Örnekte kendi proje dizininizi kullanın ve `components_lib.sikuli` dizinini betiğin modül arama yoluna ekleyin. `Fixture` ayrıca `click`, `select`, `set_checked`, `set_value`, `open_tab` ve sıfır tabanlı `cell` işlemlerini sunar. Değeri okunamayan bir özellik açık hata verir.
+
+SikuliX 2.0.5 Windows JAR’ını `.tools/sikulixide-2.0.5-win.jar` olarak saklayın. Java 11 ile `.\tools\sikulix.ps1` IDE’yi açar, `.\tools\sikulix.ps1 -Script tests/fixture_27.py` yerel örneklerin işlem testini çalıştırır. [SikuliX indirme sayfası](https://github.com/oculix-org/SikuliX1/blob/master/pages/downloads.html)
+
 ## Linux’ta açın
 
 ```bash

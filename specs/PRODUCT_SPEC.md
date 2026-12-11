@@ -14,6 +14,8 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 - Türkçe araç ipuçları, F1 ile açılabilen çevrimdışı Yardım sayfası, klavye kısayolları, tarama ilerlemesi ve iptal bulunur. Tablo sütunları ve tema tercihleri yerel saklanabilir.
 - Inspector yalnız harness'ın başlattığı Qt ve Swing örneklerinde gözlemlenen bileşen için geçerli işlemleri gösterir. Metin değiştirme, tıklama ve seçenek seçme sonrasında değerler ile açık pencereler yeniden okunur. Ayrıntı sekmeleri bileşenin verisine göre açılır. Pencere ve sekme katalog adları otomatik Python adlarını günceller.
 - Canlı taramada gözlemlenen tekil bileşen sayısı görünür. Temalı uygulama başlığında küçültme, büyütme/geri yükleme ve kapatma bulunur.
+- Ayarlar yazı tipi ve boyut seçimini saklar. Bileşen ağacı tür sütununu içeriği kadar genişletir. Sağ üstte yalnızca seçili bileşen için kullanılabilir işlemler ikon ve metinle gösterilir.
+- Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Proje dışa aktarımı aynı işlemleri çağıran Python 2.7 ve Jython 2.7 uyumlu istemci sunar.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
 - Pick Element: fixture'ın seçili bileşeninin inceleme görünümü; kapsam dışı pencereye geçildiğinde yakalamayı durdur.

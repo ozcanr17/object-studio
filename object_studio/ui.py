@@ -8,6 +8,7 @@ from threading import Event
 import unicodedata
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
+from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
 from .catalog import Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
@@ -29,16 +30,20 @@ TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "g
 COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
 ALIAS_COLUMN = COLUMNS.index("Python adı")
 ALIAS_HINT = "Üretilen kodda kullanılacak adı çift tıklayarak veya F2 ile düzenleyin."
+ACTION_TITLES = {
+    "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
+    "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
+}
 
 
 def stylesheet(theme):
     return """
-        QWidget {{ color:{text}; font-size:14px; }}
+        QWidget {{ color:{text}; font-size:{font_size}px; }}
         QMainWindow, QDialog, QWidget#shell {{ background:{app}; }}
         QFrame#panel, QFrame#header, QStatusBar {{ background:{surface}; border:1px solid {border}; border-radius:9px; }}
-        QLabel#brand {{ font-size:23px; font-weight:700; padding:4px 0; }}
-        QLabel#heading {{ font-size:15px; font-weight:700; }}
-        QLabel#componentTitle {{ font-size:24px; font-weight:700; }}
+        QLabel#brand {{ font-size:{title_size}px; font-weight:700; padding:4px 0; }}
+        QLabel#heading {{ font-size:{heading_size}px; font-weight:700; }}
+        QLabel#componentTitle {{ font-size:{component_size}px; font-weight:700; }}
         QLabel#muted {{ color:{muted}; }}
         QLabel#notice {{ color:{warning}; }}
         QFrame#empty {{ background:{input}; border:1px solid {border}; border-radius:7px; }}
@@ -56,7 +61,8 @@ def stylesheet(theme):
         QLineEdit#alias {{ color:{accent}; font-family:monospace; padding:7px 10px; }}
         QTreeWidget#navigation {{ background:{surface}; border:1px solid transparent; }}
         QTreeWidget#navigation:focus {{ border-color:{border}; }}
-        QTreeWidget#navigation::item {{ height:29px; padding:1px 3px; }}
+        QTreeWidget#navigation::item {{ min-height:{tree_height}px; padding:1px 3px; }}
+        QToolButton#inspectorAction {{ border:1px solid {border}; border-radius:6px; padding:4px 6px; }}
         QComboBox QAbstractItemView, QMenu {{ background:{surface}; border:1px solid {border}; selection-background-color:{hover}; }}
         QMenu::item {{ padding:6px 18px; }}
         QPushButton {{ background:{surface}; border:1px solid {border}; border-radius:6px;
@@ -66,7 +72,7 @@ def stylesheet(theme):
         QPushButton#captionButton:hover {{ background:{hover}; }}
         QPushButton#captionClose:hover {{ background:#aa2c37; color:#ffffff; }}
         QPushButton#chip {{ color:{muted}; background:{input}; border:1px solid {border};
-                            border-radius:12px; padding:2px 7px; font-size:12px; min-height:18px; }}
+                            border-radius:12px; padding:2px 7px; font-size:{chip_size}px; min-height:18px; }}
         QPushButton#chip:checked {{ color:{accent}; background:{selection}; border-color:{selection}; }}
         QPushButton#primary {{ background:{accent}; color:{accent_text}; border-color:{accent}; }}
         QPushButton#primary:hover {{ border-color:{text}; }}
@@ -120,6 +126,18 @@ def button(text, handler, tooltip="", primary=False):
     if primary:
         widget.setObjectName("primary")
     return widget
+
+
+def material_icon(name, color):
+    renderer = QSvgRenderer(str(Path(__file__).with_name("assets") / "material" / (name + ".svg")))
+    pixmap = G.QPixmap(24, 24)
+    pixmap.fill(C.Qt.transparent)
+    painter = G.QPainter(pixmap)
+    renderer.render(painter)
+    painter.setCompositionMode(G.QPainter.CompositionMode_SourceIn)
+    painter.fillRect(pixmap.rect(), G.QColor(color))
+    painter.end()
+    return G.QIcon(pixmap)
 
 
 def property_text(cell):
@@ -202,7 +220,15 @@ class ScanJob(C.QRunnable):
         try:
             platform = capture.adapter()
             if self.action:
-                capture.perform_action(self.session, *self.action, self.cancelled)
+                record, action, value = self.action
+                if action == "navigate":
+                    capture.open_fixture_tab(self.session, record["window"], value, self.cancelled)
+                    result = None
+                else:
+                    result = capture.perform_action(self.session, record, action, value, self.cancelled)
+                if action == "read":
+                    self.signals.done.emit(self, [(self.title, result)])
+                    return
                 self.applied = True
             titles = [self.title] if self.title else list(platform.windows(self.session))
             if not titles:
@@ -239,6 +265,8 @@ class Studio(W.QMainWindow):
         self.open_tabs = {}
         self.live_seen = set()
         self.dark = self.settings.value("theme", "dark") == "dark"
+        self.font_family = self.settings.value("font_family", W.QApplication.font().family())
+        self.font_size = self.settings.value("font_size", 14, type=int)
 
         shell = W.QWidget(objectName="shell")
         self.setCentralWidget(shell)
@@ -288,6 +316,8 @@ class Studio(W.QMainWindow):
         self.theme_button = button("", self.toggle_theme, "Açık ve koyu görünüm arasında geçiş yapın.")
         heading.addWidget(self.open_button)
         heading.addWidget(self.theme_button)
+        self.settings_button = button("Ayarlar", self.show_settings, "Yazı tipini ve boyutunu ayarla.")
+        heading.addWidget(self.settings_button)
         for text, action, purpose in (("−", self.showMinimized, "Küçült"),
                                       ("□", self.toggle_maximized, "Büyüt veya geri yükle"),
                                       ("×", self.close, "Kapat")):
@@ -413,6 +443,7 @@ class Studio(W.QMainWindow):
         self.navigation.header().hide()
         self.navigation.header().setSectionResizeMode(0, W.QHeaderView.Stretch)
         self.navigation.header().setSectionResizeMode(1, W.QHeaderView.ResizeToContents)
+        self.navigation.header().setStretchLastSection(False)
         self.navigation.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.navigation.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.navigation.setUniformRowHeights(True)
@@ -511,7 +542,20 @@ class Studio(W.QMainWindow):
         layout.addWidget(self.breadcrumb)
         self.detail_title = label("Bir bileşen seçin", "componentTitle")
         self.detail_title.setWordWrap(True)
-        layout.addWidget(self.detail_title)
+        action_header = W.QHBoxLayout()
+        action_header.addWidget(self.detail_title, 1)
+        self.action_tools = {}
+        for action, title in ACTION_TITLES.items():
+            tool = W.QToolButton(objectName="inspectorAction")
+            tool.setText(title)
+            tool.setToolTip(title + " · seçili örnek bileşeni")
+            tool.setToolButtonStyle(C.Qt.ToolButtonTextBesideIcon)
+            tool.setIconSize(C.QSize(16, 16))
+            tool.clicked.connect(lambda checked, name=action: self.choose_action(name))
+            tool.hide()
+            self.action_tools[action] = tool
+            action_header.addWidget(tool)
+        layout.addLayout(action_header)
         self.detail_status = label("", "muted")
         layout.addWidget(self.detail_status)
         self.alias = W.QLineEdit(placeholderText="Python adı", objectName="alias")
@@ -700,7 +744,17 @@ class Studio(W.QMainWindow):
                             (G.QPalette.ToolTipText, "text")):
             palette.setColor(role, G.QColor(theme[color]))
         W.QApplication.instance().setPalette(palette)
-        self.setStyleSheet(stylesheet(theme))
+        font = G.QFont(self.font_family)
+        font.setPixelSize(self.font_size)
+        W.QApplication.instance().setFont(font)
+        self.setStyleSheet(stylesheet(dict(theme, font_size=self.font_size,
+                                           title_size=self.font_size + 9, tree_height=self.font_size + 15,
+                                           heading_size=self.font_size + 1, component_size=self.font_size + 10,
+                                           chip_size=max(11, self.font_size - 2))))
+        for action, tool in self.action_tools.items():
+            tool.setIcon(material_icon(action, theme["text"]))
+        self.settings_button.setIcon(material_icon("settings", theme["text"]))
+        self.navigation.resizeColumnToContents(1)
         self.help_text.document().setDefaultStyleSheet(
             "p {{ color:{text}; line-height:136%; }} h2 {{ color:{text}; font-size:21px; }}"
             "h3 {{ color:{accent}; font-size:15px; margin-top:14px; }}".format(**theme))
@@ -709,6 +763,46 @@ class Studio(W.QMainWindow):
 
     def toggle_theme(self):
         self.dark = not self.dark
+        self.apply_theme()
+
+    def show_settings(self):
+        dialog = W.QDialog(self)
+        dialog.setWindowTitle("Görünüm ayarları")
+        form = W.QFormLayout(dialog)
+        family = W.QFontComboBox()
+        family.setAccessibleName("Yazı tipi")
+        family.setCurrentFont(G.QFont(self.font_family))
+        size = W.QSpinBox()
+        size.setAccessibleName("Yazı boyutu")
+        size.setRange(11, 22)
+        size.setValue(self.font_size)
+        size.setSuffix(" px")
+        preview = W.QLabel("Object Studio · Örnek metin \u0131\u015f\u0131k")
+
+        def preview_font():
+            font = family.currentFont()
+            font.setPixelSize(size.value())
+            preview.setFont(font)
+            preview.setStyleSheet("font-size:{}px;".format(size.value()))
+
+        family.currentFontChanged.connect(preview_font)
+        size.valueChanged.connect(preview_font)
+        preview_font()
+        form.addRow("Yazı tipi", family)
+        form.addRow("Yazı boyutu", size)
+        form.addRow(preview)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Save | W.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec_() == W.QDialog.Accepted:
+            self.set_typography(family.currentFont().family(), size.value())
+
+    def set_typography(self, family, size):
+        self.font_family = family
+        self.font_size = max(11, min(22, int(size)))
+        self.settings.setValue("font_family", self.font_family)
+        self.settings.setValue("font_size", self.font_size)
         self.apply_theme()
 
     def notify(self, message, log=False):
@@ -776,6 +870,8 @@ class Studio(W.QMainWindow):
         self.reveal_button.setEnabled(bool(self.active_record and session
                                           and self.active_record["fixture"] == self.session.kind))
         self.action_panel.setEnabled(editing and not busy)
+        for tool in self.action_tools.values():
+            tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and bool(self.selected_records()))
         self.project_button.setEnabled(editing and bool(self.catalog.records))
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
@@ -911,8 +1007,16 @@ class Studio(W.QMainWindow):
                 self.catalog = catalog
                 self.rebuild()
                 if job.action:
-                    self.select_key(key(job.action[0]))
-                    feedback = "İşlem uygulandı. Son değer ve açık pencereler güncellendi."
+                    action = job.action[1]
+                    if action != "navigate":
+                        self.select_key(key(job.action[0]))
+                    if action == "read":
+                        actual = next((item for item in catalog.records if key(item) == key(job.action[0])), None)
+                        feedback = self.read_feedback(actual)
+                    elif action == "navigate":
+                        feedback = "Sekme açıldı · " + job.action[2]
+                    else:
+                        feedback = "İşlem uygulandı. Son değer ve açık pencereler güncellendi."
                     self.action_feedback.setText(feedback)
                     self.action_feedback.show()
                     self.notify(feedback, True)
@@ -1187,8 +1291,15 @@ class Studio(W.QMainWindow):
         menu = W.QMenu(self)
         rename = menu.addAction("Yeniden Adlandır…")
         rename.setEnabled(not (self.job or self.live or self.live_pending or self.pick_armed))
-        if menu.exec_(self.navigation.viewport().mapToGlobal(position)) == rename:
+        navigate = None
+        if scope[2] and self.session and scope[0] == self.session.kind:
+            navigate = menu.addAction(material_icon("navigate", (DARK if self.dark else LIGHT)["text"]), "Sekmeyi Aç")
+            navigate.setEnabled(rename.isEnabled())
+        decision = menu.exec_(self.navigation.viewport().mapToGlobal(position))
+        if decision == rename:
             self.rename_scope(tuple(scope))
+        elif navigate is not None and decision == navigate:
+            self.start_action({"window": scope[1]}, "navigate", scope[2])
 
     def rename_scope(self, scope):
         if self.job or self.live or self.live_pending or self.pick_armed:
@@ -1379,15 +1490,18 @@ class Studio(W.QMainWindow):
 
     def configure_actions(self, record):
         actions = capture.available_actions(self.session, record)
-        action = actions[0] if actions else ""
+        for action, tool in self.action_tools.items():
+            tool.setVisible(action in actions)
+        self.edit_action = next((action for action in ("text", "select", "value") if action in actions), "")
+        action = self.edit_action
         self.action_panel.setVisible(bool(action))
-        self.action_text.setVisible(action == "text")
+        self.action_text.setVisible(action in ("text", "value"))
         self.action_choice.setVisible(action == "select")
         self.action_choice.clear()
-        if action == "text":
-            self.action_hint.setText("Metni değiştir")
+        if action in ("text", "value"):
+            self.action_hint.setText("Metni değiştir" if action == "text" else "Yeni değer")
             self.action_text.setPlainText(str(record["properties"]["value"].get("value", "")))
-            self.action_button.setText("Metni Uygula")
+            self.action_button.setText("Metni Uygula" if action == "text" else "Değeri Uygula")
         elif action == "select":
             self.action_hint.setText("Seçenek seç")
             values = record["properties"]["options"]["value"]
@@ -1396,32 +1510,60 @@ class Studio(W.QMainWindow):
             if selected:
                 self.action_choice.setCurrentText(selected[0] if isinstance(selected, list) else str(selected))
             self.action_button.setText("Seçimi Uygula")
-        elif action == "click":
-            self.action_hint.setText("Kullanılabilir işlem")
-            self.action_button.setText("Bileşene Tıkla")
+    def choose_action(self, action):
+        if action in ("text", "value"):
+            self.action_panel.show()
+            self.action_text.setFocus()
+            self.action_text.selectAll()
+        elif action == "select":
+            self.action_panel.show()
+            self.action_choice.setFocus()
+            self.action_choice.showPopup()
+        elif self.active_record and action in capture.available_actions(self.session, self.active_record):
+            self.start_action(self.active_record, action, "")
 
     def run_component_action(self):
         record = self.active_record
         actions = capture.available_actions(self.session, record)
-        if not actions or self.job or self.live or self.live_pending or self.pick_armed:
+        action = self.edit_action
+        if action not in actions:
             return
-        action = actions[0]
         value = ""
-        if action == "text":
+        if action in ("text", "value"):
             value = self.action_text.toPlainText()
         elif action == "select":
             if self.action_choice.currentIndex() < 0:
                 self.notify("Tekil bir seçenek seçin.")
                 return
             value = self.action_choice.currentText()
-        self.clear_export()
-        self.job = ScanJob(self.session, None, (record, action, value))
+        self.start_action(record, action, value)
+
+    def start_action(self, record, action, value):
+        if not self.session or self.job or self.live or self.live_pending or self.pick_armed:
+            return
+        if action != "read":
+            self.clear_export()
+        title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action == "read" else None
+        self.job = ScanJob(self.session, title, (record, action, value))
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
-        self.action_feedback.setText("İşlem uygulanıyor…")
+        self.action_feedback.setText("Değer okunuyor…" if action == "read" else "İşlem uygulanıyor…")
         self.action_feedback.show()
         self.controls()
         C.QThreadPool.globalInstance().start(self.job)
+
+    @staticmethod
+    def read_feedback(record):
+        if record:
+            props = record["properties"]
+            for field in ("selected", "selection", "value", "options", "cells"):
+                data = props.get(field, {})
+                if data.get("status") == "supported":
+                    value = data["value"]
+                    if field in ("options", "cells"):
+                        return "Okundu · {} {}".format(len(value), "seçenek" if field == "options" else "hücre")
+                    return "Okunan değer · " + property_text(data)
+        return "Okunabilir değer bulunamadı."
 
     def reveal_window(self):
         if self.active_record and self.session and self.active_record["fixture"] == self.session.kind:

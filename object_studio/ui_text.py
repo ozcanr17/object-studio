@@ -7,7 +7,7 @@ ROLES = {
     "button": "Düğme", "label": "Etiket", "textbox": "Metin alanı",
     "textarea": "Çok satırlı metin", "checkbox": "Onay kutusu", "radio": "Seçim düğmesi",
     "combobox": "Açılır liste", "list": "Liste", "table": "Tablo", "toggle": "Aç/kapat düğmesi",
-    "spinbox": "Sayı alanı", "canvas": "Çizim alanı", "cell": "Hücre", "menu": "Menü",
+    "spinbox": "Sayı alanı", "date": "Tarih seçici", "canvas": "Çizim alanı", "cell": "Hücre", "menu": "Menü",
     "menuitem": "Menü öğesi", "listitem": "Liste öğesi", "header": "Başlık", "image": "Görsel",
     "link": "Bağlantı", "hyperlink": "Bağlantı", "slider": "Kaydırıcı", "tree": "Ağaç",
     "treeitem": "Ağaç öğesi", "split_button": "Bölünmüş düğme", "custom": "Özel bileşen",
