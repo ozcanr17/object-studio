@@ -16,6 +16,12 @@
 - Qt örneğinde kaydırma olmadan 64 liste seçeneği, 64 açılır liste seçeneği ve 160 tablo hücresi okundu. Swing örneğinde Java Access Bridge ile 160 hücre ve sütun başlıkları okundu. Inspector testinde kaynak satır ve sütundan hücre bulma, hücreyi kopyalama ve CSV/JSON kopyalama sınandı.
 - [İki panelli tablo incelemesi](../.evidence/windows-inspector-data.png) ve [Windows masaüstü testi](../.evidence/windows-inspector.log).
 
+## Etkileşimli Inspector ve pencere kabuğu
+
+- Windows masaüstü testinde Qt ve Swing örneklerinde Inspector’dan metin değiştirildi, düğmeye tıklandı ve liste ile açılır listeden seçenek seçildi. Okunan son değerler sağ panelde doğrulandı. İkinci pencere, iç içe Swing/Qt sekmeleri, yerel etiket ilişkisi ve canlı bileşen sayacı sınandı.
+- Katalogda pencere ve sekme yeniden adlandırıldı. Otomatik Python adı güncellendi, özel Python adı ve özgün seçici korundu. Yeniden tarama ve işlem sonrası katalog adı kaldı.
+- Temalı uygulama başlığı, 7 piksel mantıksal köşe şekli ve büyütme/geri yükleme Windows masaüstü testinde denendi. [İşlem paneli](../.evidence/windows-inspector-actions.png) ve [test günlüğü](../.evidence/windows-actions.log).
+
 ## Türkçe tablo akışının doğrulanması
 
 - **Windows masaüstü PASS.** `python -m tests.windows_gui` ile tablo sütunları, Türkçe arama ve tür filtresi, sıralamada seçimin korunması, F2 ile yerinde düzenleme, isteğe bağlı ayrıntılar, açık/koyu tema ve Yardım test edildi. Aynı çalıştırmada gerçek Qt ve Swing keşfi, tıklamayla seçim, canlı tarama, çoklu seçim, önizleme, kayıt ve örnek süreç başlatmadan katalog açma doğrulandı.

@@ -19,6 +19,8 @@ Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md)
 
 Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
 
+Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlemleri gösterir. Metin alanına değer yazın, düğmeye basın veya liste seçeneğini uygulayın. İşlemden sonra Inspector değeri yeniden okur ve açılan örnek pencereleri kataloğa ekler. Pencere veya sekmeye sağ tıklayıp **Yeniden Adlandır** ile katalog adını düzenleyebilirsiniz.
+
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
 ## Linux’ta açın

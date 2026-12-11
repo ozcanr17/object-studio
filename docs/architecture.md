@@ -23,6 +23,14 @@ Pencere, sekme, etiket, sütun adı ve hücre değeri kaynak dilinde görünür.
 
 Qt 5 UI Automation sağlayıcısı uzun listelerin yalnızca görünür öğelerini sunabilir. Harness tarafından başlatılan Qt örneği, gerçek liste ve tablo modellerini geçici bir yerel dosyada salt okunur anlık veri olarak yayımlar. Inspector bu veriyi yalnızca yerel erişilebilirlik ağacındaki tekil eşleşen bileşenlerde tamamlayıcı kaynak olarak gösterir. Swing seçenekleri ve hücreleri Java Access Bridge üzerinden okunur. Tamamlanamayan gözlemler kapsam göstergesinde belirtilir. Tablo sıralaması Inspector'a aittir. Hücre seçimi, sıralamadan bağımsız olarak kaynak koordinatını kullanır.
 
+## Inspector işlemleri
+
+Qt ve Swing örnekleri, harness'ın açtığı geçici oturum dizininde üç işlem kabul eder. Metin yazma, düğme tıklama ve tekil liste seçeneği seçme kendi GUI iş parçacıklarında uygulanır. Inspector işlemden önce seçiciyi yeni bir yerel erişilebilirlik okumasıyla doğrular. Örnek uygulama görünür ve etkin hedefi kendi bileşenlerinde yeniden doğrular. İşlem tek seferlik yanıtla bildirilir, ardından açık örnek pencereleri arka planda yeniden okunur. Bu kanal, örnek süreç dışında pencere seçmek veya kullanıcı girdisi göndermek için kullanılmaz.
+
+Etiket eşleştirmesinde UI Automation’ın ilişki bilgisi ve Swing için Java Access Bridge’in Label For ilişkisi önceliklidir. İlişki yoksa yalnızca tekil ve aynı kapsamdaki yerleşim eşleşmesi kullanılır. [Java Accessibility API](https://docs.oracle.com/en/java/javase/11/docs/api/java.desktop/javax/accessibility/AccessibleRelation.html)
+
+Ağaçtan yeniden adlandırma bir katalog işlemidir. Özgün pencere, sekme ve seçici kimlikleri erişim kapsamını belirler. Görünen adlar yeniden taramada ve katalog dışa aktarmada korunur. Otomatik Python adları yeni kapsamı izler, elle özelleştirilmiş adlar korunur.
+
 Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kullanır. Alias önerisinde fixture öneki, kapsam, label ve rol bulunur. Aynı locator tek snapshot’ta birden fazla dönerse kayıtlar belirsiz işaretlenir ve export engellenir. Koordinat, PID, HWND ve Java referansları geçici yakalama verileridir. Veri hücreleri tablo gözlemi içinde, seçenekler kontrolün seçenekleri olarak tutulur. Ayrı sabit kimliği olan bir sentetik widget için fixture tarafından sunulan semantik anahtar kullanılabilir.
 
 ## Dışa aktarma

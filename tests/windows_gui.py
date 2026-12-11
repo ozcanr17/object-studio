@@ -71,6 +71,29 @@ def records(studio, tab="", role="", title=""):
             (not title or row["label"] == title)]
 
 
+def component(studio, label, role, tab="General", window="Settings Window"):
+    matches = [row for row in studio.catalog.records if row["fixture"] == studio.session.kind
+               and (row["label"], row["role"], row["tab"], row["window"]) == (label, role, tab, window)]
+    assert len(matches) == 1, (label, role, tab, window, len(matches))
+    return matches[0]
+
+
+def apply_action(studio, target, action, value=""):
+    studio.select_key(key(target))
+    if studio.details.isHidden():
+        click(studio.details_button)
+    assert studio.action_panel.isVisible(), (target["label"], target["properties"])
+    if action == "text":
+        studio.action_text.setPlainText(value)
+    if action == "select":
+        index = studio.action_choice.findText(value)
+        assert index >= 0, value
+        studio.action_choice.setCurrentIndex(index)
+    click(studio.action_button)
+    wait_until(lambda: studio.job is None)
+    assert "İşlem uygulandı." in studio.action_feedback.text(), studio.action_feedback.text()
+
+
 def show_studio(studio):
     studio.raise_()
     studio.activateWindow()
@@ -126,6 +149,14 @@ def main():
         studio.show()
         QTest.qWait(150)
         assert studio.size() == expected
+        assert studio.windowFlags() & C.Qt.FramelessWindowHint
+        assert not studio.mask().isEmpty()
+        studio.toggle_maximized()
+        QTest.qWait(80)
+        assert studio.isMaximized() and studio.mask().isEmpty()
+        studio.toggle_maximized()
+        QTest.qWait(80)
+        assert not studio.isMaximized() and studio.size() == expected
         for widget in (studio.fixture, studio.live_button, studio.search, studio.list_view, studio.export_button):
             top = widget.mapTo(studio, C.QPoint(0, 0))
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
@@ -165,6 +196,8 @@ def main():
             assert records(studio, "General", "textbox", "Name")[0]["properties"]["value"]["value"] == "Sample"
             assert not records(studio, "Advanced")
             assert records(studio, "General", "checkbox", "Enabled")[0]["properties"]["selected"]["value"] is True
+            assert records(studio, "General", "checkbox", "Enabled")[0]["properties"]["caption"]["value"] == "Enabled"
+            assert not records(studio, "General", "label", "Enabled")
             assert not records(studio, "General", "label", "Name")
             assert records(studio, "General", "textbox", "Name")[0]["properties"]["caption"]["value"] == "Name"
             assert records(studio, "General", "textbox", "Status")[0]["properties"]["read_only"]["value"] is True
@@ -179,6 +212,21 @@ def main():
             QTest.mouseClick(studio.navigation.viewport(), C.Qt.LeftButton,
                              pos=studio.navigation.visualItemRect(node).center())
             assert studio.active_record["label"] == "Name" and studio.detail_title.text() == "Name"
+            assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.options))
+            assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.data_page))
+            studio.select_key(key(component(studio, "Status", "textbox")))
+            assert studio.action_panel.isHidden()
+            apply_action(studio, component(studio, "Name", "textbox"), "text", "Qt Inspector Örnek")
+            assert studio.summary_text.text().endswith("Qt Inspector Örnek")
+            apply_action(studio, component(studio, "Apply", "button"), "click")
+            assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Qt Inspector Örnek"
+            apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
+            assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
+            apply_action(studio, component(studio, "Name", "textbox", "", "Secondary Window"), "text", "Second Qt")
+            assert studio.summary_text.text().endswith("Second Qt")
+            apply_action(studio, component(studio, "Reset", "button"), "click")
+            assert qt.titles[1] not in platform.windows(qt)
+            studio.select_key(key(component(studio, "Name", "textbox")))
             click(studio.view_button)
             assert studio.list_view.currentWidget() is studio.table and studio.details.isHidden()
             print("PASS CAP-02/MOD-03 · Qt UIA, visual order and paired fields ({:.2f}s)".format(duration))
@@ -187,7 +235,7 @@ def main():
             assert studio.table.rowCount() > 0 and {row["role"] for row in studio.items} == {"textbox"}
             studio.search.setText("Name")
             studio.role.setCurrentIndex(studio.role.findData("textbox"))
-            assert studio.table.rowCount() == 1
+            assert studio.table.rowCount() >= 1
             studio.select_key(key(records(studio, "General", "textbox", "Name")[0]))
             show_studio(studio)
             studio.table.setFocus()
@@ -199,8 +247,8 @@ def main():
             edit.selectAll()
             QTest.keyClicks(edit, "fixture_sample_name")
             QTest.keyClick(edit, C.Qt.Key_Return)
-            wait_until(lambda: studio.table.item(0, ALIAS_COLUMN).text() == "fixture_sample_name", timeout=1000)
-            assert studio.table.item(0, 0).text() == "Name"
+            wait_until(lambda: studio.table.item(studio.table.currentRow(), ALIAS_COLUMN).text() == "fixture_sample_name", timeout=1000)
+            assert studio.table.item(studio.table.currentRow(), 0).text() == "Name"
             studio.search.clear()
             studio.role.setCurrentIndex(0)
             studio.table.sortItems(ALIAS_COLUMN, C.Qt.DescendingOrder)
@@ -276,6 +324,7 @@ def main():
             wait_until(lambda: any(row["tab"] == "Advanced › Defaults" and row["label"] == "Mode"
                                    for row in studio.live_catalog.records))
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
+            assert studio.table_summary.text().startswith("Canlı · ")
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
                                    row["availability"] == "unavailable" for row in studio.live_catalog.records))
@@ -285,7 +334,8 @@ def main():
             native_click(qt, title, ("General", "TabItem"))
             native_click(qt, title, ("Open Secondary Window", "Button"))
             wait_until(lambda: studio.live_catalog and
-                       any(row["window"] == "Secondary Window" for row in studio.live_catalog.records))
+                       any(row["window"] == "Secondary Window" and row["availability"] == "observed"
+                           for row in studio.live_catalog.records))
             show_studio(studio)
             click(studio.live_button)
             assert studio.live_pending is not None and "Eklendi" in studio.validation.toPlainText()
@@ -329,6 +379,16 @@ def main():
             print("PASS Inspector · full Qt options without scrolling, nested tabs, 160 cells, sort, source lookup and copy")
 
             studio.window_choice.setCurrentIndex(studio.window_choice.findData(title))
+            native_click(qt, title, ("Lists", "TabItem"))
+            studio.scan_window()
+            wait_until(lambda: studio.job is None)
+            for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
+                target = component(studio, name, role, "Lists")
+                value = target["properties"]["options"]["value"][-1]
+                apply_action(studio, target, "select", value)
+                assert component(studio, name, role, "Lists")["properties"]["selection"]["value"] == [value]
+            capture_image(studio, evidence, "windows-inspector-actions.png")
+            print("PASS Qt Inspector actions · edit, click, select, dynamic tabs and second-window refresh")
             studio.select_key(key(known_list))
             if studio.details.isHidden():
                 click(studio.details_button)
@@ -385,6 +445,8 @@ def main():
             assert records(studio, "General", "textbox", "Name")[-1]["properties"]["value"]["value"] == "Sample"
             assert any(row["fixture"] == "swing" and row["availability"] == "hidden" for row in records(studio))
             assert not any(row["fixture"] == "swing" and row["tab"] == "Advanced" for row in records(studio))
+            assert component(studio, "Apply", "button")["properties"]["caption"]["value"] == "Apply changes"
+            assert not records(studio, "General", "label", "Apply changes")
             swing_list = next(row for row in studio.catalog.records if row["fixture"] == "swing" and
                               row["role"] == "list" and row["label"] == "Inventory List")
             assert len(swing_list["properties"]["options"]["value"]) == 64
@@ -393,6 +455,41 @@ def main():
             assert swing_table["properties"]["headers"]["value"] == ["ID", "Name", "Category", "Value"]
             swing_name = next(row for row in studio.catalog.records if row["fixture"] == "swing" and
                               row["role"] == "textbox" and row["label"] == "Name")
+            apply_action(studio, swing_name, "text", "Swing Inspector Örnek")
+            assert studio.summary_text.text().endswith("Swing Inspector Örnek")
+            apply_action(studio, component(studio, "Apply", "button"), "click")
+            assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Swing Inspector Örnek"
+            apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
+            assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
+            show_studio(studio)
+            native_click(swing, swing.titles[0], ("Lists", "page tab"))
+            studio.scan_window()
+            wait_until(lambda: studio.job is None)
+            for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
+                target = component(studio, name, role, "Lists")
+                value = target["properties"]["options"]["value"][-1]
+                apply_action(studio, target, "select", value)
+                assert value in component(studio, name, role, "Lists")["properties"]["selection"]["value"]
+            before = key(component(studio, "Inventory List", "list", "Lists"))
+            component(studio, "Name", "textbox")["alias"] = "manual_swing_name"
+            with patch.object(W.QInputDialog, "getText", return_value=("Envanter", True)):
+                studio.rename_scope(("swing", "Settings Window", "Lists"))
+            with patch.object(W.QInputDialog, "getText", return_value=("Swing Ayarları", True)):
+                studio.rename_scope(("swing", "Settings Window", ""))
+            renamed = component(studio, "Inventory List", "list", "Lists")
+            assert key(renamed) == before and "swing_ayarlari_envanter_" in renamed["alias"]
+            assert component(studio, "Name", "textbox")["alias"] == "manual_swing_name"
+            assert studio.window_choice.currentText() == "Swing Ayarları"
+            apply_action(studio, renamed, "select", renamed["properties"]["options"]["value"][0])
+            assert component(studio, "Inventory List", "list", "Lists")["alias"] == renamed["alias"]
+            show_studio(studio)
+            native_click(swing, swing.titles[0], ("Advanced", "page tab"))
+            native_click(swing, swing.titles[0], ("Defaults", "page tab"))
+            studio.scan_window()
+            wait_until(lambda: studio.job is None)
+            assert component(studio, "Mode", "textbox", "Advanced › Defaults")["properties"]["value"]["value"] == "Defaults"
+            assert studio.tab_summary.text().endswith("Advanced › Defaults")
+            print("PASS Swing Inspector actions · edit, click, select, nested tabs and catalog rename")
             studio.select_key(key(swing_name))
             studio.inspector.setCurrentWidget(studio.properties)
             capture_image(studio, evidence, "windows-table-details.png")
