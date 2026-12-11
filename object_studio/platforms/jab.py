@@ -1,0 +1,164 @@
+"""Read a single verified fixture HWND using the JDK's 64-bit Java Access Bridge."""
+import ctypes as C
+from ctypes import wintypes as W
+import json
+from pathlib import Path
+import sys
+import time
+
+from ..catalog import property_value
+from .windows import owner, user32
+
+
+REF = C.c_int64
+PTR = C.POINTER
+INT = C.c_int
+VM = C.c_long
+SOURCE = "Java Access Bridge"
+
+
+class Context(C.Structure):
+    _fields_ = [(name, C.c_wchar * size) for name, size in
+                (("name", 1024), ("description", 1024), ("role", 256), ("role_en", 256),
+                 ("states", 256), ("states_en", 256))] + [
+        (name, INT) for name in ("index", "count", "x", "y", "width", "height",
+                                 "component", "action", "selection", "text", "interfaces")
+    ]
+
+
+class TextInfo(C.Structure):
+    _fields_ = [("count", INT), ("caret", INT), ("point", INT)]
+
+
+class TableInfo(C.Structure):
+    _fields_ = [("caption", REF), ("summary", REF), ("rows", INT), ("columns", INT),
+                ("context", REF), ("table", REF)]
+
+
+def value(item):
+    return property_value(item, "supported", SOURCE)
+
+
+class Bridge:
+    def __init__(self, dll):
+        if not Path(dll).is_file() or C.sizeof(C.c_void_p) != 8:
+            raise RuntimeError("BLOCKED · the 64-bit Java Access Bridge DLL is unavailable in the fixture JDK.")
+        self.dll = C.CDLL(dll)
+        signatures = [
+            ("Windows_run", None, ()),
+            ("getAccessibleContextFromHWND", W.BOOL, (W.HWND, PTR(VM), PTR(REF))),
+            ("getAccessibleContextInfo", W.BOOL, (VM, REF, PTR(Context))),
+            ("getAccessibleChildFromContext", REF, (VM, REF, INT)),
+            ("getAccessibleTextInfo", W.BOOL, (VM, REF, PTR(TextInfo), INT, INT)),
+            ("getAccessibleTextRange", W.BOOL, (VM, REF, INT, INT, C.c_wchar_p, C.c_short)),
+            ("getCurrentAccessibleValueFromContext", W.BOOL, (VM, REF, C.c_wchar_p, C.c_short)),
+            ("getAccessibleSelectionFromContext", REF, (VM, REF, INT)),
+            ("getAccessibleSelectionCountFromContext", INT, (VM, REF)),
+            ("getAccessibleTableInfo", W.BOOL, (VM, REF, PTR(TableInfo))),
+            ("releaseJavaObject", None, (VM, REF)),
+        ]
+        for name, result, arguments in signatures:
+            function = getattr(self.dll, name)
+            function.restype = result
+            function.argtypes = arguments
+        self.vm = VM()
+        self.rows = []
+
+    def root(self, handle, pid):
+        root = REF()
+        user32.PeekMessageW.argtypes = (PTR(W.MSG), W.HWND, W.UINT, W.UINT, W.UINT)
+        user32.DispatchMessageW.argtypes = (PTR(W.MSG),)
+        self.dll.Windows_run()
+        message = W.MSG()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            while user32.PeekMessageW(C.byref(message), None, 0, 0, 1):
+                user32.DispatchMessageW(C.byref(message))
+            if owner(handle) != pid:
+                raise RuntimeError("The fixture process no longer owns this window.")
+            if self.dll.getAccessibleContextFromHWND(handle, C.byref(self.vm), C.byref(root)):
+                return root.value
+            time.sleep(0.025)
+        raise RuntimeError("BLOCKED · Windows Java Access Bridge did not register the harness Swing window.")
+
+    def properties(self, context, info, states):
+        props = {"visible": value("showing" in states), "enabled": value("enabled" in states)}
+        role = info.role_en
+        if role in ("page tab", "list item", "check box", "radio button", "toggle button"):
+            props["selected"] = value("selected" in states or "checked" in states)
+        if role in ("label", "static"):
+            props["value"] = value(info.name)
+        if info.text and role == "text":
+            props["read_only"] = value("editable" not in states)
+            text = TextInfo()
+            if self.dll.getAccessibleTextInfo(self.vm, context, C.byref(text), info.x, info.y):
+                length = min(max(0, text.count), 1023)
+                buffer = C.create_unicode_buffer(length + 1)
+                if length == 0 or self.dll.getAccessibleTextRange(
+                        self.vm, context, 0, length - 1, buffer, len(buffer)):
+                    props["value"] = value(buffer.value)
+            props.setdefault("value", property_value(status="unavailable", source=SOURCE))
+        if info.interfaces & 8 and "value" not in props:
+            buffer = C.create_unicode_buffer(1024)
+            if self.dll.getCurrentAccessibleValueFromContext(self.vm, context, buffer, len(buffer)):
+                props["value"] = value(buffer.value)
+        if info.selection and role in ("combo box", "list"):
+            count = self.dll.getAccessibleSelectionCountFromContext(self.vm, context)
+            if count >= 0:
+                names = []
+                for index in range(min(count, 256)):
+                    child = self.dll.getAccessibleSelectionFromContext(self.vm, context, index)
+                    if not child:
+                        continue
+                    try:
+                        selected = Context()
+                        if self.dll.getAccessibleContextInfo(self.vm, child, C.byref(selected)):
+                            names.append(selected.name)
+                    finally:
+                        self.dll.releaseJavaObject(self.vm, child)
+                props["selection"] = value(names)
+        if info.interfaces & 16:
+            table = TableInfo()
+            if self.dll.getAccessibleTableInfo(self.vm, context, C.byref(table)):
+                props.update(rows=value(table.rows), columns=value(table.columns))
+                for ref in (table.caption, table.summary, table.context, table.table):
+                    if ref:
+                        self.dll.releaseJavaObject(self.vm, ref)
+        return props
+
+    def walk(self, context, parent=-1, depth=0):
+        try:
+            if depth > 32 or len(self.rows) >= 6000:
+                raise RuntimeError("Java accessibility tree exceeded the scan limit.")
+            info = Context()
+            if not self.dll.getAccessibleContextInfo(self.vm, context, C.byref(info)):
+                raise RuntimeError("A Java accessibility node became unavailable during scan.")
+            states = set(part.strip() for part in info.states_en.split(","))
+            props = self.properties(context, info, states)
+            rect = [info.x, info.y, info.width, info.height] if info.width > 0 and info.height > 0 else None
+            index = len(self.rows)
+            self.rows.append(dict(parent=parent, depth=depth, role=info.role_en, label=info.name,
+                                  rect=rect, focused="focused" in states, props=props))
+            for i in range(info.count):
+                child = self.dll.getAccessibleChildFromContext(self.vm, context, i)
+                if child:
+                    self.walk(child, index, depth + 1)
+        finally:
+            self.dll.releaseJavaObject(self.vm, context)
+
+
+def main():
+    request = json.load(sys.stdin)
+    if owner(request["hwnd"]) != request["pid"]:
+        raise RuntimeError("Fixture PID did not match the window.")
+    bridge = Bridge(request["dll"])
+    bridge.walk(bridge.root(request["hwnd"], request["pid"]))
+    sys.stdout.buffer.write(json.dumps(bridge.rows).encode("utf-8"))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, OSError, AttributeError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)

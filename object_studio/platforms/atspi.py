@@ -1,0 +1,189 @@
+"""AT-SPI queries scoped to the application PID of the Linux fixture."""
+import ctypes as C
+from ctypes.util import find_library
+import os
+
+from ..catalog import property_value
+
+
+SOURCE = "real · Linux AT-SPI"
+
+
+def api():
+    try:
+        import pyatspi
+    except ImportError:
+        raise RuntimeError("BLOCKED · PyAT-SPI is unavailable for the active Python interpreter.")
+    return pyatspi
+
+
+def fixture_windows(session):
+    session.check()
+    pyatspi = api()
+    desktop = pyatspi.Registry.getDesktop(0)
+    if desktop is None:
+        raise RuntimeError("BLOCKED · the AT-SPI desktop registry is unavailable.")
+    matches = {}
+    for app in desktop:
+        if app.get_process_id() != session.pid:
+            continue
+        for window in app:
+            title = window.name
+            if title in session.titles:
+                matches[title] = None if title in matches else window
+    return matches
+
+
+def windows(session):
+    return {title: title if window is not None else None for title, window in fixture_windows(session).items()}
+
+
+def snapshot(session, title, cancelled):
+    pyatspi = api()
+    window = fixture_windows(session).get(title)
+    if window is None:
+        raise RuntimeError("BLOCKED · AT-SPI did not expose a unique harness fixture window.")
+    rows = []
+
+    def supported(value):
+        return property_value(value, "supported", SOURCE)
+
+    def visit(node, parent=-1, depth=0):
+        if cancelled.is_set():
+            raise InterruptedError("Capture canceled.")
+        if depth > 32 or len(rows) >= 6000:
+            raise RuntimeError("AT-SPI tree exceeded the scan limit.")
+        states = node.getState()
+        if states.contains(pyatspi.STATE_DEFUNCT):
+            raise RuntimeError("An AT-SPI node disappeared during scan. Scan again.")
+        role = node.getRoleName()
+        showing = states.contains(pyatspi.STATE_SHOWING)
+        props = {"visible": supported(showing), "enabled": supported(states.contains(pyatspi.STATE_ENABLED))}
+        if states.contains(pyatspi.STATE_SELECTABLE) or role in ("check box", "toggle button", "radio button"):
+            props["selected"] = supported(states.contains(pyatspi.STATE_SELECTED) or
+                                          states.contains(pyatspi.STATE_CHECKED))
+        rect = None
+        try:
+            extents = node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            if extents.width > 0 and extents.height > 0:
+                rect = [extents.x, extents.y, extents.width, extents.height]
+        except NotImplementedError:
+            pass
+        try:
+            text = node.queryText()
+            props["value"] = supported(text.getText(0, min(text.characterCount, 65536)))
+            props["read_only"] = supported(not states.contains(pyatspi.STATE_EDITABLE))
+            if role == "text":
+                role = "edit"
+        except NotImplementedError:
+            pass
+        try:
+            table = node.queryTable()
+            props["rows"] = supported(table.nRows)
+            props["columns"] = supported(table.nColumns)
+        except NotImplementedError:
+            pass
+        try:
+            selection = node.querySelection()
+            props["selection"] = supported([selection.getSelectedChild(i).name
+                                            for i in range(selection.nSelectedChildren)])
+        except NotImplementedError:
+            pass
+        index = len(rows)
+        rows.append(dict(parent=parent, depth=depth, role=role, label=node.name or "", rect=rect,
+                         props=props, focused=states.contains(pyatspi.STATE_FOCUSED)))
+        for child in node:
+            if child is None:
+                raise RuntimeError("An AT-SPI child became unavailable.")
+            visit(child, index, depth + 1)
+
+    visit(window)
+    return rows, SOURCE
+
+
+class X11:
+    def __init__(self):
+        library = find_library("X11")
+        if not os.environ.get("DISPLAY") or not library:
+            raise RuntimeError("BLOCKED · fixture picking requires an X11 display.")
+        self.lib = C.CDLL(library)
+        window, pointer, integer = C.c_ulong, C.c_void_p, C.c_int
+        signatures = [
+            ("XOpenDisplay", pointer, (C.c_char_p,)),
+            ("XCloseDisplay", integer, (pointer,)),
+            ("XDefaultRootWindow", window, (pointer,)),
+            ("XInternAtom", window, (pointer, C.c_char_p, integer)),
+            ("XGetWindowProperty", integer,
+             (pointer, window, window, C.c_long, C.c_long, integer, window, C.POINTER(window),
+              C.POINTER(integer), C.POINTER(window), C.POINTER(window), C.POINTER(pointer))),
+            ("XQueryPointer", integer, (pointer, window, C.POINTER(window), C.POINTER(window),
+              C.POINTER(integer), C.POINTER(integer), C.POINTER(integer), C.POINTER(integer), C.POINTER(C.c_uint))),
+            ("XFree", integer, (pointer,)),
+        ]
+        for name, result, arguments in signatures:
+            function = getattr(self.lib, name)
+            function.restype, function.argtypes = result, arguments
+        self.display = self.lib.XOpenDisplay(None)
+        if not self.display:
+            raise RuntimeError("BLOCKED · the X11 display could not be opened.")
+        self.root = self.lib.XDefaultRootWindow(self.display)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.lib.XCloseDisplay(self.display)
+
+    def property(self, window, name):
+        if not window:
+            return None
+        atom = self.lib.XInternAtom(self.display, name, True)
+        if not atom:
+            return None
+        kind, size, count, extra, data = C.c_ulong(), C.c_int(), C.c_ulong(), C.c_ulong(), C.c_void_p()
+        self.lib.XGetWindowProperty(self.display, window, atom, 0, 1, False, 0, C.byref(kind),
+                                    C.byref(size), C.byref(count), C.byref(extra), C.byref(data))
+        try:
+            if data and size.value == 32 and count.value == 1:
+                return C.cast(data, C.POINTER(C.c_ulong))[0]
+        finally:
+            if data:
+                self.lib.XFree(data)
+
+    def point(self):
+        root, child = C.c_ulong(), C.c_ulong()
+        x, y, local_x, local_y = C.c_int(), C.c_int(), C.c_int(), C.c_int()
+        state = C.c_uint()
+        ok = self.lib.XQueryPointer(self.display, self.root, C.byref(root), C.byref(child), C.byref(x),
+                                    C.byref(y), C.byref(local_x), C.byref(local_y), C.byref(state))
+        if not ok:
+            raise RuntimeError("X11 pointer is unavailable.")
+        return (x.value, y.value), bool(state.value & (1 << 8))
+
+
+def point():
+    with X11() as x11:
+        return x11.point()
+
+
+def pick_scope(session, position=None):
+    with X11() as x11:
+        active = x11.property(x11.root, b"_NET_ACTIVE_WINDOW")
+        if x11.property(active, b"_NET_WM_PID") != session.pid:
+            return None, active
+    pyatspi = api()
+    for title, window in fixture_windows(session).items():
+        if window is None or not window.getState().contains(pyatspi.STATE_ACTIVE):
+            continue
+        if position is not None:
+            extents = window.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+            x, y = position
+            if not (extents.x <= x < extents.x + extents.width and extents.y <= y < extents.y + extents.height):
+                continue
+        return title, active
+    return None, active
+
+
+def show_window(session, title):
+    window = fixture_windows(session).get(title)
+    return bool(window and window.queryComponent().grabFocus())
