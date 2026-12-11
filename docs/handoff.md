@@ -1,6 +1,6 @@
 # Object Studio teslimi
 
-11 Aralık 2026 · Windows x64 masaüstü doğrulaması
+12 Aralık 2026 · Windows x64 masaüstü doğrulaması
 
 ```powershell
 .\start.bat
@@ -8,9 +8,18 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Canlı Tarama** ile pencereyi seçin veya **Tıklayarak Seç** ile tek bir bileşen ekleyin. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlenen süreyle sarı çerçeveyle işaretler. **Dışa Aktar…** → **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
+Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** ile başlayın. Ctrl+1 ile tek bir bileşeni seçin veya Ctrl+2 ile Canlı Tarama’yı açıp örnek pencereye tıklayın. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlenen süreyle sarı çerçeveyle işaretler. **Dışa Aktar…** → **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, adım adım Yardım’ı açar.
 
-## Güncel teslim · Kompakt Inspector
+## Güncel teslim · Seçenekler, Python adı ve ilk kullanım
+
+- Solda bir tür filtresi ve bir Ağaç/Tablo seçicisi var. Sağdaki **Seçenekler** sekmesi okunan seçenekleri arayıp sayar. İşlem için açılan seçim listesinde fare tekerleği ve dikey kaydırma çubuğu ile tüm seçeneklere erişilir. Açılır liste Qt’nin menü biçimi yerine görünür satır sayısını sınırlayan liste biçimini kullanır. [Seçenek arama](../.evidence/windows-inspector-option-search.png) · [Açılır liste](../.evidence/windows-inspector-option-popup-qt.png)
+- Python adı kopyalama, kaydetme ve vazgeçme simgeleri hep görünür. Taslak turuncu, hatalı ad 1,4 saniye kırmızı görünür. Yerinde uyarı geçersiz veya çakışan adı açıklar. İşlem simgeleri ve Enter/Esc klavye akışı aynı kaydetme ve iptal mantığını kullanır. [Ad taslağı](../.evidence/windows-inspector-alias-draft.png) · [Ad çakışması](../.evidence/windows-inspector-alias-error.png)
+- Katalogda her bileşen sola dayalı tek satırda bulunur. Ortak format ve şema dosyanın başında, kapsam ve rol bileşen satırının başındadır. İç içe sağlayıcı verisi, Unicode, tablo hücreleri ve seçenekler korunur. Eski Python ve JSON katalogları yüklenebilir. [Veri sözleşmesi](objects_format.md)
+- Windows gerçek Qt ve Swing masaüstü testinde bileşen keşfi, 64 seçenekli liste, okuma ve değişiklik, 84 bileşenli dosyaya dışa aktarım ve nesne dosyasını örneksiz yeniden açma geçti. Windows %150 ölçekte ana pencere, Yardım, on satırlık açılır liste ve son öğenin seçilmesi doğrulandı. Python 3.6.8, 3.11.7 ve Ubuntu WSL’de 14 birim test geçti. Dışa aktarılan 84 tek satırlık bileşen CPython 2.7.18 ve SikuliX 2.0.5’in Jython 2.7.2 ortamında yüklendi. RHEL 8.10 ve CentOS grafik oturumunda canlı keşif henüz denenmedi. [Windows testi](../.evidence/windows-inspector-refinement.log) · [%150 ölçek](../.evidence/windows-inspector-popup-150.log) · [Jython](../.evidence/windows-inspector-objects-jython.log) · [Yardım](../.evidence/windows-turkish-help.png)
+- Canlı okuma erişilebilirlik sağlayıcısına dayanır. Değişiklik, seçici yeniden doğrulandıktan sonra geçici yerel örnek oturumuna iletilir. Örnek komutu uygular ve Inspector sonucu tekrar okur. İşlemler proje içi Qt ve Swing örneklerinde uygun bağımlılıklarla çevrimdışı yürütülebilir. [Mimari](architecture.md) · [çevrimdışı ortam devir notu](offline_ai_handoff.md)
+- Windows ve Linux çevrimdışı arşivleri güncellendi. Çıkarılan Windows paketinde `start.bat` gerçek pencereyi açtı. Ubuntu WSL X11 oturumunda Linux paketinin `./start.sh` komutu Qt uygulamasını başlattı. İki paketin kendi Python çalışma ortamı da paketteki 84 bileşenli kataloğu okudu. [Windows paket testi](../.evidence/windows-inspector-package.log) · [Linux paket testi](../.evidence/linux-inspector-package.log) · [Paket içeriği](offline_packages.md)
+
+## Önceki teslim · Kompakt Inspector
 
 - Python adı düzenlenince onay ve vazgeçme simgeleri açılır. Başka bileşene geçip geri dönüldüğünde taslak görülebilir. Kopyalama onaylanan adı panoya alır. Tabloda F2 ve Python adı hücresine çift tıklama aynı düzenleyiciyi açar. [Simgeli ad düzenleme](../.evidence/windows-compact-alias-draft.png)
 - Bileşenler ve diğer üst sekmeler, gövde yazısı ve form kontrolleri daha kompakt ölçüler kullanır. Alt durum çubuğunun yüksekliği 30 mantıksal pikseldir.
