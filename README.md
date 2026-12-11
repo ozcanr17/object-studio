@@ -1,24 +1,36 @@
-# Object Studio — Windows + Linux başlangıç paketi (v0.3)
+# Object Studio
 
-Bu paket bir geliştirme görevi, ürün şartnamesi ve kontrol araçlarıdır; henüz çalışan Object Studio değildir. Tek kaynak ağacı, iki masaüstü platformu. Genel amaçlı, yalnızca kendi sentetik laboratuvar uygulamalarında geliştirme ve doğrulama; gerçek özel sistemlere entegrasyon kapsam dışıdır.
+Object Studio, projedeki bağımsız sentetik masaüstü fixture’larını erişilebilirlik üzerinden inceleyen ve okunabilir test şablonları üreten yerel bir Qt uygulamasıdır. Windows x64 üzerinde Qt ve Swing keşfi doğrulandı. Aynı kaynak ağacı Linux için AT-SPI adaptörü ve başlangıç komutu içerir. RHEL 8.10 ile CentOS masaüstü doğrulaması hedef VM’lerde yapılacak.
 
-## Windows'ta başla
-1. ZIP'i bir çalışma klasörüne çıkar. Codex'te bu klasörü proje olarak aç.
-2. PowerShell'de isteğe bağlı `powershell -NoProfile -File .\tools\check_environment.ps1` çalıştır. Yerel yürütme politikası engellerse politikayı değiştirme; kontrol komutlarını ayrı ayrı çalıştır.
-3. Codex'e `START_CODEX.md` dosyasını ana görev olarak ver. Tüm `specs/` ve `AGENTS.md` dosyalarını okumasını iste.
-4. Codex önce Java Swing ve Qt sentetik fixture'larını ve ortak arayüzü geliştirir; gerçek erişim ve simülasyon ayrılır.
-5. Evdeki RHEL/CentOS VM'ye kaynakları onaylı yerel yöntemle kopyala. `bash tools/check_environment.sh` ile ortamı ölç. VM testleri tamamlanmadan Linux uyumluluğu doğrulandı denmez.
+## Windows’ta açın
 
-## Hedef
-Windows: Python 3.11.7, PyQt5 5.15.x (5.15.0 API tabanı), Java 11, Windows erişilebilirlik API'leri. RHEL: 8.10 x86_64, Python 3.6.8, alternatif 3.11.7, PyQt5 5.15.0 mevcut depoda; GTK3/PyAT-SPI mevcut referans ortamında. Ev VM ve Windows ayrıca doğrulanacak.
+Hazırlanmış geliştirme klasöründe PowerShell veya Komut İstemi üzerinden `start.bat` çalıştırın.
 
-## Belgeler
-- START_CODEX.md — ana görev
-- AGENTS.md — kalıcı kurallar
-- specs/PRODUCT_SPEC.md — özellikler, UI ve export
-- specs/PLAYGROUND.md — sentetik test uygulamaları
-- specs/PLATFORMS.md — ortak mimari ve iki platformda test
-- specs/ACCEPTANCE.md — kabul kriterleri
-- tools/check_environment.ps1 ve .sh — salt okunur geliştirme ortamı envanteri
+```powershell
+.\start.bat
+```
 
-Python kaynak kodu build gerektirmeyecek. Java test fixture'ının derlenmesi ayrıdır. Kurulum/bağımlılık izinleri gerekli olabilir. Windows ve Linux için ayrı bağımlılık setleri tutulacak; Windows venv'i Linux'a kopyalanmayacak. Bu pakette gerçek uygulama veya kurulmuş bağımlılıklar yoktur.
+Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. İsteğe bağlı Swing fixture’ını yeniden derlemek için JDK 11 ile `playground/java/build.ps1` veya `playground/java/build.sh` çalıştırılır.
+
+1. **Qt Component Playground**’ı seçip **Launch**’a basın.
+2. **Scan Window** ile açık pencereyi okuyun. **Pick Element**’ı seçip fixture’da bir kontrole tıklayın.
+3. **Live Capture** açıkken fixture sekmelerinde gezinin. Uzun listenin görünür seçeneklerini toplamak için listeyi kaydırın. **Stop Capture** sonrasında gelen değişiklikleri inceleyip **Apply Merge**’e basın.
+4. **Explorer**’da Ctrl veya Shift ile nesne seçin, **Inspector**’da alias’ı düzenleyin. **Export Selected** veya **Generate Project** ile kodu inceleyin. **Destination** ile diff alın ve **Save Export** ile onaylayın.
+
+## Linux’ta açın
+
+```bash
+bash tools/check_environment.sh
+OBJECT_STUDIO_PYTHON=python3.6 bash start.sh
+```
+
+Qt, Swing ve isteğe bağlı GTK fixture’ları için ilgili yorumlayıcı ve erişilebilirlik paketleri [Linux bağımlılıklarında](requirements/offline.md) listelenir.
+
+## Doğrulayın
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m tests.windows_gui
+```
+
+Windows GUI testi etkileşimli masaüstü ve derlenmiş Swing fixture’ı gerektirir. Yalnız proje fixture’larını başlatır ve ekran görüntülerini yerel `.evidence/` klasörüne alır. Canlı erişim kanıtı ve platform durumları [handoff belgesinde](docs/handoff.md), mimari [architecture.md](docs/architecture.md) dosyasındadır.

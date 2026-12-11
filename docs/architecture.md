@@ -1,0 +1,26 @@
+# Mimari
+
+Object Studio tek PyQt5 masaüstü uygulamasıdır. Ürün UI’ı Qt 5.15.0 API tabanını ve Python 3.6 sözdizimini hedefler. GTK, Linux için küçük bir bağımsız fixture’dır. Studio Python kaynaklarından açılır. Derleme yalnız Swing fixture JAR’ı için gerekir.
+
+| Katman | Sorumluluk |
+|---|---|
+| `main.py`, `object_studio/ui.py` | Ortak Qt arayüzü, tema ve panel tercihleri, filtreler, seçim, erişilebilir yerleşim görünümü, kapatılabilir yakalama ve dışa aktarma onayı |
+| `capture.py` | Kayıtlı fixture sürecini başlatma, pencere kapsamı, platform adaptörünü seçme ve erişilebilirlik ağaçlarını aynı modele dönüştürme |
+| `platforms/` | Qt için Windows UI Automation, Swing için Windows Java Access Bridge, Linux için PyAT-SPI ve X11 Pick. Her modül ilgili platformda yüklenir. |
+| `catalog.py` | Gözlemler, kalıcı locator, kaynak ve özellik durumu, katalog birleştirme ve alias doğrulama |
+| `export.py` | Ortak JSON ve Jython 2.7 sözdizimli deklaratif tanımlar, diff, çakışma denetimi, yedek ve kayıt |
+| `playground/` | Uygulamadan bağımsız Qt, Swing ve GTK fixture kodları. Qt ve Swing davranış oracle’ı için `--self-test` sunar. |
+
+## Yakalama ve nesne kimliği
+
+Windows adaptörü erişim ağacını harness’ın başlattığı PID’ye ait, beklenen başlıklı pencere handle’ından açar. İkincil pencere kendi kökünden okunur. Java köprüsü başlangıçta yalnız fixture JVM’sine verilir. Köprü istemcisi fixture handle’ını yeniden doğrular. Linux adaptörü AT-SPI kayıt defterindeki fixture PID’sinin pencerelerini okur. X11 Pick, aktif X11 pencere PID’sini ve fixture koordinatlarını doğrular. Platform erişilebilirlik çağrıları kaynak bilgisi taşır. Fixture oracle verisi keşfe beslenmez. Ürün simülasyon backend’i içermez.
+
+[Windows UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-obtainingelements), [Java Access Bridge 11 API](https://docs.oracle.com/en/java/javase/11/access/java-access-bridge-api.html) ve [AT-SPI Accessible API](https://gnome.pages.gitlab.gnome.org/at-spi2-core/libatspi/class.Accessible.html).
+
+Scan ve Live Capture Qt iş havuzunda çalışır. Windows yerel taramalarını iptal etmek için yardımcı işlem kapatılır. Live Capture yaklaşık saniyelik snapshot’lar alır ve durdurulduğunda birleşim önizlemesi açar. Açılıp kapanan çok kısa durumlar iki snapshot arasına denk gelebilir. Sanallaştırılmış listelerde gezinen kullanıcı yeni viewport’ları ortaya çıkardıkça erişilebilir seçenekler birikir. Backend toplam seçenek sayısını sunmazsa kapsam unknown kalır. Yerleşim görünümü seçili snapshot’ın erişilebilir dikdörtgenlerini çizer. Şekillerin ayrı accessibility düğümü yoksa canvas özelliğinde unsupported gösterilir. Renk gözlemlenemediğinde unknown kalır.
+
+Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kullanır. Alias önerisinde fixture öneki, kapsam, label ve rol bulunur. Aynı locator tek snapshot’ta birden fazla dönerse kayıtlar belirsiz işaretlenir ve export engellenir. Koordinat, PID, HWND ve Java referansları geçici yakalama verileridir. Veri hücreleri tablo gözlemi içinde, seçenekler kontrolün seçenekleri olarak tutulur. Ayrı sabit kimliği olan bir sentetik widget için fixture tarafından sunulan semantik anahtar kullanılabilir.
+
+## Dışa aktarma
+
+Önizleme dosya oluşturmaz. Onaylanan plan bilinen dosyaları bir dizin kilidi altında karşılaştırır, değişen mevcut dosyaları yedekler ve her dosyayı geçici dosyadan atomik olarak değiştirir. Python dosyasının marker dışındaki baytları korunur. Mevcut dosya önizleme sonrasında değişmişse onaylı plan durur. İşlem sırasında hata alınırsa değiştirilmiş dosyalar mümkün olduğu ölçüde geri alınır. Katalog ve örnek fonksiyonlar yerel, sentetik ve deklaratiftir.

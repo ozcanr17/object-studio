@@ -1,0 +1,4 @@
+# Linux x86_64 / CPython 3.11. The RHEL 8 Python 3.6 stack uses linux-rhel8-rpm.txt.
+PyQt5==5.15.11
+PyQt5-Qt5==5.15.17
+PyQt5-sip==12.17.0
