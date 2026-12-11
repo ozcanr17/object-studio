@@ -158,10 +158,13 @@ def main():
         assert studio.size() == expected
         assert studio.windowFlags() & C.Qt.FramelessWindowHint
         assert not studio.mask().isEmpty()
-        studio.toggle_maximized()
+        for control in studio.caption_controls.values():
+            assert control.size() == C.QSize(39, 34) and not control.icon().isNull()
+        click(studio.caption_controls["maximize"])
         QTest.qWait(80)
         assert studio.isMaximized() and studio.mask().isEmpty()
-        studio.toggle_maximized()
+        assert studio.caption_controls["maximize"].accessibleName() == "Geri Yükle"
+        click(studio.caption_controls["maximize"])
         QTest.qWait(80)
         assert not studio.isMaximized() and studio.size() == expected
         for widget in (studio.fixture, studio.live_button, studio.search, studio.list_view, studio.export_button):
@@ -172,18 +175,27 @@ def main():
         if not scaled_layout:
             font_name = studio.font_family
             font_size = studio.font_size
+            font_style = studio.font_style
 
             def save_settings():
                 dialog = W.QApplication.activeModalWidget()
-                dialog.findChild(W.QFontComboBox).setCurrentFont(G.QFont("Consolas"))
+                family, face = dialog.findChildren(W.QComboBox)
+                assert {"Segoe UI", "DejaVu Sans Mono", "Inter", "IBM Plex Sans", "Geist Sans", "Noto Sans",
+                        "Open Sans", "Roboto"} <= {family.itemText(i) for i in range(family.count())}
+                assert family.findText("Consolas") < 0
+                family.setCurrentText("Inter")
+                assert [face.itemText(i) for i in range(face.count())] == ["Regular", "Medium"]
+                face.setCurrentText("Medium")
                 dialog.findChild(W.QSpinBox).setValue(16)
+                capture_image(dialog, evidence, "windows-appearance-settings.png")
                 dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Save).click()
 
             C.QTimer.singleShot(100, save_settings)
             click(studio.settings_button)
-            assert studio.font_size == 16 and studio.font_family == "Consolas"
+            assert (studio.font_family, studio.font_style, studio.font_size) == ("Inter", "Medium", 16)
             assert studio.settings.value("font_size", type=int) == 16
-            studio.set_typography(font_name, font_size)
+            assert studio.settings.value("font_style") == "Medium"
+            studio.set_typography(font_name, font_size, font_style)
             print("PASS Typography · local font selection, size and persistent settings")
         assert "Örneği Aç" in studio.launch.text() and "Ctrl+R" in studio.scan_button.toolTip()
         switch_page(studio, studio.help_page)
@@ -248,12 +260,21 @@ def main():
             assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Qt Inspector Örnek"
             apply_action(studio, component(studio, "Name", "textbox"), "clear")
             assert component(studio, "Name", "textbox")["properties"]["value"]["value"] == ""
+            apply_action(studio, component(studio, "Name", "textbox"), "read")
+            assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("(boş metin)")
             apply_action(studio, component(studio, "Enabled", "checkbox"), "uncheck")
             assert component(studio, "Enabled", "checkbox")["properties"]["selected"]["value"] is False
+            apply_action(studio, component(studio, "Enabled", "checkbox"), "read")
+            assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("İşaretli değil")
             apply_action(studio, component(studio, "Enabled", "checkbox"), "check")
             assert component(studio, "Enabled", "checkbox")["properties"]["selected"]["value"] is True
-            studio.select_key(key(component(studio, "Name", "textbox")))
+            apply_action(studio, component(studio, "Enabled", "checkbox"), "read")
+            assert studio.action_feedback.text().endswith("İşaretli")
+            assert studio.summary_text.text() == "Durum · İşaretli"
             capture_image(studio, evidence, "windows-inspector-action-tools.png")
+            apply_action(studio, component(studio, "Extended", "radio"), "click")
+            apply_action(studio, component(studio, "Extended", "radio"), "read")
+            assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("Seçili")
             studio.start_action({"window": "Settings Window"}, "navigate", "Appearance")
             wait_until(lambda: studio.job is None)
             day = component(studio, "Delivery Date", "date", "Appearance")
@@ -325,19 +346,30 @@ def main():
             studio.cancel()
             wait_until(lambda: studio.job is None)
             assert "iptal" in studio.statusBar().currentMessage().lower()
-            studio.window_choice.setCurrentIndex(studio.window_choice.findData(qt.titles[1]))
+            studio.active_title = qt.titles[1]
             click(studio.scan_button)
             wait_until(lambda: studio.job is None)
             assert "kapalı" in studio.validation.toPlainText()
-            studio.window_choice.setCurrentIndex(studio.window_choice.findData(title))
+            studio.active_title = title
             print("PASS GUI-03 · background scan cancellation and visible unavailable-window error")
 
             show_studio(studio)
+            panel_rect = studio.columns.geometry()
             click(studio.live_button)
-            wait_until(lambda: studio.job is None)
+            assert studio.pick_armed and not studio.live and studio.job is None
+            assert "örnek pencereye tıklayın" in studio.statusBar().currentMessage()
+            assert studio.columns.geometry() == panel_rect
             native_click(qt, title, ("Lists", "TabItem"))
+            wait_until(lambda: studio.live)
             wait_until(lambda: studio.live_catalog and
                        any(row["label"] == "Inventory List" for row in studio.live_catalog.records))
+            wait_until(lambda: studio.job is None)
+            studio.live_tick()
+            assert studio.status_activity.currentWidget() is studio.progress
+            assert studio.columns.geometry() == panel_rect
+            displayed_tools = [tool for tool in studio.action_tools.values() if tool.isVisible()]
+            assert displayed_tools and all(tool.width() >= tool.sizeHint().width() for tool in displayed_tools)
+            assert studio.grab().save(str(evidence / "windows-live-status.png"))
             list_props = next(row["properties"] for row in studio.live_catalog.records
                               if row["label"] == "Inventory List" and row["role"] == "list")
             combo_props = next(row["properties"] for row in studio.live_catalog.records
@@ -366,7 +398,8 @@ def main():
             wait_until(lambda: any(row["tab"] == "Advanced › Defaults" and row["label"] == "Mode"
                                    for row in studio.live_catalog.records))
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
-            assert studio.table_summary.text().startswith("Canlı · ")
+            assert studio.live_status.text().startswith("Canlı · ")
+            assert len(studio.live_seen) > 0
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
                                    row["availability"] == "unavailable" for row in studio.live_catalog.records))
@@ -420,7 +453,7 @@ def main():
             capture_image(studio, evidence, "windows-inspector-data.png")
             print("PASS Inspector · full Qt options without scrolling, nested tabs, 160 cells, sort, source lookup and copy")
 
-            studio.window_choice.setCurrentIndex(studio.window_choice.findData(title))
+            studio.active_title = title
             native_click(qt, title, ("Lists", "TabItem"))
             studio.scan_window()
             wait_until(lambda: studio.job is None)
@@ -429,6 +462,12 @@ def main():
                 value = target["properties"]["options"]["value"][-1]
                 apply_action(studio, target, "select", value)
                 assert component(studio, name, role, "Lists")["properties"]["selection"]["value"] == [value]
+                apply_action(studio, target, "read")
+                assert "64 seçenek" in studio.action_feedback.text() and value in studio.action_feedback.text()
+            target = component(studio, "Inventory Table", "table", "Lists")
+            apply_action(studio, target, "read")
+            assert "40 satır × 4 sütun · 160 hücre" in studio.action_feedback.text()
+            assert {name for name, tool in studio.action_tools.items() if tool.isVisible()} == {"read"}
             capture_image(studio, evidence, "windows-inspector-actions.png")
             print("PASS Qt Inspector actions · edit, click, select, dynamic tabs and second-window refresh")
             studio.select_key(key(known_list))
@@ -499,10 +538,32 @@ def main():
                               row["role"] == "textbox" and row["label"] == "Name")
             apply_action(studio, swing_name, "text", "Swing Inspector Örnek")
             assert studio.summary_text.text().endswith("Swing Inspector Örnek")
+            apply_action(studio, swing_name, "read")
+            assert "Swing Inspector Örnek" in studio.action_feedback.text()
+            apply_action(studio, component(studio, "Enabled", "checkbox"), "read")
+            assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("İşaretli")
+            apply_action(studio, component(studio, "Standard", "radio"), "read")
+            assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("Seçili")
             apply_action(studio, component(studio, "Apply", "button"), "click")
             assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Swing Inspector Örnek"
             apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
             assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
+            show_studio(studio)
+            click(studio.live_button)
+            native_click(swing, swing.titles[1], ("Apply", "push button"))
+            wait_until(lambda: studio.live and bool(studio.live_seen))
+            assert studio.active_title == swing.titles[1] and studio.tab_summary.text() == ""
+            secondary_keys = {key(row) for row in studio.live_catalog.records
+                              if row["fixture"] == "swing" and row["window"] == "Secondary Window"}
+            assert studio.live_seen <= secondary_keys, studio.live_seen - secondary_keys
+            show_studio(studio)
+            click(studio.live_button)
+            if studio.live_pending:
+                click(studio.merge_button)
+            wait_until(lambda: studio.job is None)
+            assert component(studio, "Name", "textbox")["availability"] == "observed"
+            print("PASS Live Capture · direct secondary-window scope preserves main-window records")
+            studio.active_title = swing.titles[0]
             show_studio(studio)
             native_click(swing, swing.titles[0], ("Lists", "page tab"))
             studio.scan_window()
@@ -512,6 +573,11 @@ def main():
                 value = target["properties"]["options"]["value"][-1]
                 apply_action(studio, target, "select", value)
                 assert value in component(studio, name, role, "Lists")["properties"]["selection"]["value"]
+                apply_action(studio, target, "read")
+                assert "64 seçenek" in studio.action_feedback.text() and value in studio.action_feedback.text()
+            target = component(studio, "Inventory Table", "table", "Lists")
+            apply_action(studio, target, "read")
+            assert "40 satır × 4 sütun · 160 hücre" in studio.action_feedback.text()
             before = key(component(studio, "Inventory List", "list", "Lists"))
             component(studio, "Name", "textbox")["alias"] = "manual_swing_name"
             with patch.object(W.QInputDialog, "getText", return_value=("Envanter", True)):
@@ -521,7 +587,9 @@ def main():
             renamed = component(studio, "Inventory List", "list", "Lists")
             assert key(renamed) == before and "swing_ayarlari_envanter_" in renamed["alias"]
             assert component(studio, "Name", "textbox")["alias"] == "manual_swing_name"
-            assert studio.window_choice.currentText() == "Swing Ayarları"
+            assert any(node.text(0) == "Swing Ayarları · Swing"
+                       for node in (studio.navigation.topLevelItem(i)
+                                    for i in range(studio.navigation.topLevelItemCount())))
             apply_action(studio, renamed, "select", renamed["properties"]["options"]["value"][0])
             assert component(studio, "Inventory List", "list", "Lists")["alias"] == renamed["alias"]
             show_studio(studio)

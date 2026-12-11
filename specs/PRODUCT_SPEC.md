@@ -8,13 +8,13 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 ## 2. Arayüz / UI-UX
 - Modern, sakin, profesyonel masaüstü görünümü; açık/koyu tema, okunabilir font, dengeli boşluk, yüksek kontrast, 4K ve DPI ölçekleme; 1280x720'de de erişilebilir temel işlemler.
 - Türkçe ana görünümün solunda pencere, sekme ve bileşen ağacı, sağında seçili bileşenin Inspector verileri bulunur. İsteğe bağlı tablo görünümü etiket, tür, pencere, sekme, grup, Python adı ve durumu ayrı sütunlarda gösterir. Arama, tür filtresi ve çoklu seçim desteklenir. Katalog açma, çalışan bir örnek gerektirmez.
-- Üst bölüm örnek açma, taranacak pencereyi seçme, pencereyi tarama, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
+- Üst bölüm örnek açma, pencereyi tarama, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Canlı tarama hedefi, açık örnek pencereye tıklanarak seçilir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
 - Python adı hücreden düzenlenebilir. İsteğe bağlı Ayrıntılar panelinde etiket, rol, sınıf, değer, etkinlik, görünürlük, seçim, renk bilgisi, liste seçenekleri ve teknik seçici bulunur. Özelliklerin kaynağı ve sınırları gösterilir.
 - Kod, katalog, dosya değişiklikleri ve proje önizlemesi Dışa Aktar sayfasındadır. Yakalama günlüğü ve uyarılar İşlem Geçmişi sayfasındadır. Alt satırlar aktif erişilebilirlik kaynağını, kayıt ve seçim sayılarını, katalog uyarılarını ve tarama durumunu bildirir.
 - Türkçe araç ipuçları, F1 ile açılabilen çevrimdışı Yardım sayfası, klavye kısayolları, tarama ilerlemesi ve iptal bulunur. Tablo sütunları ve tema tercihleri yerel saklanabilir.
 - Inspector yalnız harness'ın başlattığı Qt ve Swing örneklerinde gözlemlenen bileşen için geçerli işlemleri gösterir. Metin değiştirme, tıklama ve seçenek seçme sonrasında değerler ile açık pencereler yeniden okunur. Ayrıntı sekmeleri bileşenin verisine göre açılır. Pencere ve sekme katalog adları otomatik Python adlarını günceller.
-- Canlı taramada gözlemlenen tekil bileşen sayısı görünür. Temalı uygulama başlığında küçültme, büyütme/geri yükleme ve kapatma bulunur.
-- Ayarlar yazı tipi ve boyut seçimini saklar. Bileşen ağacı tür sütununu içeriği kadar genişletir. Sağ üstte yalnızca seçili bileşen için kullanılabilir işlemler ikon ve metinle gösterilir.
+- Alt durum çubuğu canlı taramada gözlemlenen tekil bileşen sayısını ve işlem sürerken küçük bir ilerleme göstergesini gösterir. Temalı uygulama başlığında küçültme, büyütme/geri yükleme ve kapatma bulunur.
+- Ayarlar desteklenen yazı tipini, ağırlığı ve boyutu saklar. Bileşen ağacı tür sütununu içeriği kadar genişletir. Sağ üstte yalnızca seçili bileşen için kullanılabilir işlemler ikon ve metinle görünür. **Oku** komutunun sonucu sağ panelde gösterilir.
 - Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Proje dışa aktarımı aynı işlemleri çağıran Python 2.7 ve Jython 2.7 uyumlu istemci sunar.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)

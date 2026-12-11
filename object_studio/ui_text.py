@@ -121,7 +121,7 @@ HELP = """
 Tablodaki kayıtları düzenleyip bir test kataloğuna aktarın.</p>
 
 <h3>1. Bileşenleri bulun</h3>
-<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Tara</b>, seçili pencerede
+<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Tara</b>, örnek pencerede
 erişilebilen bileşenleri ağaca ekler. <b>Tıklayarak Seç</b> ile örnek pencerede tek bir
 bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katalog Aç</b> yeterlidir.</p>
 
@@ -129,10 +129,13 @@ bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katal
 <p>Aramaya bir etiket, Python adı, pencere veya sekme yazın. Tür filtresiyle
 örneğin yalnızca düğmeleri gösterin. Soldan pencereyi ve sekmeyi açıp bileşeni seçin.
 Sağda <b>Python adı</b>, özellikler, seçenekler ve teknik seçici görünür. <b>Tablo Görünümü</b>
-sütunlu listeyi açar. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.</p>
+sütunlu listeyi açar. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
+<b>Oku</b> düğmesinin güncel sonucu sağ panelde, bileşen adının altında görünür.</p>
 
 <h3>3. Birden fazla sekmeyi tarayın</h3>
-<p><b>Canlı Tarama</b> açıkken örnek pencerede sekmeleri açıp uzun listeleri kaydırın.
+<p><b>Canlı Tarama</b>’ya basıp ekrandaki örnek pencereye tıklayın. Sekmeleri, iç içe
+sekmeleri ve ana pencereden açtığınız ikincil pencereleri gezin. Alt çubukta bulunan
+tekil bileşen sayısı güncellenir.
 <b>Taramayı Durdur</b> ile durdurup <b>Listeye Ekle</b> ile bulunanları kataloğa alın.
 Bir sekme ilk kez açılana kadar içindeki bileşenler taranmamış olabilir.</p>
 
