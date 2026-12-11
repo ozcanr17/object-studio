@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -5,7 +6,7 @@ import unittest
 from object_studio.catalog import Catalog, key, observed, property_value
 from object_studio.capture import normalize
 from object_studio.colors import color_family
-from object_studio.export import Preview
+from object_studio.export import Preview, python_literal
 from object_studio.objects import load_objects, objects_file
 
 
@@ -51,6 +52,49 @@ class ObjectExportTests(unittest.TestCase):
             self.assertEqual(load_objects(path).records, [record])
             path.write_bytes(path.read_bytes() + b"\nraise RuntimeError('This must not run')\n")
             self.assertEqual(load_objects(path).records, [record])
+
+    def test_compact_rows_preserve_nested_data_and_unicode_line_breaks(self):
+        first = sample()
+        first["alias"] = "first"
+        first["description"] = "İşlem\r\nİkinci\tSatır\x85Üçüncü\u2028Dördüncü\u2029Son"
+        first["properties"]["cells"] = property_value(
+            [{"row": i, "column": 0, "label": "Satır {} 🎛".format(i)} for i in range(40)], "supported")
+        second = sample()
+        second["alias"] = "second"
+        second["properties"]["options"] = property_value(["A", "Örnek\r\nSeçenek"], "supported")
+        files = objects_file("playground", [second, first])
+        relative, content = next(iter(files.items()))
+        self.assertEqual(files, objects_file("playground", [first, second]))
+        rows = [line for line in content.decode("utf-8").splitlines() if line.startswith("{")]
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[0].startswith('{u"alias": u"first", u"label": u"",'))
+        self.assertTrue(rows[0].endswith("},"))
+        self.assertTrue(rows[1].startswith('{u"alias": u"second",'))
+        self.assertIn("Satır 39 🎛", rows[0])
+        self.assertIn("\\u2028", rows[0])
+
+        document = {"format": "object-studio-fixtures", "schema": 1, "components": [first, second]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            Preview(root, files).write()
+            self.assertEqual(load_objects(root / relative).records, [first, second])
+            old_python = root / "legacy.py"
+            legacy = (
+                '# -*- coding: utf-8 -*-\n'
+                'OBJECTS = {{\n'
+                '    u"format": u"object-studio-fixtures",\n'
+                '    u"schema": 1,\n'
+                '    u"components": [\n'
+                '        {},\n'
+                '        {},\n'
+                '    ],\n'
+                '}}\n'
+            ).format(python_literal(first), python_literal(second))
+            old_python.write_text(legacy, encoding="utf-8")
+            self.assertEqual(load_objects(old_python).records, [first, second])
+            old_json = root / "components.json"
+            old_json.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(load_objects(old_json).records, [first, second])
 
     def test_alias_survives_refresh_without_replacing_selector_or_address(self):
         original = sample()

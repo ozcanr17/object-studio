@@ -8,6 +8,11 @@ from .catalog import Catalog, SCHEMA
 from .export import python_literal
 
 
+ROW_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role")
+# These Unicode characters also create line breaks in editors and str.splitlines().
+LINE_BREAK_ESCAPES = {ord(char): "\\u{:04x}".format(ord(char)) for char in "\x85\u2028\u2029"}
+
+
 def project_name(value):
     name = value.strip()
     if (not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", name)
@@ -16,19 +21,11 @@ def project_name(value):
     return name
 
 
-def formatted(value, indent):
-    margin = " " * indent
-    if isinstance(value, dict) and value:
-        # Keeping a simple status/value packet on one line makes provider fields easy to scan.
-        packet = "status" in value and not isinstance(value.get("value"), (dict, list))
-        if not packet:
-            fields = ["{}    {}: {},".format(margin, python_literal(field), formatted(item, indent + 4))
-                      for field, item in sorted(value.items())]
-            return "{\n" + "\n".join(fields) + "\n" + margin + "}"
-    if isinstance(value, list) and any(isinstance(item, (dict, list)) for item in value):
-        items = ["{}    {},".format(margin, formatted(item, indent + 4)) for item in value]
-        return "[\n" + "\n".join(items) + "\n" + margin + "]"
-    return python_literal(value)
+def row_literal(row):
+    fields = [name for name in ROW_FIELDS if name in row]
+    fields.extend(sorted(row.keys() - set(fields)))
+    literal = ", ".join("{}: {}".format(python_literal(name), python_literal(row[name])) for name in fields)
+    return ("{" + literal + "},").translate(LINE_BREAK_ESCAPES)
 
 
 def objects_file(name, records):
@@ -45,13 +42,10 @@ def objects_file(name, records):
         "# Supported values retain their source. Missing fields were not observed in this capture.",
         "# Field contract and offline development notes are in docs/objects_format.md.",
         "",
-        "OBJECTS = {",
-        "    u'format': u'object-studio-fixtures',",
-        "    u'schema': {},".format(SCHEMA),
-        "    u'components': [",
+        "OBJECTS = {{u'format': u'object-studio-fixtures', u'schema': {}, u'components': [".format(SCHEMA),
     ]
-    lines.extend("        {},".format(formatted(row, 8)) for row in rows)
-    lines.extend(("    ],", "}", ""))
+    lines.extend(row_literal(row) for row in rows)
+    lines.extend(("]}", ""))
     return {Path(stem + ".sikuli") / (stem + ".py"): "\n".join(lines).encode("utf-8")}
 
 
