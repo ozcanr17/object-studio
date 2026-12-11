@@ -2,30 +2,30 @@ import json
 from pathlib import Path
 import sys
 from threading import Event
+import unicodedata
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 
 from . import capture
-from .catalog import Catalog, FIXTURE_TABS, key
+from .catalog import Catalog, FIXTURE_TABS, key, valid_alias
 from .export import Preview, definitions
+from .ui_text import CHANGES, FIELDS, HELP, ROLES, SCOPES, SOURCES, STATES, error_text
 
 
 DARK = {
     "app": "#101722", "surface": "#172131", "input": "#121b29", "border": "#334358",
     "text": "#eaf0fa", "muted": "#a0b2cb", "accent": "#8edccb", "accent_text": "#092b2a",
-    "hover": "#25374e", "selection": "#2b4857", "warning": "#ffc986",
+    "hover": "#25374e", "selection": "#2b4857", "warning": "#ffc986", "stripe": "#1a2536",
 }
 LIGHT = {
     "app": "#edf2f7", "surface": "#ffffff", "input": "#f5f8fb", "border": "#c7d3e0",
     "text": "#172940", "muted": "#4f657d", "accent": "#17665b", "accent_text": "#ffffff",
-    "hover": "#e6edf5", "selection": "#d7ece9", "warning": "#8b4500",
+    "hover": "#e6edf5", "selection": "#d7ece9", "warning": "#8b4500", "stripe": "#f2f6fa",
 }
-TITLES = {
-    "qt": "Qt Component Playground", "swing": "Swing Component Playground", "gtk": "GTK Component Playground",
-}
-DETAIL_FIELDS = ("class", "value", "enabled", "visible", "selected", "selection", "read_only",
-                 "rows", "columns", "foreground", "background", "border", "shapes", "options_coverage")
-FIELD_NAMES = {"read_only": "Read only", "options_coverage": "Options coverage"}
+TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "gtk": "GTK örnek uygulaması"}
+COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
+ALIAS_COLUMN = COLUMNS.index("Python adı")
+ALIAS_HINT = "Üretilen kodda kullanılacak adı çift tıklayarak veya F2 ile düzenleyin."
 
 
 def stylesheet(theme):
@@ -37,10 +37,17 @@ def stylesheet(theme):
         QLabel#heading {{ font-size:15px; font-weight:700; }}
         QLabel#muted {{ color:{muted}; }}
         QLabel#notice {{ color:{warning}; }}
-        QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QTreeWidget, QListWidget {{
+        QFrame#empty {{ background:{input}; border:1px solid {border}; border-radius:7px; }}
+        QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QTreeWidget, QListWidget, QTableWidget {{
             background:{input}; border:1px solid {border}; border-radius:6px;
             selection-background-color:{selection}; selection-color:{text};
         }}
+        QTableWidget {{ background:{surface}; alternate-background-color:{stripe}; }}
+        QTableWidget::item {{ padding:0 7px; border-bottom:1px solid {app}; }}
+        QTableWidget::item:selected {{ background:{selection}; color:{text}; }}
+        QTableWidget QHeaderView::section {{ background:{input}; padding:8px;
+            border-right:1px solid {border}; border-bottom:1px solid {border}; font-weight:600; }}
+        QTextBrowser#help {{ border:0; background:{surface}; }}
         QLineEdit, QComboBox {{ padding:4px 8px; min-height:22px; }}
         QComboBox QAbstractItemView, QMenu {{ background:{surface}; border:1px solid {border}; selection-background-color:{hover}; }}
         QMenu::item {{ padding:6px 18px; }}
@@ -69,6 +76,7 @@ def stylesheet(theme):
 def label(text, name):
     widget = W.QLabel(text)
     widget.setObjectName(name)
+    widget.setTextFormat(C.Qt.PlainText)
     return widget
 
 
@@ -100,75 +108,24 @@ def button(text, handler, tooltip="", primary=False):
 
 def property_text(cell):
     if cell["status"] != "supported":
-        return cell["status"].replace("_", " ")
+        return STATES.get(cell["status"], cell["status"])
     item = cell.get("value")
     if isinstance(item, bool):
-        return "True" if item else "False"
+        return "Evet" if item else "Hayır"
     if isinstance(item, (list, dict)):
         return json.dumps(item, ensure_ascii=False)
-    return str(item) if item != "" else "(empty text)"
+    return str(item) if item != "" else "(boş metin)"
 
 
-class Map(W.QWidget):
-    selected = C.pyqtSignal(str)
+def search_text(text):
+    value = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
+    return "".join(character for character in value if not unicodedata.combining(character))
 
-    def __init__(self):
-        super().__init__()
-        self.theme = DARK
-        self.bounds = None
-        self.items = []
-        self.selection = set()
-        self.regions = []
-        self.setMinimumSize(215, 180)
-        self.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Expanding)
 
-    def paintEvent(self, event):
-        painter = G.QPainter(self)
-        painter.setRenderHint(G.QPainter.Antialiasing)
-        area = C.QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        painter.setPen(G.QColor(self.theme["border"]))
-        painter.setBrush(G.QColor(self.theme["input"]))
-        painter.drawRoundedRect(area, 7, 7)
-        self.regions = []
-        if not self.bounds:
-            painter.setPen(G.QColor(self.theme["muted"]))
-            painter.drawText(area.adjusted(18, 10, -18, -10), C.Qt.AlignCenter | C.Qt.TextWordWrap,
-                             "Launch a fixture and scan its window to inspect the accessible layout.")
-            return
-        x, y, width, height = self.bounds
-        scale = min((area.width() - 20) / width, (area.height() - 20) / height)
-        view = C.QRectF(area.center().x() - width * scale / 2, area.center().y() - height * scale / 2,
-                        width * scale, height * scale)
-        painter.setBrush(G.QColor(self.theme["surface"]))
-        painter.drawRoundedRect(view, 5, 5)
-        painter.setClipRect(view)
-        queue = sorted(self.items, key=lambda item: (key(item[0]) in self.selection, item[2]))
-        for record, bounds, depth in queue:
-            if not bounds or record["availability"] == "hidden":
-                continue
-            bx, by, bw, bh = bounds
-            rect = C.QRectF(view.x() + (bx - x) * scale, view.y() + (by - y) * scale,
-                            bw * scale, bh * scale).intersected(view)
-            if rect.isEmpty():
-                continue
-            selected = key(record) in self.selection
-            painter.setPen(G.QPen(G.QColor(self.theme["accent"] if selected else self.theme["border"]),
-                                  2 if selected else 1))
-            painter.setBrush(G.QColor(self.theme["selection"] if selected else self.theme["input"]))
-            painter.drawRoundedRect(rect, 3, 3)
-            if rect.height() >= 12:
-                painter.setPen(G.QColor(self.theme["text"] if selected else self.theme["muted"]))
-                text = painter.fontMetrics().elidedText(record["label"] or record["role"],
-                                                       C.Qt.ElideRight, max(0, int(rect.width() - 8)))
-                painter.drawText(rect.adjusted(4, 0, -4, 0), C.Qt.AlignVCenter, text)
-            self.regions.append((rect, key(record), depth))
-
-    def mousePressEvent(self, event):
-        matches = [(depth, -rect.width() * rect.height(), identity)
-                   for rect, identity, depth in self.regions if rect.contains(C.QPointF(event.pos()))]
-        matches.sort(reverse=True)
-        if matches and (len(matches) == 1 or matches[0][:2] > matches[1][:2]):
-            self.selected.emit(matches[0][2])
+def summary_alias(alias):
+    if not valid_alias(alias):
+        return "Geçerli bir Python adı girin. Örnek ad · ornek_dugme"
+    return "{}\n{}".format(alias, ALIAS_HINT)
 
 
 class ScanSignals(C.QObject):
@@ -189,7 +146,7 @@ class ScanJob(C.QRunnable):
             platform = capture.adapter()
             titles = [self.title] if self.title else list(platform.windows(self.session))
             if not titles:
-                raise RuntimeError("The backend found no open fixture windows.")
+                raise RuntimeError("Açık bir örnek pencere bulunamadı.")
             snapshots = [(title, capture.scan(self.session, title, self.cancelled)) for title in titles]
             self.signals.done.emit(self, snapshots)
         except Exception as error:
@@ -201,8 +158,8 @@ class Studio(W.QMainWindow):
         super().__init__()
         self.settings = settings if settings is not None else C.QSettings()
         self.setWindowTitle("Object Studio")
-        self.resize(1320, 790)
-        self.setMinimumSize(900, 590)
+        self.resize(1280, 720)
+        self.setMinimumSize(960, 570)
         self.catalog = Catalog()
         self.session = None
         self.job = None
@@ -213,210 +170,296 @@ class Studio(W.QMainWindow):
         self.pick_armed = False
         self.pick_point = None
         self.active_record = None
-        self.source = "Idle"
-        self.repository = False
-        self.snapshots = {}
+        self.source = "Örnek uygulama kapalı"
         self.preview = None
         self.export_files = None
         self.code_payload = ""
-        self.items = {}
-        self.dark = self.settings.value("theme", "dark") == "dark"
+        self.items = []
+        self.dark = self.settings.value("theme", "light") == "dark"
 
         shell = W.QWidget(objectName="shell")
         self.setCentralWidget(shell)
         layer = W.QVBoxLayout(shell)
-        layer.setContentsMargins(12, 10, 12, 8)
+        layer.setContentsMargins(16, 12, 16, 8)
         layer.setSpacing(8)
-        layer.addWidget(self.build_header())
-        self.progress = W.QProgressBar()
-        self.progress.setRange(0, 0)
-        self.progress.setTextVisible(False)
-        self.progress.hide()
-        layer.addWidget(self.progress)
-        self.columns = W.QSplitter(C.Qt.Horizontal)
-        self.columns.setChildrenCollapsible(False)
-        for part in (self.build_tree(), self.build_map(), self.build_details()):
-            self.columns.addWidget(part)
-        self.columns.setSizes([315, 500, 335])
-        self.columns.setStretchFactor(1, 1)
-        self.rows = W.QSplitter(C.Qt.Vertical)
-        self.rows.setChildrenCollapsible(False)
-        self.rows.addWidget(self.columns)
-        self.rows.addWidget(self.build_output())
-        self.rows.setSizes([520, 170])
-        self.rows.setStretchFactor(0, 1)
-        layer.addWidget(self.rows, 1)
-        self.statusBar().setSizeGripEnabled(True)
-        self.counts = label("", "muted")
-        self.statusBar().addPermanentWidget(self.counts)
+        layer.addLayout(self.build_header())
 
-        self.live_timer = C.QTimer(self)
-        self.live_timer.setInterval(1100)
+        self.pages = W.QTabWidget(objectName="workspace")
+        self.components_page = self.build_components()
+        self.export_page = self.build_output()
+        self.history_page = self.build_history()
+        self.help_page = self.build_help()
+        for page, name in ((self.components_page, "Bileşenler"), (self.export_page, "Dışa Aktar"),
+                           (self.history_page, "İşlem Geçmişi"), (self.help_page, "Yardım")):
+            self.pages.addTab(page, name)
+        self.merge_bar = self.build_merge_bar()
+        layer.addWidget(self.merge_bar)
+        layer.addWidget(self.pages, 1)
+        self.statusBar().setSizeGripEnabled(True)
+        self.source_label = label("", "muted")
+        self.statusBar().addPermanentWidget(self.source_label)
+
+        self.live_timer = C.QTimer(self, interval=1100)
         self.live_timer.timeout.connect(self.live_tick)
-        self.pick_timer = C.QTimer(self)
-        self.pick_timer.setInterval(35)
+        self.pick_timer = C.QTimer(self, interval=35)
         self.pick_timer.timeout.connect(self.pick_tick)
         for keys, action in [("Ctrl+P", self.arm_pick), ("Ctrl+R", self.scan_window),
                              ("Ctrl+L", self.toggle_live), ("Esc", self.cancel),
-                             ("Ctrl+F", self.search.setFocus), ("Ctrl+E", self.prepare_selected),
-                             ("Ctrl+Shift+E", self.prepare_project)]:
+                             ("Ctrl+F", self.focus_search), ("Ctrl+E", self.prepare_selected),
+                             ("Ctrl+Shift+E", self.prepare_project), ("F1", self.show_help)]:
             W.QShortcut(G.QKeySequence(keys), self, activated=action)
-        for splitter, name in ((self.columns, "columns"), (self.rows, "rows")):
-            state = self.settings.value(name)
-            if state:
-                splitter.restoreState(state)
+        state = self.settings.value("table_columns")
+        if state:
+            self.table.horizontalHeader().restoreState(state)
         self.apply_theme()
         self.rebuild()
-        self.controls()
+        self.notify("Bir örnek uygulama açın veya kayıtlı bir katalog yükleyin.")
 
     def build_header(self):
-        frame, layout = panel()
-        frame.setObjectName("header")
         heading = W.QHBoxLayout()
         heading.addWidget(label("Object Studio", "brand"))
         heading.addStretch()
-        self.theme_button = button("", self.toggle_theme, "Switch the workspace color theme")
+        self.open_button = button("Katalog Aç", self.open_catalog, "Daha önce kaydettiğiniz components.json dosyasını açın.")
+        self.theme_button = button("", self.toggle_theme, "Açık ve koyu görünüm arasında geçiş yapın.")
+        heading.addWidget(self.open_button)
         heading.addWidget(self.theme_button)
-        layout.addLayout(heading)
-        bar = W.QHBoxLayout()
+        return heading
+
+    def build_components(self):
+        frame, layout = panel()
+        capture_bar = W.QHBoxLayout()
         self.fixture = W.QComboBox()
+        self.fixture.setAccessibleName("Örnek uygulama")
         kinds = ["qt", "swing"] + (["gtk"] if sys.platform.startswith("linux") else [])
         for kind in kinds:
             self.fixture.addItem(TITLES[kind], kind)
-        self.fixture.setToolTip("Choose a bundled synthetic fixture")
+        self.fixture.setToolTip("Bileşenlerini görmek istediğiniz yerel örnek uygulamayı seçin.")
         self.fixture.currentIndexChanged.connect(self.fixture_changed)
-        bar.addWidget(self.fixture)
-        self.launch = button("Launch", self.launch_fixture, "Start the selected fixture as a new local process", True)
-        bar.addWidget(self.launch)
-        self.pick_button = button("Pick Element", self.arm_pick, "Click a fixture element · Ctrl+P")
-        self.scan_button = button("Scan Window", self.scan_window, "Read the selected fixture window · Ctrl+R")
-        self.live_button = button("Live Capture", self.toggle_live, "Collect fixture changes while navigating · Ctrl+L")
-        self.repository_button = button("Repository", self.toggle_repository, "Browse records from every fixture")
-        self.export_button = button("Export Selected", self.prepare_selected, "Preview the selection · Ctrl+E")
-        self.project_button = button("Generate Project", self.prepare_project, "Preview all catalog records · Ctrl+Shift+E")
-        for item in (self.pick_button, self.scan_button, self.live_button, self.repository_button,
-                     self.export_button, self.project_button):
-            bar.addWidget(item)
-        bar.addStretch()
-        layout.addLayout(bar)
-        return frame
+        self.launch = button("Örneği Aç", self.launch_fixture, "Seçilen örnek uygulamayı yeni bir pencerede başlatın.")
+        self.window_choice = W.QComboBox()
+        self.window_choice.setAccessibleName("Taranacak pencere")
+        self.window_choice.addItem("Taranacak pencere")
+        self.window_choice.setMinimumContentsLength(14)
+        self.window_choice.setToolTip("Örnek uygulamanın taranacak penceresini seçin.")
+        self.scan_button = button("Pencereyi Tara", self.scan_window, "Penceredeki erişilebilir bileşenleri listeleyin. Ctrl+R", True)
+        self.pick_button = button("Tıklayarak Seç", self.arm_pick, "Örnek pencerede tıkladığınız tek bileşeni bulun. Ctrl+P")
+        self.live_button = button("Canlı Tarama", self.toggle_live, "Sekmelerde gezinirken ve listeleri kaydırırken bileşenleri toplayın. Ctrl+L")
+        for widget in (self.fixture, self.launch, self.window_choice, self.scan_button,
+                       self.pick_button, self.live_button):
+            capture_bar.addWidget(widget)
+        capture_bar.addStretch()
+        layout.addLayout(capture_bar)
+        self.progress = W.QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setTextVisible(False)
+        self.progress.setAccessibleName("Tarama sürüyor")
+        self.progress.hide()
+        layout.addWidget(self.progress)
 
-    def build_tree(self):
-        frame, layout = panel()
-        self.tree_title = label("Explorer", "heading")
-        layout.addWidget(self.tree_title)
-        self.search = W.QLineEdit(placeholderText="Search label or alias")
-        self.search.setAccessibleName("Search components")
+        filters = W.QHBoxLayout()
+        self.search = W.QLineEdit(placeholderText="Etiket, Python adı, pencere veya sekme ara")
+        self.search.setAccessibleName("Bileşenleri ara")
+        self.search.setToolTip("Etiket, tür, Python adı ve pencere kapsamına göre arayın. Ctrl+F")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.rebuild)
-        layout.addWidget(self.search)
         self.role = W.QComboBox()
-        self.role.setAccessibleName("Filter by component role")
-        self.role.addItem("All roles", "")
+        self.role.setAccessibleName("Bileşen türü")
+        self.role.setToolTip("Yalnızca seçtiğiniz türdeki bileşenleri gösterin.")
         self.role.currentIndexChanged.connect(self.rebuild)
-        layout.addWidget(self.role)
-        self.tree = W.QTreeWidget()
-        self.tree.setHeaderLabels(["Component", "State"])
-        self.tree.header().setStretchLastSection(False)
-        self.tree.header().setSectionResizeMode(0, W.QHeaderView.Stretch)
-        self.tree.header().setSectionResizeMode(1, W.QHeaderView.Interactive)
-        self.tree.setColumnWidth(1, 90)
-        self.tree.setIndentation(13)
-        self.tree.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
-        self.tree.setUniformRowHeights(True)
-        self.tree.itemSelectionChanged.connect(self.selection_changed)
-        self.tree.currentItemChanged.connect(self.selection_changed)
-        layout.addWidget(self.tree)
-        return frame
+        self.repository_button = W.QCheckBox("Tüm örnekleri göster")
+        self.repository_button.setToolTip("Katalogdaki tüm örnek uygulamaların bileşenlerini listeleyin.")
+        self.repository_button.toggled.connect(self.rebuild)
+        filters.addWidget(self.search, 1)
+        filters.addWidget(self.role)
+        filters.addWidget(self.repository_button)
+        layout.addLayout(filters)
 
-    def build_map(self):
-        frame, layout = panel()
-        top = W.QHBoxLayout()
-        top.addWidget(label("Fixture window", "heading"))
-        top.addStretch()
-        self.show_button = button("Bring forward", self.show_fixture, "Bring only this fixture window forward")
-        top.addWidget(self.show_button)
-        layout.addLayout(top)
-        self.window_choice = W.QComboBox()
-        self.window_choice.setAccessibleName("Fixture window")
-        self.window_choice.currentIndexChanged.connect(self.show_snapshot)
-        layout.addWidget(self.window_choice)
-        self.map = Map()
-        self.map.selected.connect(self.select_key)
-        layout.addWidget(self.map, 1)
-        self.map_hint = label("Accessible layout", "muted")
-        layout.addWidget(self.map_hint)
+        self.table = W.QTableWidget(0, len(COLUMNS))
+        self.table.setAccessibleName("Bileşen tablosu")
+        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
+        self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(W.QAbstractItemView.DoubleClicked | W.QAbstractItemView.EditKeyPressed)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(31)
+        headers = self.table.horizontalHeader()
+        headers.setMinimumSectionSize(76)
+        headers.setSectionResizeMode(W.QHeaderView.Interactive)
+        for column, width in enumerate([185, 121, 140, 96, 90, 270, 109]):
+            self.table.setColumnWidth(column, width)
+        headers.setSectionResizeMode(ALIAS_COLUMN, W.QHeaderView.Stretch)
+        for column, hint in enumerate([
+            "Örnek uygulamanın bildirdiği özgün etiket", "Bileşenin türü", "Bileşenin bulunduğu pencere",
+            "Pencerenin içindeki sekme", "Sekme içindeki grup", ALIAS_HINT, "Son gözlemdeki erişilebilirlik durumu",
+        ]):
+            self.table.horizontalHeaderItem(column).setToolTip(hint)
+        self.table.setSortingEnabled(True)
+        self.table.sortItems(0, C.Qt.AscendingOrder)
+        self.table.itemSelectionChanged.connect(self.selection_changed)
+        self.table.currentCellChanged.connect(self.selection_changed)
+        self.table.itemChanged.connect(self.edit_table_alias)
+        self.table.cellDoubleClicked.connect(self.show_row_details)
+        W.QShortcut(G.QKeySequence("F2"), self.table, activated=self.start_alias_edit)
+
+        self.empty = W.QFrame(objectName="empty")
+        empty_layout = W.QVBoxLayout(self.empty)
+        empty_layout.setAlignment(C.Qt.AlignCenter)
+        self.empty_title = label("", "heading")
+        self.empty_message = label("", "muted")
+        self.empty_message.setWordWrap(True)
+        for widget in (self.empty_title, self.empty_message):
+            widget.setAlignment(C.Qt.AlignCenter)
+            widget.setMaximumWidth(440)
+            empty_layout.addWidget(widget)
+        self.list_view = W.QStackedWidget()
+        self.list_view.addWidget(self.table)
+        self.list_view.addWidget(self.empty)
+
+        self.columns = W.QSplitter(C.Qt.Horizontal)
+        self.columns.setChildrenCollapsible(False)
+        self.columns.addWidget(self.list_view)
+        self.details = self.build_details()
+        self.columns.addWidget(self.details)
+        self.columns.setStretchFactor(0, 1)
+        self.details.hide()
+        layout.addWidget(self.columns, 1)
+
+        footer = W.QHBoxLayout()
+        self.table_summary = label("", "muted")
+        footer.addWidget(self.table_summary, 1)
+        self.details_button = button("Ayrıntılar", self.toggle_details,
+                                     "Seçili bileşenin özelliklerini, seçeneklerini ve teknik seçicisini açın.")
+        self.export_button = button("Seçilenleri Dışa Aktar", self.prepare_selected,
+                                    "Seçili satırlar için dosyaları yazmadan önce bir önizleme açın. Ctrl+E", True)
+        footer.addWidget(self.details_button)
+        footer.addWidget(self.export_button)
+        layout.addLayout(footer)
         return frame
 
     def build_details(self):
         frame, layout = panel()
-        layout.addWidget(label("Inspector", "heading"))
-        self.detail_title = label("Select a component", "muted")
+        frame.setMinimumWidth(290)
+        heading = W.QHBoxLayout()
+        heading.addWidget(label("Bileşen ayrıntıları", "heading"), 1)
+        heading.addWidget(button("Kapat", self.hide_details, "Tabloyu tam genişliğe döndürün."))
+        layout.addLayout(heading)
+        self.detail_title = label("Bir bileşen seçin", "muted")
         self.detail_title.setWordWrap(True)
         layout.addWidget(self.detail_title)
-        self.alias = W.QLineEdit(placeholderText="snake_case_alias")
-        self.alias.setAccessibleName("Python alias")
+        self.alias = W.QLineEdit(placeholderText="ornek_dugme_adi")
+        self.alias.setAccessibleName("Python adı")
+        self.alias.setToolTip("Bileşenin üretilen kodda kullanılacak adı.")
         self.alias.textEdited.connect(self.edit_record)
-        alias_label = W.QLabel("Python alias")
+        alias_label = W.QLabel("Python adı")
         alias_label.setBuddy(self.alias)
         layout.addWidget(alias_label)
         layout.addWidget(self.alias)
-        self.description = W.QLineEdit(placeholderText="Optional description")
-        self.description.setAccessibleName("Catalog description")
+        self.description = W.QLineEdit(placeholderText="İsteğe bağlı açıklama")
+        self.description.setAccessibleName("Katalog açıklaması")
+        self.description.setToolTip("Bu bileşenin kullanım amacını yazabilirsiniz.")
         self.description.textEdited.connect(self.edit_record)
         layout.addWidget(self.description)
         self.inspector = W.QTabWidget()
         self.properties = W.QTreeWidget()
-        self.properties.setHeaderLabels(["Property", "Observed value"])
+        self.properties.setHeaderLabels(["Özellik", "Gözlemlenen değer"])
         self.properties.header().setSectionResizeMode(0, W.QHeaderView.ResizeToContents)
         self.properties.header().setStretchLastSection(True)
         self.properties.setRootIsDecorated(False)
-        self.properties.setAlternatingRowColors(False)
-        self.inspector.addTab(self.properties, "Properties")
+        self.inspector.addTab(self.properties, "Özellikler")
         self.locator = editor()
-        self.inspector.addTab(self.locator, "Locator")
+        self.locator.setToolTip("Bileşeni ayırt etmek için kullanılan teknik alanlar.")
+        self.inspector.addTab(self.locator, "Seçici")
         self.options = W.QListWidget()
         self.options.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
-        self.options.itemSelectionChanged.connect(self.controls)
-        self.inspector.addTab(self.options, "Options")
+        self.options.setToolTip("Dışa aktarılacak seçenekleri Ctrl veya Shift ile seçebilirsiniz.")
+        self.inspector.addTab(self.options, "Seçenekler")
         self.cells = W.QTreeWidget()
-        self.cells.setHeaderLabels(["Row", "Column", "Observed cell"])
+        self.cells.setHeaderLabels(["Satır", "Sütun", "Gözlemlenen hücre"])
         self.cells.setRootIsDecorated(False)
-        self.inspector.addTab(self.cells, "Table")
+        self.inspector.addTab(self.cells, "Hücreler")
         layout.addWidget(self.inspector, 1)
         return frame
 
     def build_output(self):
         frame, layout = panel()
-        frame.setMinimumHeight(118)
         top = W.QHBoxLayout()
-        top.addWidget(label("Output", "heading"))
-        top.addStretch()
-        self.open_button = button("Open Catalog", self.open_catalog, "Import an Object Studio components.json")
+        scope_label = W.QLabel("Kapsam")
         self.mode = W.QComboBox()
-        for name, value in (("Selection", "selected"), ("Window", "window"), ("Catalog", "catalog"),
-                            ("Selected options", "options"), ("All observed options", "all_options")):
+        for name, value in (("Seçilen bileşenler", "selected"), ("Pencere", "window"), ("Tüm katalog", "catalog"),
+                            ("Seçilen liste seçenekleri", "options"), ("Gözlemlenen tüm liste seçenekleri", "all_options")):
             self.mode.addItem(name, value)
-        self.mode.setAccessibleName("Export scope")
-        self.preview_button = button("Preview", self.prepare_export, "Preview code, JSON and destination changes")
-        self.copy_button = button("Copy Code", self.copy_code)
-        self.destination_button = button("Destination…", self.choose_export_destination, "Choose a folder and see file changes")
-        self.write_button = button("Save Export", self.write_export, "Confirm and save the reviewed files", True)
-        self.merge_button = button("Apply Merge", self.apply_merge, "Add the Live Capture observations to the catalog")
-        self.discard_button = button("Discard", self.discard_merge, "Discard the pending Live Capture changes")
-        for widget in (self.open_button, self.mode, self.preview_button, self.copy_button, self.destination_button,
-                       self.write_button,
-                       self.merge_button, self.discard_button):
+        self.mode.setAccessibleName("Dışa aktarma kapsamı")
+        self.mode.setToolTip("Dosyalara hangi bileşen veya seçeneklerin ekleneceğini belirleyin.")
+        scope_label.setBuddy(self.mode)
+        self.preview_button = button("Önizle", self.prepare_export, "Seçtiğiniz kapsamdan kod ve katalog önizlemesi oluşturun.")
+        self.project_button = button("Proje Önizle", self.prepare_project,
+                                     "Tüm kataloğu ve örnek test dosyasını önizleyin. Ctrl+Shift+E")
+        for widget in (scope_label, self.mode, self.preview_button, self.project_button):
             top.addWidget(widget)
+        top.addStretch()
         layout.addLayout(top)
+
         self.output = W.QTabWidget()
-        self.code, self.json_preview, self.diff, self.log, self.validation = (editor() for _ in range(5))
-        for widget, name in ((self.code, "Code"), (self.json_preview, "Catalog JSON"), (self.diff, "File Changes"),
-                             (self.log, "Capture Log"), (self.validation, "Validation / Merge")):
+        self.code, self.json_preview, self.diff = (editor() for _ in range(3))
+        for widget, name in ((self.code, "Python Kodu"), (self.json_preview, "Katalog (JSON)"),
+                             (self.diff, "Dosya Değişiklikleri")):
             self.output.addTab(widget, name)
-        self.code.setPlaceholderText("Select components to generate an export preview.")
-        self.log.setPlaceholderText("Fixture launch and capture results appear here.")
+        self.code.setPlaceholderText("Bir kapsam seçip Önizle’ye basın.")
+        self.diff.setPlaceholderText("Dosya değişikliklerini görmek için kayıt klasörünü seçin.")
         layout.addWidget(self.output, 1)
+
+        bottom = W.QHBoxLayout()
+        self.export_note = label("Önizlemeden sonra kayıt klasörünü seçebilirsiniz.", "muted")
+        self.export_note.setWordWrap(True)
+        bottom.addWidget(self.export_note, 1)
+        self.copy_button = button("Kodu Kopyala", self.copy_code, "Python kodunun önizlemesini panoya kopyalayın.")
+        self.destination_button = button("Klasör Seç…", self.choose_export_destination,
+                                         "Kayıt klasörünü seçip değişecek dosyaları inceleyin.")
+        self.write_button = button("Dosyaları Kaydet", self.write_export, "İncelediğiniz değişiklikleri onaylayıp kaydedin.", True)
+        for widget in (self.copy_button, self.destination_button, self.write_button):
+            bottom.addWidget(widget)
+        layout.addLayout(bottom)
+        self.mode.currentIndexChanged.connect(self.clear_export)
+        return frame
+
+    def build_history(self):
+        frame, layout = panel()
+        self.history = W.QTabWidget()
+        self.log, self.validation = editor(), editor()
+        self.validation.setLineWrapMode(W.QPlainTextEdit.WidgetWidth)
+        self.log.setPlaceholderText("Örnek açma, tarama ve kaydetme işlemleri burada görünür.")
+        self.validation.setPlaceholderText("Tarama uyarıları ve canlı tarama değişiklikleri burada görünür.")
+        self.history.addTab(self.log, "İşlemler")
+        self.history.addTab(self.validation, "Uyarılar ve Değişiklikler")
+        layout.addWidget(self.history)
+        return frame
+
+    def build_help(self):
+        frame, layout = panel()
+        self.help_text = W.QTextBrowser(objectName="help")
+        self.help_text.setAccessibleName("Object Studio kullanım rehberi")
+        self.help_text.document().setDocumentMargin(18)
+        self.help_text.setMaximumWidth(860)
+        reader = W.QHBoxLayout()
+        reader.addStretch(1)
+        reader.addWidget(self.help_text, 6)
+        reader.addStretch(1)
+        layout.addLayout(reader, 1)
+        return frame
+
+    def build_merge_bar(self):
+        frame, layout = panel()
+        row = W.QHBoxLayout()
+        self.merge_summary = label("", "heading")
+        row.addWidget(self.merge_summary, 1)
+        review = button("Değişiklikleri İncele", self.review_changes, "Yeni ve değişen bileşenlerin listesini açın.")
+        self.merge_button = button("Listeye Ekle", self.apply_merge, "Canlı tarama sonuçlarını kataloğa ekleyin.", True)
+        self.discard_button = button("Vazgeç", self.discard_merge, "Bu canlı taramanın değişikliklerini iptal edin.")
+        for widget in (review, self.merge_button, self.discard_button):
+            row.addWidget(widget)
+        layout.addLayout(row)
         return frame
 
     def apply_theme(self):
@@ -431,23 +474,56 @@ class Studio(W.QMainWindow):
             palette.setColor(role, G.QColor(theme[color]))
         W.QApplication.instance().setPalette(palette)
         self.setStyleSheet(stylesheet(theme))
-        self.map.theme = theme
-        self.map.update()
-        self.theme_button.setText("Light theme" if self.dark else "Dark theme")
+        self.help_text.document().setDefaultStyleSheet(
+            "p {{ color:{text}; line-height:136%; }} h2 {{ color:{text}; font-size:21px; }}"
+            "h3 {{ color:{accent}; font-size:15px; margin-top:14px; }}".format(**theme))
+        self.help_text.setHtml(HELP)
+        self.theme_button.setText("Açık Tema" if self.dark else "Koyu Tema")
 
     def toggle_theme(self):
         self.dark = not self.dark
         self.apply_theme()
 
     def notify(self, message, log=False):
-        self.statusBar().showMessage(message)
+        self.statusBar().showMessage(message.splitlines()[0] if message else "")
         if log:
             self.log.appendPlainText(message)
 
     def report(self, message):
+        message = error_text(message)
         self.notify(message, True)
         self.validation.setPlainText(message)
-        self.output.setCurrentWidget(self.validation)
+        self.history.setCurrentWidget(self.validation)
+        if self.pages.currentWidget() is self.export_page:
+            self.export_note.setText(message)
+
+    def review_changes(self):
+        self.history.setCurrentWidget(self.validation)
+        self.pages.setCurrentWidget(self.history_page)
+
+    def focus_search(self):
+        self.pages.setCurrentWidget(self.components_page)
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def show_help(self):
+        self.pages.setCurrentWidget(self.help_page)
+
+    def hide_details(self):
+        self.details.hide()
+        self.details_button.setText("Ayrıntılar")
+
+    def toggle_details(self):
+        if not self.details.isHidden():
+            self.hide_details()
+        elif self.active_record is not None:
+            self.details.show()
+            self.columns.setSizes([self.columns.width() - 335, 335])
+            self.details_button.setText("Ayrıntıları Gizle")
+
+    def show_row_details(self, row, column):
+        if column != ALIAS_COLUMN and self.details.isHidden():
+            self.toggle_details()
 
     def controls(self):
         busy = self.job is not None or self.pick_armed
@@ -458,13 +534,16 @@ class Studio(W.QMainWindow):
         self.fixture.setEnabled(not busy and editing)
         self.launch.setEnabled(not busy and editing)
         self.window_choice.setEnabled(session and not self.pick_armed)
-        self.show_button.setEnabled(session)
         for widget in (self.pick_button, self.scan_button):
             widget.setEnabled(session and not busy and editing)
         self.live_button.setEnabled(session and not pending and (not busy or self.live or self.pick_armed))
-        self.live_button.setText("Stop Capture" if self.live else "Cancel Pick" if self.pick_armed else "Live Capture")
+        self.live_button.setText("Taramayı Durdur" if self.live else
+                                 "Seçimi İptal Et" if self.pick_armed else "Canlı Tarama")
         self.alias.setEnabled(editing and self.active_record is not None)
         self.description.setEnabled(editing and self.active_record is not None)
+        self.table.setEditTriggers((W.QAbstractItemView.DoubleClicked | W.QAbstractItemView.EditKeyPressed)
+                                   if editing else W.QAbstractItemView.NoEditTriggers)
+        self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.export_button.setEnabled(editing and bool(self.selected_records()))
         self.project_button.setEnabled(editing and bool(self.catalog.records))
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
@@ -472,16 +551,27 @@ class Studio(W.QMainWindow):
         self.copy_button.setEnabled(editing and bool(self.code_payload))
         self.destination_button.setEnabled(editing and self.export_files is not None)
         self.write_button.setEnabled(editing and self.preview is not None)
-        self.merge_button.setVisible(pending)
-        self.discard_button.setVisible(pending)
+        self.merge_bar.setVisible(pending)
         self.update_counts()
 
     def update_counts(self):
-        count = len(self.catalog.records)
         selected = len(self.selected_records())
-        conflicts = len(self.catalog.issues(self.catalog.records))
-        self.counts.setText("{}  ·  {} records  ·  {} selected  ·  {} issues".format(
-            self.source, count, selected, conflicts))
+        issues = len(self.catalog.issues(self.catalog.records))
+        text = "{} bileşen".format(self.table.rowCount())
+        if selected:
+            text += "  ·  {} seçili".format(selected)
+        if issues:
+            text += "  ·  {} katalog uyarısı".format(issues)
+        if self.session:
+            known = {record["tab"] for record in self.catalog.records if record["fixture"] == self.session.kind}
+            unseen = [SCOPES.get(section, section) for section in FIXTURE_TABS[self.session.kind] if section not in known]
+            if unseen and self.table.rowCount():
+                text += "  ·  {} sekme henüz taranmadı".format(len(unseen))
+            self.table_summary.setToolTip("Henüz taranmayan sekmeler · " + ", ".join(unseen) if unseen else "")
+        else:
+            self.table_summary.setToolTip("")
+        self.table_summary.setText(text)
+        self.source_label.setText(SOURCES.get(self.source, self.source))
 
     def launch_fixture(self):
         try:
@@ -489,12 +579,13 @@ class Studio(W.QMainWindow):
                 self.session.close()
                 self.session = None
             self.session = capture.FixtureSession(self.fixture.currentData())
-            self.snapshots = {}
-            self.source = "Awaiting real capture"
+            self.source = "Tarama bekleniyor"
             self.window_choice.clear()
-            self.window_choice.addItems(self.session.titles)
-            self.notify("{} launched. Choose Scan Window or Pick Element.".format(TITLES[self.session.kind]), True)
-            self.show_snapshot()
+            for title in self.session.titles:
+                name = title.split(" · ")[0]
+                self.window_choice.addItem(SCOPES.get(name, name), title)
+            self.window_choice.setCurrentIndex(0)
+            self.notify("Örnek açıldı. Bileşenleri listelemek için Pencereyi Tara’ya basın.", True)
             self.rebuild()
         except (RuntimeError, OSError) as error:
             self.report(str(error))
@@ -504,38 +595,22 @@ class Studio(W.QMainWindow):
         if self.session is not None:
             self.session.close()
             self.session = None
-        self.source = "Idle"
-        self.snapshots = {}
+        self.source = "Örnek uygulama kapalı"
         self.window_choice.clear()
-        self.show_snapshot()
+        self.window_choice.addItem("Taranacak pencere")
         self.rebuild()
         self.controls()
 
-    def show_fixture(self):
-        if self.session:
-            try:
-                if not capture.adapter().show_window(self.session, self.window_choice.currentText()):
-                    self.notify("Open or focus this window from the selected fixture.")
-            except Exception as error:
-                self.report(str(error))
-
-    def show_snapshot(self):
-        snapshot = self.snapshots.get(self.window_choice.currentText())
-        self.map.items = snapshot[0] if snapshot else []
-        self.map.bounds = snapshot[2] if snapshot else None
-        hint = "{} accessible observations · {}".format(len(snapshot[0]), snapshot[3]) if snapshot else "Accessible layout"
-        self.map_hint.setText(hint)
-        self.map.update()
-
     def scan_window(self):
         if self.session and not self.job and not self.live and not self.pick_armed and self.live_pending is None:
-            self.run_scan(self.window_choice.currentText())
+            self.pages.setCurrentWidget(self.components_page)
+            self.run_scan(self.window_choice.currentData())
 
     def run_scan(self, title=None):
         self.job = ScanJob(self.session, title)
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
-        self.notify("Reading fixture accessibility…")
+        self.notify("Pencere taranıyor…")
         self.controls()
         C.QThreadPool.globalInstance().start(self.job)
 
@@ -546,10 +621,7 @@ class Studio(W.QMainWindow):
         if job.cancelled.is_set():
             self.controls()
             return
-        for title, snapshot in snapshots:
-            self.snapshots[title] = snapshot
-            self.source = snapshot[3]
-        self.show_snapshot()
+        self.source = snapshots[-1][1][3]
         if self.pick_point is not None:
             point, self.pick_point = self.pick_point, None
             try:
@@ -558,11 +630,13 @@ class Studio(W.QMainWindow):
                 # Preserve ambiguity from the full observation even for a one-element pick.
                 matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
                 if len(matches) != 1:
-                    raise ValueError("Multiple elements match this locator. Scan the window to inspect them.")
+                    raise ValueError("Seçici birden fazla bileşenle eşleşiyor. Ayırt etmek için pencereyi tarayın.")
                 self.catalog, _ = self.catalog.merge([record], record["fixture"], record["window"])
+                self.search.clear()
+                self.role.setCurrentIndex(0)
                 self.rebuild()
                 self.select_key(key(record))
-                self.notify("Picked {}".format(record["label"] or record["role"]), True)
+                self.notify("Bileşen seçildi · {}".format(record["label"] or ROLES.get(record["role"], record["role"])), True)
             except ValueError as error:
                 self.report(str(error))
         else:
@@ -576,13 +650,13 @@ class Studio(W.QMainWindow):
                 self.live_catalog = catalog
                 if changes:
                     self.live_log.extend(changes)
-                    self.notify("Live Capture · {} catalog observations changed".format(len(changes)), True)
+                    self.notify("Canlı tarama · {} kayıt değişikliği bulundu.".format(len(changes)), True)
                 else:
-                    self.notify("Live Capture · listening to the fixture")
+                    self.notify("Canlı tarama sürüyor. Örnek pencerede gezinmeye devam edin.")
             else:
                 self.catalog = catalog
                 self.rebuild()
-                self.notify("Scan complete · {} observations".format(sum(len(s[0]) for _, s in snapshots)), True)
+                self.notify("Tarama tamamlandı · {} bileşen bulundu.".format(sum(len(s[0]) for _, s in snapshots)), True)
         self.controls()
 
     def scan_failed(self, job, message):
@@ -592,7 +666,7 @@ class Studio(W.QMainWindow):
             if not job.cancelled.is_set():
                 if self.live:
                     self.stop_live()
-                self.source = "Blocked" if "BLOCKED" in message else "Scan error"
+                self.source = "Tarama yapılamadı" if "BLOCKED" in message else "Tarama uyarısı"
                 self.report(message)
             self.controls()
 
@@ -605,9 +679,13 @@ class Studio(W.QMainWindow):
             self.pick_pressed = platform.point()[1]
             self.pick_has_fixture = False
             self.pick_armed = True
-            self.notify("Click an element in the fixture. Esc cancels.")
+            self.pages.setCurrentWidget(self.components_page)
+            self.notify("Örnek penceredeki bileşene tıklayın. İptal etmek için Esc’ye basın.")
             self.pick_timer.start()
             self.controls()
+            title = self.window_choice.currentData()
+            if title:
+                platform.show_window(self.session, title)
         except Exception as error:
             self.report(str(error))
 
@@ -626,9 +704,9 @@ class Studio(W.QMainWindow):
                 self.pick_timer.stop()
                 self.pick_armed = False
                 if not title:
-                    self.notify("Pick canceled · click was outside the fixture.", True)
+                    self.notify("Seçim iptal edildi. Tıklama örnek pencerenin dışındaydı.", True)
                 else:
-                    self.window_choice.setCurrentText(title)
+                    self.window_choice.setCurrentIndex(self.window_choice.findData(title))
                     self.pick_point = point
                     self.run_scan(title)
                 self.controls()
@@ -643,6 +721,7 @@ class Studio(W.QMainWindow):
         elif self.live:
             self.stop_live()
         elif self.session and not self.job and self.live_pending is None:
+            self.pages.setCurrentWidget(self.components_page)
             self.live = True
             self.live_catalog = Catalog(self.catalog.records)
             self.live_log = []
@@ -660,11 +739,13 @@ class Studio(W.QMainWindow):
             self.job.cancelled.set()
         if self.live_log:
             self.live_pending = self.live_catalog
-            self.validation.setPlainText("\n".join("{} · {}".format(*entry) for entry in dict.fromkeys(self.live_log)))
-            self.output.setCurrentWidget(self.validation)
-            self.notify("Live Capture stopped · review the proposed merge", True)
+            self.validation.setPlainText("\n".join("{} · {}".format(CHANGES.get(action, action), value)
+                                                   for action, value in dict.fromkeys(self.live_log)))
+            self.merge_summary.setText("Canlı tarama bitti. Bulunan bileşenleri listeye ekleyebilirsiniz.")
+            self.history.setCurrentWidget(self.validation)
+            self.notify("Canlı tarama durduruldu. Değişiklikler onayınızı bekliyor.", True)
         else:
-            self.notify("Live Capture stopped · no changes to merge", True)
+            self.notify("Canlı tarama durduruldu. Yeni değişiklik bulunamadı.", True)
         self.controls()
 
     def apply_merge(self):
@@ -672,7 +753,8 @@ class Studio(W.QMainWindow):
             self.catalog = self.live_pending
             self.rebuild()
             self.discard_merge()
-            self.notify("Live Capture merge applied", True)
+            self.pages.setCurrentWidget(self.components_page)
+            self.notify("Canlı tarama sonuçları listeye eklendi.", True)
 
     def discard_merge(self):
         self.live_pending = None
@@ -689,155 +771,194 @@ class Studio(W.QMainWindow):
             self.pick_point = None
             self.pick_timer.stop()
             self.pick_armed = False
-            self.notify("Capture canceled", True)
+            self.notify("Tarama iptal edildi.", True)
             self.controls()
-
-    def toggle_repository(self):
-        self.repository = not self.repository
-        self.rebuild()
 
     def rebuild(self):
         selected = {key(record) for record in self.selected_records()}
-        self.tree_title.setText("Repository" if self.repository else "Explorer")
-        query = self.search.text().casefold()
+        current = key(self.active_record) if self.active_record else None
+        query = search_text(self.search.text().strip())
         kind = self.fixture.currentData()
-        scope = [record for record in self.catalog.records if self.repository or record["fixture"] == kind]
+        all_fixtures = self.repository_button.isChecked()
+        scope = [record for record in self.catalog.records if all_fixtures or record["fixture"] == kind]
         role = self.role.currentData() or ""
         role_signals = self.role.blockSignals(True)
         self.role.clear()
-        self.role.addItem("All roles", "")
-        for name in sorted({record["role"] for record in scope}):
-            self.role.addItem(name, name)
+        self.role.addItem("Tüm türler", "")
+        for name in sorted({record["role"] for record in scope}, key=lambda value: ROLES.get(value, value)):
+            self.role.addItem(ROLES.get(name, name), name)
         self.role.setCurrentIndex(max(0, self.role.findData(role)))
         role = self.role.currentData()
         self.role.blockSignals(role_signals)
-        tree_signals = self.tree.blockSignals(True)
-        self.tree.clear()
-        self.items = {}
-        groups = {(): self.tree.invisibleRootItem()}
 
-        def group(path, state=""):
-            if path not in groups:
-                node = W.QTreeWidgetItem(group(path[:-1]), [path[-1], state])
-                node.setToolTip(0, path[-1])
-                if state == "Not seen":
-                    node.setToolTip(1, "Not yet discovered in the fixture accessibility tree")
-                node.setFlags(node.flags() & ~C.Qt.ItemIsSelectable)
-                groups[path] = node
-            return groups[path]
-
-        for record in sorted(scope, key=lambda row: (row["fixture"], row["window"], row["tab"], row["panel"],
-                                                     row["label"].casefold(), row["role"])):
-            if role and record["role"] != role:
-                continue
-            if query and query not in " ".join(record[field] for field in
-                                               ("label", "alias", "role", "window", "tab", "panel")).casefold():
-                continue
-            path = (record["fixture"].capitalize(),) if self.repository else ()
-            path += (record["window"],)
-            path += tuple(part for part in (record["tab"], record["panel"]) if part)
-            state = ("Ambiguous" if record.get("ambiguous") else record["availability"].capitalize())
-            if state == "Observed" and record["properties"].get("enabled", {}).get("value") is False:
-                state = "Disabled"
-            name = record["label"] or "(unlabeled)"
-            node = W.QTreeWidgetItem(group(path), ["{} · {}".format(name, record["role"]), state])
-            node.setData(0, C.Qt.UserRole, len(self.items))
-            node.setToolTip(0, "{} · {}\n{}".format(name, record["role"], record["alias"] or "alias required"))
-            self.items[len(self.items)] = (node, record)
-            if key(record) in selected and not record.get("ambiguous"):
-                node.setSelected(True)
-        if not query and not role and not self.repository and self.session:
-            discovered = {record["tab"] for record in scope if record["window"] == "Settings Window"}
-            for tab in FIXTURE_TABS[kind]:
-                if tab not in discovered:
-                    group(("Settings Window", tab), "Not seen")
-        self.tree.expandAll()
-        self.tree.blockSignals(tree_signals)
+        self.items = [record for record in scope if (not role or record["role"] == role)
+                      and (not query or query in search_text(" ".join(self.row_text(record, all_fixtures)
+                                                                      + (record["window"], record["tab"], record["role"]))))]
+        self.table.blockSignals(True)
+        self.table.setUpdatesEnabled(False)
+        self.table.setSortingEnabled(False)
+        self.table.clearContents()
+        self.table.setRowCount(len(self.items))
+        for index, record in enumerate(self.items):
+            for column, value in enumerate(self.row_text(record, all_fixtures)):
+                item = W.QTableWidgetItem(value)
+                item.setData(C.Qt.UserRole, index)
+                if column == ALIAS_COLUMN:
+                    item.setToolTip(summary_alias(value))
+                else:
+                    item.setToolTip(value)
+                    item.setFlags(item.flags() & ~C.Qt.ItemIsEditable)
+                self.table.setItem(index, column, item)
+        self.table.setSortingEnabled(True)
+        model = self.table.selectionModel()
+        for row in range(self.table.rowCount()):
+            record = self.record_at(row)
+            identity = key(record)
+            if identity in selected and not record.get("ambiguous"):
+                index = self.table.model().index(row, 0)
+                model.select(index, C.QItemSelectionModel.Select | C.QItemSelectionModel.Rows)
+                if identity == current:
+                    model.setCurrentIndex(index, C.QItemSelectionModel.NoUpdate)
+        self.table.setUpdatesEnabled(True)
+        self.table.blockSignals(False)
+        if self.items:
+            self.list_view.setCurrentWidget(self.table)
+        else:
+            self.list_view.setCurrentWidget(self.empty)
+            if query or role:
+                title, message = "Eşleşen bileşen yok", "Aramayı temizleyin veya tür filtresini değiştirin."
+            elif self.session:
+                title, message = "Bu örnek henüz taranmadı", "Pencereyi Tara’ya basarak bileşenleri listeleyin."
+            elif self.catalog.records:
+                title, message = "Bu örnek için kayıt yok", "Tüm örnekleri göster seçeneğiyle katalogdaki diğer bileşenlere bakın."
+            else:
+                title, message = "Bileşen listesi boş", "Bir örnek uygulama açıp pencereyi tarayın veya kayıtlı bir kataloğu açın."
+            self.empty_title.setText(title)
+            self.empty_message.setText(message)
         self.selection_changed()
 
+    @staticmethod
+    def row_text(record, all_fixtures):
+        state = "ambiguous" if record.get("ambiguous") else record["availability"]
+        if state == "observed" and record["properties"].get("enabled", {}).get("value") is False:
+            state = "disabled"
+        window = SCOPES.get(record["window"], record["window"])
+        if all_fixtures:
+            window += " · " + capture.SUFFIX[record["fixture"]]
+        return (record["label"] or "(etiketsiz)", ROLES.get(record["role"], record["role"]), window,
+                SCOPES.get(record["tab"], record["tab"]) or "—", record["panel"] or "—",
+                record["alias"], STATES.get(state, state))
+
+    def record_at(self, row):
+        item = self.table.item(row, 0)
+        return self.items[item.data(C.Qt.UserRole)] if item is not None else None
+
     def selected_records(self):
-        if not hasattr(self, "tree"):
-            return []
-        return [self.items[index][1] for index in
-                (item.data(0, C.Qt.UserRole) for item in self.tree.selectedItems()) if index in self.items]
+        return [self.record_at(index.row()) for index in self.table.selectionModel().selectedRows()]
 
     def select_key(self, identity):
-        matches = [node for node, record in self.items.values() if key(record) == identity]
+        matches = [row for row in range(self.table.rowCount()) if key(self.record_at(row)) == identity]
         if len(matches) == 1:
-            self.tree.setCurrentItem(matches[0])
-            self.tree.scrollToItem(matches[0])
+            self.table.setCurrentCell(matches[0], 0, C.QItemSelectionModel.ClearAndSelect | C.QItemSelectionModel.Rows)
+            self.table.scrollToItem(self.table.item(matches[0], 0))
         elif len(matches) > 1:
-            self.report("Multiple rows share this locator.")
+            self.report("Birden fazla satır aynı seçiciyi kullanıyor.")
         else:
-            self.notify("Clear the Explorer filters to reveal this component.")
+            self.notify("Bu bileşeni görmek için arama ve tür filtrelerini temizleyin.")
 
     def selection_changed(self, *args):
         selection = self.selected_records()
-        current = self.tree.currentItem()
-        index = current.data(0, C.Qt.UserRole) if current and current.isSelected() else None
-        record = self.items[index][1] if index in self.items else selection[0] if selection else None
+        record = self.record_at(self.table.currentRow())
+        if not any(record is item for item in selection):
+            record = selection[0] if selection else None
         self.active_record = record
-        if record and self.session and record["fixture"] == self.session.kind:
-            title = record["window"] + " · " + capture.SUFFIX[self.session.kind]
-            if title in self.snapshots:
-                self.window_choice.setCurrentText(title)
-        self.map.selection = {key(row) for row in selection}
-        self.map.update()
         self.properties.clear()
         self.cells.clear()
         self.options.clear()
         self.alias.setText(record["alias"] if record else "")
         self.description.setText(record["description"] if record else "")
         self.locator.setPlainText(json.dumps(record["locator"], indent=2, ensure_ascii=False) if record else "")
-        self.detail_title.setText("{} · {}".format(record["label"] or "Unlabeled", record["role"])
-                                  if record else "Select a component")
+        self.detail_title.setText("{} · {}".format(record["label"] or "Etiketsiz",
+                                                   ROLES.get(record["role"], record["role"]))
+                                  if record else "Bir bileşen seçin")
         if record:
             props = record["properties"]
-            fields = [("Visible label", record["label"]), ("Source", record["source"]),
-                             ("State", record["availability"]), ("Locator",
-                       "Ambiguous" if record.get("ambiguous") else "Unique in the observed scope")]
-            if "options" in props and props["options"]["status"] == "supported":
-                fields.append(("Options seen", str(len(props["options"]["value"]))))
-            fields.extend((FIELD_NAMES.get(name, name.capitalize()), property_text(props[name]))
-                          for name in DETAIL_FIELDS if name in props)
+            fields = [("Etiket", record["label"]), ("Kaynak", SOURCES.get(record["source"], record["source"])),
+                      ("Durum", self.row_text(record, False)[-1]),
+                      ("Seçici eşleşmesi", "Belirsiz" if record.get("ambiguous") else "Gözlemlenen kapsamda tekil")]
+            if props.get("options", {}).get("status") == "supported":
+                fields.append(("Gözlemlenen seçenek", str(len(props["options"]["value"]))))
             for name, value in fields:
                 item = W.QTreeWidgetItem(self.properties, [name, value])
                 item.setToolTip(1, value)
-            for name, value in props.items():
-                source = value.get("source", "")
-                if source and name in DETAIL_FIELDS:
-                    matches = self.properties.findItems(FIELD_NAMES.get(name, name.capitalize()), C.Qt.MatchExactly, 0)
-                    if matches:
-                        matches[0].setToolTip(1, "{} · {}".format(property_text(value), source))
+            for field, name in FIELDS.items():
+                if field in props:
+                    value = property_text(props[field])
+                    source = props[field].get("source", "")
+                    item = W.QTreeWidgetItem(self.properties, [name, value])
+                    item.setToolTip(1, "{} · {}".format(value, SOURCES.get(source, source)) if source else value)
+            visible = props.get("visible_options", {}).get("value", [])
             for title in props.get("options", {}).get("value", []):
                 item = W.QListWidgetItem(title)
-                visible = props.get("visible_options", {}).get("value", [])
-                item.setToolTip("Visible in the latest observation" if title in visible
-                                else "Seen in an earlier or offscreen observation")
+                item.setToolTip("Son taramada görünüyordu." if title in visible
+                                else "Önceki taramada veya görünür alanın dışında gözlemlendi.")
                 self.options.addItem(item)
-            if not self.options.count() and self.inspector.currentWidget() is self.options:
-                self.inspector.setCurrentWidget(self.properties)
             for cell in props.get("cells", {}).get("value", []):
                 row, column = cell.get("row"), cell.get("column")
                 W.QTreeWidgetItem(self.cells, [str(row + 1) if isinstance(row, int) else "—",
                                                str(column + 1) if isinstance(column, int) else "—",
                                                cell["label"]])
+        self.inspector.setTabEnabled(self.inspector.indexOf(self.options), bool(self.options.count()))
+        self.inspector.setTabEnabled(self.inspector.indexOf(self.cells), bool(self.cells.topLevelItemCount()))
         self.controls()
+
+    def start_alias_edit(self):
+        row = self.table.currentRow()
+        if row >= 0 and self.table.editTriggers() != W.QAbstractItemView.NoEditTriggers:
+            self.table.setCurrentCell(row, ALIAS_COLUMN, C.QItemSelectionModel.NoUpdate)
+            self.table.editItem(self.table.item(row, ALIAS_COLUMN))
+
+    def edit_table_alias(self, item):
+        if item.column() == ALIAS_COLUMN:
+            record = self.items[item.data(C.Qt.UserRole)]
+            record["alias"] = item.text()
+            signals = self.table.blockSignals(True)
+            item.setToolTip(summary_alias(item.text()))
+            self.table.blockSignals(signals)
+            if record is self.active_record:
+                self.alias.setText(item.text())
+            self.update_counts()
 
     def edit_record(self):
         if self.active_record is not None:
             self.active_record["alias"] = self.alias.text()
             self.active_record["description"] = self.description.text()
+            for row in range(self.table.rowCount()):
+                if self.record_at(row) is self.active_record:
+                    item = self.table.item(row, ALIAS_COLUMN)
+                    signals = self.table.blockSignals(True)
+                    item.setText(self.alias.text())
+                    item.setToolTip(summary_alias(self.alias.text()))
+                    self.table.blockSignals(signals)
+                    break
             self.update_counts()
 
+
     def open_catalog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, "Open fixture catalog", "", "Catalog (components.json)")
+        path, _ = W.QFileDialog.getOpenFileName(self, "Katalog aç", "", "Object Studio kataloğu (components.json)",
+                                               options=W.QFileDialog.DontUseNativeDialog)
         if path:
             try:
                 self.catalog = Catalog.load(Path(path))
-                self.repository = True
+                if self.session is None:
+                    self.source = "Kayıtlı katalog"
+                self.clear_export()
+                self.pages.setCurrentWidget(self.components_page)
+                self.search.clear()
+                self.role.setCurrentIndex(0)
+                self.repository_button.setChecked(True)
                 self.rebuild()
-                self.notify("Opened {} fixture records".format(len(self.catalog.records)), True)
+                self.notify("Katalog açıldı · {} bileşen".format(len(self.catalog.records)), True)
             except (ValueError, OSError) as error:
                 self.report(str(error))
 
@@ -847,24 +968,37 @@ class Studio(W.QMainWindow):
     def prepare_selected(self):
         self.prepare_export(mode_override="selected")
 
-    def prepare_export(self, checked=False, project=False, mode_override=None):
-        if self.live or self.live_pending is not None:
-            return
+    def clear_export(self):
         self.preview = None
         self.export_files = None
         self.code_payload = ""
-        mode = "catalog" if project else mode_override or self.mode.currentData()
+        self.code.clear()
+        self.json_preview.clear()
+        self.diff.clear()
+        self.export_note.setText("Önizlemeden sonra kayıt klasörünü seçebilirsiniz.")
+        self.controls()
+
+    def prepare_export(self, checked=False, project=False, mode_override=None):
+        if self.live or self.live_pending is not None:
+            return
+        self.pages.setCurrentWidget(self.export_page)
+        if mode_override or project:
+            self.mode.setCurrentIndex(self.mode.findData("catalog" if project else mode_override))
+        self.clear_export()
+        mode = self.mode.currentData()
         records = self.export_records(mode)
         choices = []
         if mode in ("options", "all_options"):
             if self.active_record is None:
-                self.report("Select a component with observed options.")
+                self.report("Bileşenler sayfasından seçenekleri olan bir bileşen seçin.")
+                self.controls()
                 return
             values = self.active_record["properties"].get("options", {}).get("value", [])
             if mode == "options":
                 values = [item.text() for item in self.options.selectedItems()]
             if not values:
-                self.report("Select one or more observed options in the Inspector.")
+                self.report("Bileşenin Ayrıntılar bölümünden bir veya birden fazla seçenek seçin.")
+                self.controls()
                 return
             choices = [(self.active_record, values)]
         try:
@@ -877,24 +1011,28 @@ class Studio(W.QMainWindow):
         json_text = next(body.decode("utf-8") for file, body in files.items() if file.name == "components.json")
         self.code.setPlainText(self.code_payload)
         self.json_preview.setPlainText(json_text)
-        self.diff.clear()
         self.export_files = files
         self.output.setCurrentWidget(self.code)
-        self.notify("Review the code or catalog, then choose Destination to see file changes.")
+        self.export_note.setText("İçeriği inceledikten sonra Klasör Seç’e basın.")
+        self.notify("Dışa aktarma önizlemesi hazır.")
         self.controls()
 
     def choose_export_destination(self):
         if self.export_files is None:
             return
-        destination = W.QFileDialog.getExistingDirectory(self, "Choose export destination",
-                                                        self.settings.value("export_path", str(Path.home())))
+        destination = W.QFileDialog.getExistingDirectory(self, "Kayıt klasörünü seçin",
+                                                        self.settings.value("export_path", str(Path.home())),
+                                                        options=W.QFileDialog.ShowDirsOnly | W.QFileDialog.DontUseNativeDialog)
         if destination:
             self.settings.setValue("export_path", destination)
             try:
                 self.preview = Preview(Path(destination), self.export_files)
-                self.diff.setPlainText(self.preview.diff())
+                changes = self.preview.diff().splitlines(keepends=True)
+                self.diff.setPlainText("".join("Değişiklik yok · " + line[len("Unchanged · "):]
+                                               if line.startswith("Unchanged · ") else line for line in changes))
                 self.output.setCurrentWidget(self.diff)
-                self.notify("Review file changes, then choose Save Export.")
+                self.export_note.setText("Kaydedilecek konum · {}".format(destination))
+                self.notify("Değişiklikleri inceleyip Dosyaları Kaydet’e basın.")
             except (ValueError, UnicodeError, OSError) as error:
                 self.preview = None
                 self.report(str(error))
@@ -904,10 +1042,10 @@ class Studio(W.QMainWindow):
         if mode == "catalog":
             return self.catalog.records
         if mode == "window":
-            if self.session:
-                fixture, window = self.session.kind, self.window_choice.currentText().split(" · ")[0]
-            elif self.active_record:
+            if self.active_record:
                 fixture, window = self.active_record["fixture"], self.active_record["window"]
+            elif self.session and self.window_choice.currentData():
+                fixture, window = self.session.kind, self.window_choice.currentData().split(" · ")[0]
             else:
                 return []
             return [record for record in self.catalog.records if record["fixture"] == fixture and record["window"] == window]
@@ -917,18 +1055,21 @@ class Studio(W.QMainWindow):
 
     def copy_code(self):
         W.QApplication.clipboard().setText(self.code_payload)
-        self.notify("Code preview copied.")
+        self.notify("Kod panoya kopyalandı.")
 
     def write_export(self):
         if self.preview is None:
             return
-        answer = W.QMessageBox.question(self, "Save export",
-                                        "Write the reviewed files to {}?".format(self.preview.root))
+        answer = W.QMessageBox.question(self, "Dosyaları kaydet",
+                                        "İncelediğiniz dosyalar bu klasöre kaydedilsin mi?\n\n{}".format(self.preview.root),
+                                        W.QMessageBox.Yes | W.QMessageBox.No, W.QMessageBox.No)
         if answer != W.QMessageBox.Yes:
             return
         try:
             backups = self.preview.write()
-            self.notify("Export saved · {} backups".format(len(backups)), True)
+            message = "Dosyalar kaydedildi." if not backups else "Dosyalar kaydedildi · {} yedek oluşturuldu.".format(len(backups))
+            self.export_note.setText(message)
+            self.notify(message, True)
         except (ValueError, OSError) as error:
             self.report(str(error))
         self.preview = None
@@ -942,6 +1083,5 @@ class Studio(W.QMainWindow):
         if self.session:
             self.session.close()
         self.settings.setValue("theme", "dark" if self.dark else "light")
-        self.settings.setValue("columns", self.columns.saveState())
-        self.settings.setValue("rows", self.rows.saveState())
+        self.settings.setValue("table_columns", self.table.horizontalHeader().saveState())
         super().closeEvent(event)

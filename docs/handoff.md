@@ -8,7 +8,14 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-Uygulamada bir fixture seçin ve **Launch** → **Scan Window** ile başlayın. Live Capture sırasında yeni sekmelere geçin ve uzun listeleri kaydırın. **Stop Capture** → **Apply Merge** ile gözlemleri kataloğa alın. Export akışında **Export Selected** veya **Generate Project** → **Destination** → **Save Export** sırasını izleyin.
+**Örneği Aç** → **Pencereyi Tara** ile bileşen tablosunu doldurun. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını hücrede çift tıklama veya F2 ile değiştirin. Özellikler ve teknik seçici **Ayrıntılar** düğmesiyle açılır. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
+
+## Türkçe tablo akışının doğrulanması
+
+- **Windows masaüstü PASS.** `python -m tests.windows_gui` ile tablo sütunları, Türkçe arama ve tür filtresi, sıralamada seçimin korunması, F2 ile yerinde düzenleme, isteğe bağlı ayrıntılar, açık/koyu tema ve Yardım test edildi. Aynı çalıştırmada gerçek Qt ve Swing keşfi, tıklamayla seçim, canlı tarama, çoklu seçim, önizleme, kayıt ve örnek süreç başlatmadan katalog açma doğrulandı.
+- **DPI PASS.** `QT_SCALE_FACTOR=1.5` ile `python -m tests.windows_gui --scaled-layout`, %150 ölçekle açılan pencereyi ve Yardım görünümünü doğruladı.
+- **Uyumluluk PASS.** Windows CPython 3.11.7 ve 3.6.8 altında katalog ve dışa aktarma için sekizer birim test geçti. Düzenlenen Python kaynakları 3.6.8 ile sözdizimi kontrolünden geçti. Hedef RHEL/CentOS masaüstü doğrulaması ve fiziksel 4K testi NOT RUN.
+- **Yerel kanıt.** [Açık tablo](../.evidence/windows-table-light.png), [koyu tablo](../.evidence/windows-table-dark.png), [Ayrıntılar](../.evidence/windows-table-details.png), [önizleme](../.evidence/windows-table-export.png), [Yardım](../.evidence/windows-turkish-help.png), [%150 ölçek](../.evidence/windows-table-150.png) ve [GUI günlüğü](../.evidence/windows-table-gui.log).
 
 ## Windows kabul matrisi
 
@@ -22,7 +29,7 @@ Uygulamada bir fixture seçin ve **Launch** → **Scan Window** ile başlayın. 
 | LAB-04 | PASS (Windows) | Gerçek Qt ve Swing fixture pencereleri açıldı. İki `--self-test` de text, radio, checkbox, toggle, combo, liste, tablo, validation, gecikmeli bileşen, canvas ve reset davranışlarını doğruladı. |
 | WIN-01, GUI-01 | PASS | `python -m tests.windows_gui` gerçek Studio, Qt ve Swing pencerelerinde çalıştı. Temalar, splitter, arama, rol filtresi ve alias düzenleme doğrulandı. |
 | GUI-02 | PASS (1280×720 ve %150) · NOT RUN (fiziksel 4K) | 1280×720 istemci alanı açık ve koyu temada incelemeye alındı. `QT_SCALE_FACTOR=1.5` ile `python -m tests.windows_gui --scaled-layout`, 1920×1080 fiziksel masaüstünde gerçek pencereyi doğruladı. |
-| GUI-03 | PASS | Arka plan taraması iptal edildi ve kapalı ikinci pencere hatası Inspector altında gösterildi. |
+| GUI-03 | PASS | Arka plan taraması iptal edildi. Kapalı ikinci pencere uyarısı durum çubuğunda ve İşlem Geçmişi’nde gösterildi. |
 | CAP-01, CAP-02 | PASS | Harness PID’sine göre Windows kökü seçildi. Pick gerçek fixture tıklamasını yakaladı ve kapsam dışına geçildiğinde iptal oldu. Scan gözlenen Qt değerlerini döndürdü. |
 | CAP-03, CAP-04 | PASS | Live Capture yeni sekmeleri, 64 kaydırılan seçenek etiketini ve açılan ikinci pencereyi topladı. Tekrar gezinim duplicate oluşturmadı. Kullanıcı alias’ı merge sonrasında korundu. |
 | CAP-05, MOD-03 | PASS | Gizli Swing bileşenleri, Qt disabled alanı, henüz oluşturulmayan Advanced alanları ve kaldırılıp geri eklenen nesne ayrı durumlar verdi. Renk unknown, canvas içindeki çizimler unsupported kaldı. |

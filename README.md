@@ -12,10 +12,12 @@ Hazırlanmış geliştirme klasöründe PowerShell veya Komut İstemi üzerinden
 
 Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. İsteğe bağlı Swing fixture’ını yeniden derlemek için JDK 11 ile `playground/java/build.ps1` veya `playground/java/build.sh` çalıştırılır.
 
-1. **Qt Component Playground**’ı seçip **Launch**’a basın.
-2. **Scan Window** ile açık pencereyi okuyun. **Pick Element**’ı seçip fixture’da bir kontrole tıklayın.
-3. **Live Capture** açıkken fixture sekmelerinde gezinin. Uzun listenin görünür seçeneklerini toplamak için listeyi kaydırın. **Stop Capture** sonrasında gelen değişiklikleri inceleyip **Apply Merge**’e basın.
-4. **Explorer**’da Ctrl veya Shift ile nesne seçin, **Inspector**’da alias’ı düzenleyin. **Export Selected** veya **Generate Project** ile kodu inceleyin. **Destination** ile diff alın ve **Save Export** ile onaylayın.
+1. **Qt örnek uygulaması** için **Örneği Aç** ve ardından **Pencereyi Tara** düğmesine basın. Önceden kaydedilmiş bir liste için doğrudan **Katalog Aç** kullanılabilir.
+2. **Bileşenler** tablosunda arayın, türe göre süzün veya sütun başlıklarıyla sıralayın. **Python adı** hücresine çift tıklayın ya da seçili satırda F2’ye basın. **Ayrıntılar** ile özellikler, seçenekler ve teknik seçici açılır.
+3. **Tıklayarak Seç** ile örnek pencereden tek bir bileşeni bulun. **Canlı Tarama** açıkken sekmelerde gezinin veya listeyi kaydırın. Ardından **Taramayı Durdur** ve **Listeye Ekle** seçeneklerini kullanın.
+4. Ctrl veya Shift ile satırları seçip **Seçilenleri Dışa Aktar** düğmesine basın. **Klasör Seç** ile değişiklikleri inceleyin ve **Dosyaları Kaydet** ile onaylayın.
+
+Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
 
 ## Linux’ta açın
 

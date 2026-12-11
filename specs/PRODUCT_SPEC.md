@@ -7,12 +7,11 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 
 ## 2. Arayüz / UI-UX
 - Modern, sakin, profesyonel masaüstü görünümü; açık/koyu tema, okunabilir font, dengeli boşluk, yüksek kontrast, 4K ve DPI ölçekleme; 1280x720'de de erişilebilir temel işlemler.
-- Üst toolbar: Fixture seç, Pick Element, Scan Window, Live Capture, Repository, Export Selected, Generate Project.
-- Sol panel: pencere/sekme/panel/label/type hiyerarşisi; arama, rol filtresi, seçilebilir nesneler, çoklu seçim, keşif durumları.
-- Orta panel: seçili sentetik pencerenin önizlemesi veya fixture görünümü; seçim vurgusu; erişilebilirlik bilgisi bulunmadığında açıklayıcı boş durum.
-- Sağ panel: görünür label, rol, sınıf (backend sunuyorsa), değer, enabled/visible/selected, renk bilgisi (kaynağı ve sınırlaması belirtilmiş), seçenekler, locator doğrulaması, düzenlenebilir alias. Salt okunur ile düzenlenebilir alanlar farklı görünsün.
-- Alt panel: kod önizleme, dosya değişiklikleri, capture log ve validation. Status bar: aktif backend, fixture, keşfedilen/seçilen nesne sayısı, çakışma sayısı.
-- Klavye kısayolları, tooltip, seçili nesne highlight, hata mesajları, uzun işlemler için ilerleme/iptal. Gereksiz dialog ve görsel kalabalık yok. Splitter boyutları ve tema tercihleri yerel saklanabilir.
+- Türkçe ana görünüm sıralanabilir bir bileşen tablosudur. Etiket, tür, pencere, sekme, grup, Python adı ve durum ayrı sütunlarda yer alır. Arama, tür filtresi ve çoklu satır seçimi desteklenir. Katalog açma, çalışan bir örnek gerektirmez.
+- Üst bölüm örnek açma, taranacak pencereyi seçme, pencereyi tarama, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
+- Python adı hücreden düzenlenebilir. İsteğe bağlı Ayrıntılar panelinde etiket, rol, sınıf, değer, etkinlik, görünürlük, seçim, renk bilgisi, liste seçenekleri ve teknik seçici bulunur. Özelliklerin kaynağı ve sınırları gösterilir.
+- Kod, katalog, dosya değişiklikleri ve proje önizlemesi Dışa Aktar sayfasındadır. Yakalama günlüğü ve uyarılar İşlem Geçmişi sayfasındadır. Alt satırlar aktif erişilebilirlik kaynağını, kayıt ve seçim sayılarını, katalog uyarılarını ve tarama durumunu bildirir.
+- Türkçe araç ipuçları, F1 ile açılabilen çevrimdışı Yardım sayfası, klavye kısayolları, tarama ilerlemesi ve iptal bulunur. Tablo sütunları ve tema tercihleri yerel saklanabilir.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
 - Pick Element: fixture'ın seçili bileşeninin inceleme görünümü; kapsam dışı pencereye geçildiğinde yakalamayı durdur.

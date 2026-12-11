@@ -9,7 +9,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | LAB-01 | Java 11 Swing fixture derleniyor, başlıyor ve resetleniyor. |
 | LAB-02 | GTK fixture mevcutsa kaynak koddan çalışıyor. |
 | LAB-03 | Java accessibility gerçekten gözlendi veya BLOCKED nedeni açıkça yazıldı. |
-| GUI-01 | UI gerçek masaüstünde açılıyor; açık/koyu tema, panel boyutları, arama ve filtre çalışıyor. |
+| GUI-01 | Türkçe bileşen tablosu gerçek masaüstünde açılıyor. Açık/koyu tema, arama, tür filtresi, sıralama, Python adı düzenleme, isteğe bağlı ayrıntılar, araç ipuçları ve Yardım çalışıyor. |
 | GUI-02 | 1280x720 ve mümkünse 4K/DPI davranışı doğrulandı; taşma/okunmaz metin yok. |
 | GUI-03 | Uzun capture UI'ı kilitlemiyor; iptal ve hata durumu görünür. |
 | CAP-01 | Yalnızca harness'ın başlattığı fixture seçilebiliyor. |
@@ -28,7 +28,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
 | RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
-| RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. |
+| RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. Kaydedilmiş katalog örnek uygulama açılmadan tabloda incelenebilir. |
 | DOC-01 | README, environment, architecture, roadmap, offline_setup ve handoff güncel. |
 
 ## Test sırası
