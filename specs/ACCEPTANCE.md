@@ -26,8 +26,8 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-03 | Eksik alias ve seçici belirsizliği veri modülünde korunur. Aynı ada sahip kayıtlar birbirini silmez. |
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
-| EXP-06 | Söylenen ve gözlenen sağlayıcı alanları, özgün etiket, özel etiket, seçici, yol, adres ve değerler yeniden açılan katalogda korunur. |
-| GUI-04 | Özel etiket yeniden taramada korunur. Göster, açık sentetik penceredeki tekil eşleşmeyi bir saniye sarı çerçeveyle işaretler. |
+| EXP-06 | Söylenen ve gözlenen sağlayıcı alanları, özgün etiket, etiket ilişkisi, kimlik adayları, seçici, yol, adres ve değerler yeniden açılan katalogda korunur. |
+| GUI-04 | Etiket ilişkisi kaynağıyla saklanır. Göster, açık sentetik penceredeki tekil eşleşmeyi ayarlanabilir süreyle sarı çerçeveyle işaretler. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
 | RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
 | RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. Kaydedilmiş katalog örnek uygulama açılmadan tabloda incelenebilir. |

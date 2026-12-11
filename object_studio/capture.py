@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 
-from .catalog import FIXTURE_TABS, key, observed, property_value
+from .catalog import FIXTURE_TABS, generic_label, key, observed, property_value
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -297,7 +297,7 @@ def pair_labels(raw, observations, source):
             for field in related:
                 field["properties"]["caption"] = property_value(caption["label"], "supported", source)
             if len(related) == 1:
-                matches.setdefault(id(related[0]), []).append((index, caption, related[0]))
+                matches.setdefault(id(related[0]), []).append((index, caption, related[0], "provider_relation"))
             continue
         scope = (caption["tab"], caption["panel"], caption["label"])
         candidates = []
@@ -317,13 +317,41 @@ def pair_labels(raw, observations, source):
                 continue
             candidates.append(field)
         if len(candidates) == 1:
-            matches.setdefault(id(candidates[0]), []).append((index, caption, candidates[0]))
+            matches.setdefault(id(candidates[0]), []).append((index, caption, candidates[0], "same_name_and_layout"))
+    claimed = {index for group in matches.values() for index, _, _, _ in group}
+    # A label must be the sole nearby candidate, and the field its sole nearby target.
+    nearby = {}
+    editable = {}
+    labels = Counter((item["tab"], item["panel"], item["role"], item["label"])
+                     for _, item in observations if item["role"] != "label")
+    for _, field in observations:
+        if (id(field) not in matches and field.get("rect")
+                and field["role"] in ("textbox", "spinbox", "date", "combobox", "slider")
+                and (not field["label"].strip() or generic_label(field["label"])
+                     or labels[field["tab"], field["panel"], field["role"], field["label"]] > 1)):
+            editable.setdefault(field["parent"], []).append(field)
+    for index, caption in observations:
+        if index in claimed or caption["role"] != "label" or not caption["label"].strip():
+            continue
+        cap = caption.get("rect")
+        if not cap:
+            continue
+        x, y, width, height = cap
+        for field in editable.get(caption["parent"], ()):
+            fx, fy, _, fh = field["rect"]
+            if -2 <= fx - (x + width) <= 32 and abs((y + height / 2) - (fy + fh / 2)) <= 9:
+                nearby.setdefault(index, []).append((index, caption, field, "adjacent_same_container"))
+    targets = Counter(id(entry[2]) for group in nearby.values() for entry in group)
+    for group in nearby.values():
+        if len(group) == 1 and targets[id(group[0][2])] == 1:
+            matches[id(group[0][2])] = group
     removed = set()
     for group in matches.values():
         if len(group) != 1:
             continue
-        index, caption, field = group[0]
+        index, caption, field, method = group[0]
         field["properties"]["caption"] = property_value(caption["label"], "supported", source)
+        field["properties"]["caption_method"] = property_value(method, "supported", source)
         field["caption_index"] = index
         cap, rect = caption.get("rect"), field.get("rect")
         if cap and rect:
@@ -332,6 +360,33 @@ def pair_labels(raw, observations, source):
             field["rect"] = [x, y, right - x, bottom - y]
         removed.add(index)
     return [(index, item) for index, item in observations if index not in removed]
+
+
+def identity_candidates(records):
+    provider_keys = {"AutomationElementIdentifiers.AutomationIdProperty", "AutomationId", "accessible_id"}
+    options = []
+    for record in records:
+        locator = record["locator"]
+        candidates = {"semantic": {field: locator[field] for field in ("tab", "panel", "role", "accessible_name",
+                                                                       "ancestor_names")}}
+        if locator.get("fixture_key"):
+            candidates["fixture_key"] = locator["fixture_key"]
+        caption = record["properties"].get("caption", {}).get("value")
+        if caption:
+            candidates["scoped_caption"] = {"tab": record["tab"], "panel": record["panel"],
+                                              "role": record["role"], "caption": caption}
+        native = record["observation"]["provider_properties"]
+        for field in sorted(provider_keys & native.keys()):
+            value = native[field].get("value")
+            if native[field].get("status") == "supported" and isinstance(value, str) and value.strip():
+                candidates[field] = value
+        options.append(candidates)
+    counts = Counter((field, json.dumps(value, sort_keys=True)) for candidates in options
+                     for field, value in candidates.items())
+    for record, candidates in zip(records, options):
+        record["identity_candidates"] = [
+            {"field": field, "value": value, "matches_in_window_snapshot":
+             counts[field, json.dumps(value, sort_keys=True)]} for field, value in sorted(candidates.items())]
 
 
 def collection_bounds(raw, index):
@@ -514,9 +569,41 @@ def normalize(raw, fixture, window, source):
         if index in collection_nodes:
             observation["option_nodes"] = collection_nodes[index]
         item["observation"] = observation
+        telemetry = item.get("fixture_data", "")
+        if fixture in ("qt", "swing") and item["label"] == "Foreground sample" and item["tab"] == "Appearance":
+            colors = re.fullmatch(r"os-colors:(#[0-9a-f]{6}),(#[0-9a-f]{6})", telemetry)
+            if colors:
+                for field, value in zip(("foreground", "background"), colors.groups()):
+                    props[field] = property_value(value, "supported", MODEL_SOURCE)
         results.append((observed(item, fixture, source), item.get("rect"), item["depth"]))
+    verify_apply([record for record, _, _ in results], fixture)
+    identity_candidates([record for record, _, _ in results])
     return results, coverage
 
+
+
+def verify_apply(records, fixture):
+    if fixture not in ("qt", "swing"):
+        return
+    general = [row for row in records if row["window"] == "Settings Window" and row["tab"] == "General"]
+    name = [row for row in general if row["label"] == "Name" and row["role"] == "textbox"]
+    status = [row for row in general if row["label"] == "Status" and row["role"] == "textbox"]
+    if len(name) != 1 or len(status) != 1:
+        return
+    props = name[0]["properties"]
+    draft = props["value"]
+    evidence = status[0]["properties"]["value"]
+    result = property_value(status="unknown", source="Fixture Apply confirmation")
+    if draft.get("status") == evidence.get("status") == "supported":
+        message = evidence["value"]
+        if isinstance(message, str) and message.startswith("Applied: "):
+            committed = message[len("Applied: "):]
+            props["applied_value"] = property_value(committed, "supported", "Fixture Apply confirmation")
+            state = "confirmed" if committed == draft["value"] else "pending"
+            result = property_value(state, "supported", "Fixture Apply confirmation")
+        elif message == "Ready":
+            result = property_value("unconfirmed", "supported", "Fixture Apply confirmation")
+    props["apply_confirmation"] = result
 
 
 def scan(session, title, cancelled):
@@ -530,7 +617,7 @@ def scan(session, title, cancelled):
         if isinstance(models, dict):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
                         "Inventory List": "list", "Inventory Table": "table",
-                        "Font Size": "spinbox", "Delivery Date": "spinbox"}
+                        "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label"}
             matches = {}
             for row in rows:
                 name = row["label"]

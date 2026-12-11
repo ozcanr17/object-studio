@@ -153,6 +153,8 @@ class X11:
             ("XQueryPointer", integer, (pointer, window, C.POINTER(window), C.POINTER(window),
               C.POINTER(integer), C.POINTER(integer), C.POINTER(integer), C.POINTER(integer), C.POINTER(C.c_uint))),
             ("XFree", integer, (pointer,)),
+            ("XKeysymToKeycode", C.c_ubyte, (pointer, C.c_ulong)),
+            ("XQueryKeymap", integer, (pointer, C.POINTER(C.c_ubyte))),
         ]
         for name, result, arguments in signatures:
             function = getattr(self.lib, name)
@@ -198,6 +200,14 @@ class X11:
 def point():
     with X11() as x11:
         return x11.point()
+
+
+def escape_pressed():
+    with X11() as x11:
+        code = x11.lib.XKeysymToKeycode(x11.display, 0xff1b)
+        state = (C.c_ubyte * 32)()
+        return bool(code and x11.lib.XQueryKeymap(x11.display, state)
+                    and state[code // 8] & (1 << (code % 8)))
 
 
 def pick_scope(session, position=None):

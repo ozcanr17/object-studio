@@ -104,8 +104,10 @@ class Playground(W.QWidget):
         self.delivery.setCalendarPopup(True)
         self.font.valueChanged.connect(self.describe_values)
         self.delivery.dateChanged.connect(self.describe_values)
-        self.color = W.QLabel("Foreground sample")
+        self.color = tag(W.QLabel("Foreground sample"), "Foreground sample")
+        self.color_index = 0
         appearance.addRow(self.color)
+        self.button(appearance, "Next color", self.next_color)
         self.button(appearance, "Apply", self.apply_appearance)
 
         lists = self.forms["Lists"]
@@ -138,6 +140,7 @@ class Playground(W.QWidget):
         self.number = self.field(validation, "Numeric Value", W.QLineEdit())
         self.field(validation, "Disabled Field", W.QLineEdit("Disabled example")).setEnabled(False)
         self.field(validation, "Read-only Field", W.QLineEdit("Read-only example")).setReadOnly(True)
+        validation.addRow("Reference Note", tag(W.QLineEdit(), "Field"))
         self.validity = tag(W.QLineEdit(), "Validation Status")
         self.validity.setReadOnly(True)
         validation.addRow(self.validity)
@@ -329,7 +332,19 @@ class Playground(W.QWidget):
         self.validity.setText("Valid" if valid else "Invalid · enter 1–9 digits")
 
     def apply_appearance(self):
-        self.color.setStyleSheet("color:#265bbc; font-size:{}pt".format(self.font.value()))
+        foreground, background = [
+            ("#ffffff", "#a52336"), ("#242018", "#ffa347"), ("#ffffff", "#16734e"),
+            ("#242018", "#f3d24a"), ("#242018", "#ffffff"),
+        ][self.color_index]
+        self.color.setStyleSheet("color:{}; background-color:{}; font-size:{}pt; padding:4px;".format(
+            foreground, background, self.font.value()))
+        if self.inspector_path:
+            self.inspector_data["Foreground sample"] = "os-colors:" + foreground + "," + background
+            self.publish_inspector_data()
+
+    def next_color(self):
+        self.color_index = (self.color_index + 1) % 5
+        self.apply_appearance()
 
     def tab_changed(self, index):
         if self.tabs.tabText(index) != "Advanced" or self.dynamic is not None:
@@ -367,6 +382,7 @@ class Playground(W.QWidget):
         self.theme.setCurrentIndex(2)
         self.font.setValue(12)
         self.delivery.setDate(C.QDate(2026, 1, 15))
+        self.color_index = 0
         self.apply_appearance()
         self.option.setCurrentIndex(0)
         self.options.setCurrentRow(-1)

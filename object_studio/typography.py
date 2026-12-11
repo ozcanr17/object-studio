@@ -8,15 +8,13 @@ from PyQt5.QtGui import QFont, QFontDatabase
 FAMILIES = (
     ("SF Pro", ("Regular", "Medium")),
     ("Segoe UI", ("Regular", "Semibold")),
-    ("DejaVu Sans Mono", ("Book",)),
     ("Inter", ("Regular", "Medium")),
     ("IBM Plex Sans", ("Regular", "Medium")),
     ("Geist Sans", ("Regular", "Medium")),
     ("Noto Sans", ("Regular", "Medium")),
-    ("Open Sans", ("Regular", "Medium")),
     ("Roboto", ("Regular", "Medium")),
 )
-WEIGHTS = {"Book": QFont.Normal, "Regular": QFont.Normal, "Medium": QFont.Medium,
+WEIGHTS = {"Regular": QFont.Normal, "Medium": QFont.Medium,
            "Semibold": QFont.DemiBold}
 
 
@@ -64,7 +62,7 @@ class Typography:
         styles = self.styles(family)
         if styles:
             return family, styles[0]
-        for default in (("Segoe UI", "Regular"), ("Noto Sans", "Regular")):
+        for default in (("Noto Sans", "Regular"), ("Segoe UI", "Regular")):
             if default in self.faces:
                 return default
         return next(iter(self.faces), ("Noto Sans", "Regular"))
@@ -72,5 +70,8 @@ class Typography:
     def font(self, family, face, size):
         native = self.faces.get(self.resolve(family, face))
         font = QFontDatabase().font(native[0], native[1], 12) if native else QFont()
-        font.setPixelSize(size)
+        font.setPointSize(size)
+        if face == "Regular":
+            font.setStyleName("")
+            font.setWeight(54)
         return font

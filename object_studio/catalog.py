@@ -48,6 +48,17 @@ def suggestion(window, tab, panel, role, label):
     return value
 
 
+def generic_label(label):
+    return bool(re.fullmatch(r"(field|input|edit|control|alan|girdi)\s*\d*", label.strip(), re.IGNORECASE))
+
+
+def naming_label(label, properties, fixture_key=""):
+    caption = properties.get("caption", {}).get("value")
+    if caption and (not label.strip() or generic_label(label)):
+        return caption
+    return label or fixture_key
+
+
 def observed(row, fixture, source):
     window, tab, panel = row["window"], row.get("tab", ""), row.get("panel", "")
     label, role = row["label"], row["role"]
@@ -69,7 +80,8 @@ def observed(row, fixture, source):
         "role": role, "label": label, "locator": locator, "properties": props,
         "observation": copy.deepcopy(row.get("observation", {})),
         "tab_order": row.get("tab_order", []), "layout_order": row.get("layout_order", []),
-        "alias": suggestion(fixture + " " + window, tab, panel, role, label), "description": "",
+        "alias": suggestion(fixture + " " + window, tab, panel, role,
+                            naming_label(label, props, row.get("fixture_key", ""))), "description": "",
         "availability": "hidden" if visible.get("value") is False else "observed",
         "observed_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
     }
@@ -93,7 +105,8 @@ def display_tab(record):
 
 def default_alias(record):
     return suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                      record["panel"], record["role"], record["label"])
+                      record["panel"], record["role"],
+                      naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", "")))
 
 
 class Catalog:
@@ -181,10 +194,9 @@ class Catalog:
             record["ambiguous"] = seen[identity] > 1
             old = previous.get(identity)
             if old and not record["ambiguous"]:
-                for field in ("alias", "description"):
-                    record[field] = old[field]
-                if "display_label" in old:
-                    record["display_label"] = old["display_label"]
+                record["description"] = old["description"]
+                if old["alias"]:
+                    record["alias"] = old["alias"]
                 previous_options = old["properties"].get("options", {}).get("value", [])
                 new_options = record["properties"].get("options", {}).get("value", [])
                 exact = record["properties"].get("options_coverage", {}).get("value") == "complete"

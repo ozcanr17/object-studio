@@ -98,7 +98,8 @@ def apply_action(studio, target, action, value=""):
         QTest.mouseClick(tool, C.Qt.LeftButton)
     wait_until(lambda: studio.job is None)
     assert ("Okundu" if action == "read" else "İşlem uygulandı") in studio.action_feedback.text() or (
-        action == "read" and "Okunan değer" in studio.action_feedback.text()), studio.action_feedback.text()
+        (action == "read" and "Okunan değer" in studio.action_feedback.text()) or (
+            action in ("text", "clear") and "Düzenlenen değer güncellendi" in studio.action_feedback.text())), studio.action_feedback.text()
 
 
 def show_studio(studio):
@@ -187,20 +188,21 @@ def main():
                 assert dialog.windowFlags() & C.Qt.FramelessWindowHint
                 assert dialog.findChild(W.QLabel, "dialogTitle").text() == "Görünüm Ayarları"
                 family, face = dialog.findChildren(W.QComboBox)
-                assert {"Segoe UI", "DejaVu Sans Mono", "Inter", "IBM Plex Sans", "Geist Sans", "Noto Sans",
-                        "Open Sans", "Roboto"} <= {family.itemText(i) for i in range(family.count())}
-                assert family.findText("Consolas") < 0
+                assert {"Segoe UI", "Inter", "IBM Plex Sans", "Geist Sans", "Noto Sans", "Roboto"} <= {family.itemText(i) for i in range(family.count())}
+                assert all(family.findText(name) < 0 for name in ("Consolas", "Open Sans", "DejaVu Sans Mono"))
                 family.setCurrentText("Inter")
                 assert [face.itemText(i) for i in range(face.count())] == ["Regular", "Medium"]
                 face.setCurrentText("Medium")
                 dialog.findChild(W.QSpinBox).setValue(16)
+                dialog.findChild(W.QDoubleSpinBox).setValue(0.7)
                 capture_image(dialog, evidence, "windows-appearance-settings.png")
                 dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Save).click()
 
             C.QTimer.singleShot(100, save_settings)
             click(studio.settings_button)
             assert (studio.font_family, studio.font_style, studio.font_size) == ("Inter", "Medium", 16)
-            assert studio.settings.value("font_size", type=int) == 16
+            assert studio.settings.value("font_points", type=int) == 16
+            assert studio.highlight_ms == 700
             assert studio.settings.value("font_style") == "Medium"
             studio.set_typography(font_name, font_size, font_style)
             print("PASS Typography · local font selection, size and persistent settings")
@@ -279,12 +281,15 @@ def main():
             assert studio.action_panel.isHidden()
             apply_action(studio, component(studio, "Name", "textbox"), "text", "Qt Inspector Örnek")
             assert studio.summary_text.text().endswith("Qt Inspector Örnek")
+            assert component(studio, "Name", "textbox")["properties"]["apply_confirmation"]["value"] == "unconfirmed"
             apply_action(studio, component(studio, "Name", "textbox"), "read")
             assert "Qt Inspector Örnek" in studio.action_feedback.text()
             apply_action(studio, component(studio, "Apply", "button"), "click")
             assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Qt Inspector Örnek"
+            assert component(studio, "Name", "textbox")["properties"]["apply_confirmation"]["value"] == "confirmed"
             apply_action(studio, component(studio, "Name", "textbox"), "clear")
             assert component(studio, "Name", "textbox")["properties"]["value"]["value"] == ""
+            assert component(studio, "Name", "textbox")["properties"]["apply_confirmation"]["value"] == "pending"
             apply_action(studio, component(studio, "Name", "textbox"), "read")
             assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("(boş metin)")
             apply_action(studio, component(studio, "Enabled", "checkbox"), "uncheck")
@@ -302,6 +307,10 @@ def main():
             assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("Seçili")
             studio.start_action({"window": "Settings Window"}, "navigate", "Appearance")
             wait_until(lambda: studio.job is None)
+            colors = component(studio, "Foreground sample", "label", "Appearance")["properties"]
+            assert colors["foreground"]["value"] == "#ffffff" and colors["background"]["value"] == "#a52336"
+            apply_action(studio, component(studio, "Next color", "button", "Appearance"), "click")
+            assert component(studio, "Foreground sample", "label", "Appearance")["properties"]["background"]["value"] == "#ffa347"
             day = component(studio, "Delivery Date", "date", "Appearance")
             apply_action(studio, day, "value", "2026-03-05")
             apply_action(studio, component(studio, "Delivery Date", "date", "Appearance"), "read")
@@ -359,6 +368,16 @@ def main():
             wait_until(lambda: studio.job is None and not studio.pick_armed)
             assert studio.active_record and studio.active_record["label"] == "Enabled", studio.statusBar().currentMessage()
             print("PASS Pick Element · fixture-scoped desktop click and selected table row")
+            show_studio(studio)
+            click(studio.pick_button)
+            wait_until(lambda: studio.pick_has_fixture)
+            platform.user32.keybd_event(0x1b, 0, 0, 0)
+            try:
+                wait_until(lambda: not studio.pick_armed, timeout=1500)
+            finally:
+                platform.user32.keybd_event(0x1b, 0, 2, 0)
+            assert "iptal" in studio.statusBar().currentMessage().lower()
+            print("PASS Pick cancellation with Escape in foreground fixture")
 
             show_studio(studio)
             click(studio.pick_button)
@@ -386,8 +405,8 @@ def main():
             assert studio.columns.geometry() == panel_rect
             native_click(qt, title, ("Lists", "TabItem"))
             wait_until(lambda: studio.live)
-            wait_until(lambda: studio.live_catalog and
-                       any(row["label"] == "Inventory List" for row in studio.live_catalog.records))
+            wait_until(lambda: studio.live and
+                       any(row["label"] == "Inventory List" for row in studio.catalog.records))
             wait_until(lambda: studio.job is None)
             studio.live_tick()
             assert studio.status_activity.currentWidget() is studio.progress
@@ -397,51 +416,53 @@ def main():
             displayed_tools = [tool for tool in studio.action_tools.values() if tool.isVisible()]
             assert displayed_tools and all(tool.width() >= tool.sizeHint().width() for tool in displayed_tools)
             assert studio.grab().save(str(evidence / "windows-live-status.png"))
-            list_props = next(row["properties"] for row in studio.live_catalog.records
+            list_props = next(row["properties"] for row in studio.catalog.records
                               if row["label"] == "Inventory List" and row["role"] == "list")
-            combo_props = next(row["properties"] for row in studio.live_catalog.records
+            combo_props = next(row["properties"] for row in studio.catalog.records
                                if row["label"] == "Inventory Option" and row["role"] == "combobox")
             assert list_props["options_coverage"]["value"] == "complete" and len(list_props["options"]["value"]) == 64
             assert combo_props["options_coverage"]["value"] == "complete" and len(combo_props["options"]["value"]) == 64
             assert combo_props["selection"]["value"] == combo_props["options"]["value"][:1]
             native_click(qt, title, ("Validation", "TabItem"))
-            wait_until(lambda: studio.live_catalog and
-                       any(row["label"] == "Numeric Value" for row in studio.live_catalog.records))
-            disabled = next(row for row in studio.live_catalog.records if row["label"] == "Disabled Field"
+            wait_until(lambda: studio.live and
+                       any(row["label"] == "Numeric Value" for row in studio.catalog.records))
+            disabled = next(row for row in studio.catalog.records if row["label"] == "Disabled Field"
                             and row["role"] == "textbox")
             assert disabled["properties"]["enabled"]["value"] is False
+            reference = component(studio, "Field", "textbox", "Validation")
+            assert reference["properties"]["caption"]["value"] == "Reference Note"
+            assert reference["alias"].endswith("reference_note_textbox")
             native_click(qt, title, ("Graphics", "TabItem"))
-            wait_until(lambda: studio.live_catalog and
-                       any(row["role"] == "canvas" for row in studio.live_catalog.records))
-            canvas = next(row for row in studio.live_catalog.records if row["role"] == "canvas")
+            wait_until(lambda: studio.live and
+                       any(row["role"] == "canvas" for row in studio.catalog.records))
+            canvas = next(row for row in studio.catalog.records if row["role"] == "canvas")
             assert canvas["properties"]["shapes"]["status"] == "unsupported"
             native_click(qt, title, ("Advanced", "TabItem"))
-            wait_until(lambda: studio.live_catalog and
-                       len([row for row in studio.live_catalog.records if row["tab"] == "Advanced"
+            wait_until(lambda: studio.live and
+                       len([row for row in studio.catalog.records if row["tab"] == "Advanced"
                             and row["role"] == "textbox" and row["label"] == "Name"]) == 2)
             wait_until(lambda: any(row["tab"] == "Advanced › Profiles" and row["label"] == "Mode"
-                                   for row in studio.live_catalog.records))
+                                   for row in studio.catalog.records))
             native_click(qt, title, ("Defaults", "TabItem"))
             wait_until(lambda: any(row["tab"] == "Advanced › Defaults" and row["label"] == "Mode"
-                                   for row in studio.live_catalog.records))
+                                   for row in studio.catalog.records))
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
             assert studio.live_status.text().startswith("Canlı · ")
             assert len(studio.live_seen) > 0
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
-                                   row["availability"] == "unavailable" for row in studio.live_catalog.records))
+                                   row["availability"] == "unavailable" for row in studio.catalog.records))
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
-                                   row["availability"] == "observed" for row in studio.live_catalog.records))
+                                   row["availability"] == "observed" for row in studio.catalog.records))
             native_click(qt, title, ("General", "TabItem"))
             native_click(qt, title, ("Open Secondary Window", "Button"))
-            wait_until(lambda: studio.live_catalog and
+            wait_until(lambda: studio.live and
                        any(row["window"] == "Secondary Window" and row["availability"] == "observed"
-                           for row in studio.live_catalog.records))
+                           for row in studio.catalog.records))
             show_studio(studio)
             click(studio.live_button)
-            assert studio.live_pending is not None and "Eklendi" in studio.validation.toPlainText()
-            click(studio.merge_button)
+            assert not studio.live and "Eklendi" in studio.validation.toPlainText()
             wait_until(lambda: studio.job is None)
             general_names = records(studio, "General", "textbox", "Name")
             assert len(general_names) == 1, [row["locator"] for row in general_names]
@@ -500,20 +521,15 @@ def main():
             studio.select_key(key(known_list))
             if studio.details.isHidden():
                 click(studio.details_button)
-            with patch.object(studio, "prompt_text", return_value=("Envanter kayıtları", True)):
-                click(studio.label_button)
-            listed = records(studio, "Lists", "list", "Inventory List")[0]
-            assert listed["display_label"] == "Envanter kayıtları" and key(listed) == key(known_list)
             native_click(qt, title, ("Lists", "TabItem"))
             studio.scan_window()
             wait_until(lambda: studio.job is None)
             listed = records(studio, "Lists", "list", "Inventory List")[0]
-            assert listed["display_label"] == "Envanter kayıtları"
             show_studio(studio)
             studio.select_key(key(listed))
             click(studio.reveal_button)
             wait_until(lambda: studio.highlight.isVisible())
-            assert studio.highlight.timer.interval() == 1000
+            assert studio.highlight.timer.interval() == 700
             assert studio.highlight.grab().save(str(evidence / "windows-object-highlight.png"))
             wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
             show_studio(studio)
@@ -525,10 +541,11 @@ def main():
             with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
             exported = load_objects(saved).records
-            assert len(exported) == 1 and exported[0]["display_label"] == "Envanter kayıtları"
+            assert len(exported) == 1 and exported[0]["label"] == "Inventory List"
+            assert exported[0]["identity_candidates"]
             assert len(exported[0]["observation"]["provider_properties"]) >= 30
             assert exported[0]["observation"]["address"]["tree_path"]
-            print("PASS single objects export · custom label, provider properties, list values and timed highlight")
+            print("PASS single objects export · identity candidates, provider properties, list values and timed highlight")
 
             switch_page(studio, studio.components_page)
             studio.fixture.setCurrentIndex(studio.fixture.findData("swing"))
@@ -553,6 +570,7 @@ def main():
             swing_name = next(row for row in studio.catalog.records if row["fixture"] == "swing" and
                               row["role"] == "textbox" and row["label"] == "Name")
             apply_action(studio, swing_name, "text", "Swing Inspector Örnek")
+            assert component(studio, "Name", "textbox")["properties"]["apply_confirmation"]["value"] == "unconfirmed"
             assert studio.summary_text.text().endswith("Swing Inspector Örnek")
             apply_action(studio, swing_name, "read")
             assert "Swing Inspector Örnek" in studio.action_feedback.text()
@@ -562,6 +580,13 @@ def main():
             assert studio.action_feedback.isVisible() and studio.action_feedback.text().endswith("Seçili")
             apply_action(studio, component(studio, "Apply", "button"), "click")
             assert component(studio, "Status", "textbox")["properties"]["value"]["value"] == "Applied: Swing Inspector Örnek"
+            assert component(studio, "Name", "textbox")["properties"]["apply_confirmation"]["value"] == "confirmed"
+            studio.start_action({"window": "Settings Window"}, "navigate", "Appearance")
+            wait_until(lambda: studio.job is None)
+            apply_action(studio, component(studio, "Next color", "button", "Appearance"), "click")
+            assert component(studio, "Foreground sample", "label", "Appearance")["properties"]["background"]["value"] == "#ffa347"
+            studio.start_action({"window": "Settings Window"}, "navigate", "General")
+            wait_until(lambda: studio.job is None)
             apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
             assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
             show_studio(studio)
@@ -569,13 +594,11 @@ def main():
             native_click(swing, swing.titles[1], ("Apply", "push button"))
             wait_until(lambda: studio.live and bool(studio.live_seen))
             assert studio.active_title == swing.titles[1] and studio.tab_summary.text() == ""
-            secondary_keys = {key(row) for row in studio.live_catalog.records
+            secondary_keys = {key(row) for row in studio.catalog.records
                               if row["fixture"] == "swing" and row["window"] == "Secondary Window"}
             assert studio.live_seen <= secondary_keys, studio.live_seen - secondary_keys
             show_studio(studio)
             click(studio.live_button)
-            if studio.live_pending:
-                click(studio.merge_button)
             wait_until(lambda: studio.job is None)
             assert component(studio, "Name", "textbox")["availability"] == "observed"
             print("PASS Live Capture · direct secondary-window scope preserves main-window records")

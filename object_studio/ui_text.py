@@ -39,6 +39,8 @@ FIELDS = {
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
     "selected": "Seçili", "selection": "Seçim", "read_only": "Salt okunur", "rows": "Satır sayısı",
     "columns": "Sütun sayısı", "foreground": "Ön plan rengi", "background": "Arka plan rengi",
+    "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
+    "applied_value": "Doğrulanan son değer",
     "border": "Kenarlık", "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
@@ -129,14 +131,15 @@ bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katal
 <p>Aramaya bir etiket, Python adı, pencere veya sekme yazın. Tür filtresiyle
 örneğin yalnızca düğmeleri gösterin. Soldan pencereyi ve sekmeyi açıp bileşeni seçin.
 Sağda <b>Python adı</b>, özellikler, seçenekler ve teknik seçici görünür. <b>Tablo Görünümü</b>
-sütunlu listeyi açar. <b>Etiket…</b> ile katalog adı verin. <b>Göster</b> açık örnek penceredeki bileşeni sarı çerçeveyle işaretler. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
+sütunlu listeyi açar. <b>Göster</b> açık örnek penceredeki bileşeni sarı çerçeveyle işaretler.
+Süreyi Ayarlar’dan değiştirebilirsiniz. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
 <b>Oku</b> düğmesinin güncel sonucu sağ panelde, bileşen adının altında görünür.</p>
 
 <h3>3. Birden fazla sekmeyi tarayın</h3>
 <p><b>Canlı Tarama</b>’ya basıp ekrandaki örnek pencereye tıklayın. Sekmeleri, iç içe
 sekmeleri ve ana pencereden açtığınız ikincil pencereleri gezin. Alt çubukta bulunan
 tekil bileşen sayısı güncellenir.
-<b>Taramayı Durdur</b> ile durdurup <b>Listeye Ekle</b> ile bulunanları kataloğa alın.
+Bulunan bileşenler tarama sırasında doğrudan listeye eklenir. <b>Taramayı Durdur</b> taramayı bitirir.
 Bir sekme ilk kez açılana kadar içindeki bileşenler taranmamış olabilir.</p>
 
 <h3>4. Tablo verisini kullanın</h3>

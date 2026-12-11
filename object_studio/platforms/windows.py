@@ -66,6 +66,10 @@ def point():
     return (cursor.x, cursor.y), bool(user32.GetAsyncKeyState(1) & 0x8000)
 
 
+def escape_pressed():
+    return bool(user32.GetAsyncKeyState(0x1B) & 0x8001)
+
+
 def pick_scope(session, position=None):
     allowed = {handle: title for title, handle in windows(session).items() if handle}
     foreground = user32.GetForegroundWindow()

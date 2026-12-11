@@ -29,6 +29,7 @@ public final class Playground {
     private final JSpinner fontSize = new JSpinner(new SpinnerNumberModel(12, 8, 36, 1));
     private final JSpinner delivery = new JSpinner(new SpinnerDateModel());
     private final JLabel colorSample = new JLabel("Foreground sample");
+    private int colorIndex;
     private final String[] choices = new String[64];
     private final JComboBox<String> options;
     private final JList<String> list;
@@ -248,11 +249,24 @@ public final class Playground {
         row(panel, "Font Size", fontSize);
         delivery.setEditor(new JSpinner.DateEditor(delivery, "yyyy-MM-dd"));
         row(panel, "Delivery Date", delivery);
-        colorSample.setForeground(new Color(0x265bbc));
+        colorSample.setOpaque(true);
         row(panel, "", colorSample);
-        row(panel, "", button("Apply", () -> colorSample.setFont(
-            colorSample.getFont().deriveFont(((Number) fontSize.getValue()).floatValue()))));
+        row(panel, "", button("Next color", () -> {
+            colorIndex = (colorIndex + 1) % 5;
+            applyAppearance();
+        }));
+        row(panel, "", button("Apply", this::applyAppearance));
         return panel;
+    }
+
+    private void applyAppearance() {
+        int[] foregrounds = {0xffffff, 0x242018, 0xffffff, 0x242018, 0x242018};
+        int[] backgrounds = {0xa52336, 0xffa347, 0x16734e, 0xf3d24a, 0xffffff};
+        colorSample.setForeground(new Color(foregrounds[colorIndex]));
+        colorSample.setBackground(new Color(backgrounds[colorIndex]));
+        colorSample.setFont(colorSample.getFont().deriveFont(((Number) fontSize.getValue()).floatValue()));
+        colorSample.getAccessibleContext().setAccessibleDescription(String.format(
+            "os-colors:#%06x,#%06x", foregrounds[colorIndex], backgrounds[colorIndex]));
     }
 
     private JPanel lists() {
@@ -298,6 +312,9 @@ public final class Playground {
         JTextField readOnly = new JTextField("Read-only example", 18);
         readOnly.setEditable(false);
         row(panel, "Read-only Field", readOnly);
+        JTextField reference = new JTextField(18);
+        row(panel, "Reference Note", reference);
+        named(reference, "Field");
         row(panel, "", validity);
         row(panel, "", button("Apply", this::validateNumber));
         row(panel, "", button("Reset", this::reset));
@@ -348,6 +365,8 @@ public final class Playground {
         fontSize.setValue(12);
         delivery.setValue(date("2026-01-15"));
         colorSample.setFont(UIManager.getFont("Label.font"));
+        colorIndex = 0;
+        applyAppearance();
         options.setSelectedIndex(0);
         list.clearSelection();
         filter.setText("");
