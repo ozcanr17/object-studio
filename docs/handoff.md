@@ -8,7 +8,13 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-**Örneği Aç** → **Pencereyi Tara** ile bileşen tablosunu doldurun. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını hücrede çift tıklama veya F2 ile değiştirin. Özellikler ve teknik seçici **Ayrıntılar** düğmesiyle açılır. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
+**Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını F2 ile düzenleyin. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
+
+## İki panelli Inspector
+
+- Windows gerçek masaüstünde Qt ve Swing taraması, ekran sırası, birleştirilmiş etiket ve salt okunur değer alanları, iç içe sekmeler, tam koleksiyon göstergesi ve yerel sütun sıralaması doğrulandı. İlk Qt pencere taraması örnek koşuda yaklaşık 0,5 saniye sürdü.
+- Qt örneğinde kaydırma olmadan 64 liste seçeneği, 64 açılır liste seçeneği ve 160 tablo hücresi okundu. Swing örneğinde Java Access Bridge ile 160 hücre ve sütun başlıkları okundu. Inspector testinde kaynak satır ve sütundan hücre bulma, hücreyi kopyalama ve CSV/JSON kopyalama sınandı.
+- [İki panelli tablo incelemesi](../.evidence/windows-inspector-data.png) ve [Windows masaüstü testi](../.evidence/windows-inspector.log).
 
 ## Türkçe tablo akışının doğrulanması
 

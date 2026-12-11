@@ -129,7 +129,7 @@ def main():
         for widget in (studio.fixture, studio.live_button, studio.search, studio.list_view, studio.export_button):
             top = widget.mapTo(studio, C.QPoint(0, 0))
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
-        assert studio.details.isHidden() and studio.list_view.currentWidget() is studio.empty
+        assert studio.details.isVisible() and studio.list_view.currentWidget() is studio.empty
         assert studio.empty_title.text() == "Bileşen listesi boş"
         assert "Örneği Aç" in studio.launch.text() and "Ctrl+R" in studio.scan_button.toolTip()
         switch_page(studio, studio.help_page)
@@ -172,8 +172,15 @@ def main():
             ordered = [studio.record_at(i)["label"] for i in range(studio.table.rowCount())]
             assert ordered.index("Name") < ordered.index("Description") < ordered.index("Status")
             assert [studio.table.horizontalHeaderItem(i).text() for i in range(studio.table.columnCount())] == list(COLUMNS)
-            assert studio.list_view.currentWidget() is studio.table and studio.table.rowCount() == len(studio.catalog.records)
-            assert studio.details.isHidden()
+            assert studio.list_view.currentWidget() is studio.navigation and studio.table.rowCount() == len(studio.catalog.records)
+            node = next(node for i, node in studio.nav_items.items() if studio.items[i]["label"] == "Name")
+            assert node.parent().text(0) == "General"
+            studio.navigation.scrollToItem(node)
+            QTest.mouseClick(studio.navigation.viewport(), C.Qt.LeftButton,
+                             pos=studio.navigation.visualItemRect(node).center())
+            assert studio.active_record["label"] == "Name" and studio.detail_title.text() == "Name"
+            click(studio.view_button)
+            assert studio.list_view.currentWidget() is studio.table and studio.details.isHidden()
             print("PASS CAP-02/MOD-03 · Qt UIA, visual order and paired fields ({:.2f}s)".format(duration))
 
             studio.search.setText("METIN ALANI")
@@ -297,6 +304,7 @@ def main():
             assert any(cell["label"] == "Inventory Item 40" for cell in table["cells"]["value"])
             assert table["headers"]["value"] == ["ID", "Name", "Category", "Value"]
             inventory_table = records(studio, "Lists", "table", "Inventory Table")[0]
+            click(studio.view_button)
             studio.select_key(key(inventory_table))
             if studio.details.isHidden():
                 click(studio.details_button)
@@ -311,6 +319,12 @@ def main():
             assert studio.cells.currentItem().text() == "Inventory Item 40"
             studio.copy_cell()
             assert W.QApplication.clipboard().text() == "Inventory Item 40"
+            studio.copy_table("csv")
+            assert W.QApplication.clipboard().text().startswith("Satır,ID,Name,Category,Value")
+            studio.copy_table("json")
+            assert '"Inventory Item 40"' in W.QApplication.clipboard().text()
+            if not studio.dark:
+                click(studio.theme_button)
             capture_image(studio, evidence, "windows-inspector-data.png")
             print("PASS Inspector · full Qt options without scrolling, nested tabs, 160 cells, sort, source lookup and copy")
 
@@ -393,7 +407,7 @@ def main():
                 with patch.object(W.QFileDialog, "getOpenFileName", return_value=(str(destination / CATALOG), "")):
                     click(offline.open_button)
                 assert offline.session is None and offline.table.rowCount() == len(offline.catalog.records) > 0
-                assert offline.table.isVisible() and offline.details.isHidden()
+                assert offline.navigation.isVisible() and offline.details.isVisible()
                 print("PASS Turkish workflow · saved catalog browsable without a running fixture")
             finally:
                 offline.close()

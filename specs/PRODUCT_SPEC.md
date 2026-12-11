@@ -7,7 +7,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 
 ## 2. Arayüz / UI-UX
 - Modern, sakin, profesyonel masaüstü görünümü; açık/koyu tema, okunabilir font, dengeli boşluk, yüksek kontrast, 4K ve DPI ölçekleme; 1280x720'de de erişilebilir temel işlemler.
-- Türkçe ana görünüm sıralanabilir bir bileşen tablosudur. Etiket, tür, pencere, sekme, grup, Python adı ve durum ayrı sütunlarda yer alır. Arama, tür filtresi ve çoklu satır seçimi desteklenir. Katalog açma, çalışan bir örnek gerektirmez.
+- Türkçe ana görünümün solunda pencere, sekme ve bileşen ağacı, sağında seçili bileşenin Inspector verileri bulunur. İsteğe bağlı tablo görünümü etiket, tür, pencere, sekme, grup, Python adı ve durumu ayrı sütunlarda gösterir. Arama, tür filtresi ve çoklu seçim desteklenir. Katalog açma, çalışan bir örnek gerektirmez.
 - Üst bölüm örnek açma, taranacak pencereyi seçme, pencereyi tarama, tıklayarak seçim ve canlı tarama işlemlerini gösterir. Seçilen bileşen tabloda vurgulanır. Tablo boşken sıradaki eylem açıklanır.
 - Python adı hücreden düzenlenebilir. İsteğe bağlı Ayrıntılar panelinde etiket, rol, sınıf, değer, etkinlik, görünürlük, seçim, renk bilgisi, liste seçenekleri ve teknik seçici bulunur. Özelliklerin kaynağı ve sınırları gösterilir.
 - Kod, katalog, dosya değişiklikleri ve proje önizlemesi Dışa Aktar sayfasındadır. Yakalama günlüğü ve uyarılar İşlem Geçmişi sayfasındadır. Alt satırlar aktif erişilebilirlik kaynağını, kayıt ve seçim sayılarını, katalog uyarılarını ve tarama durumunu bildirir.

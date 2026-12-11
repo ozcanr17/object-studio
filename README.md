@@ -12,12 +12,14 @@ Hazırlanmış geliştirme klasöründe PowerShell veya Komut İstemi üzerinden
 
 Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. İsteğe bağlı Swing fixture’ını yeniden derlemek için JDK 11 ile `playground/java/build.ps1` veya `playground/java/build.sh` çalıştırılır.
 
-1. **Qt örnek uygulaması** için **Örneği Aç** ve ardından **Pencereyi Tara** düğmesine basın. Önceden kaydedilmiş bir liste için doğrudan **Katalog Aç** kullanılabilir.
-2. **Bileşenler** tablosunda arayın, türe göre süzün veya sütun başlıklarıyla sıralayın. **Python adı** hücresine çift tıklayın ya da seçili satırda F2’ye basın. **Ayrıntılar** ile özellikler, seçenekler ve teknik seçici açılır.
+1. **Qt örnek uygulaması** için **Örneği Aç** ve ardından **Tara** düğmesine basın. Önceden kaydedilmiş bir liste için doğrudan **Katalog Aç** kullanılabilir.
+2. Sol ağaçta pencere ve sekmelerden bir bileşen seçin. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Tablo Görünümü** sütunlu bileşen listesini gösterir. Adı düzenlemek için F2 kullanılabilir.
 3. **Tıklayarak Seç** ile örnek pencereden tek bir bileşeni bulun. **Canlı Tarama** açıkken sekmelerde gezinin veya listeyi kaydırın. Ardından **Taramayı Durdur** ve **Listeye Ekle** seçeneklerini kullanın.
 4. Ctrl veya Shift ile satırları seçip **Seçilenleri Dışa Aktar** düğmesine basın. **Klasör Seç** ile değişiklikleri inceleyin ve **Dosyaları Kaydet** ile onaylayın.
 
 Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
+
+Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
 ## Linux’ta açın
 

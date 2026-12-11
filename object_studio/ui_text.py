@@ -121,23 +121,28 @@ HELP = """
 Tablodaki kayıtları düzenleyip bir test kataloğuna aktarın.</p>
 
 <h3>1. Bileşenleri bulun</h3>
-<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Pencereyi Tara</b>, seçili pencerede
-erişilebilen bileşenleri tabloya ekler. <b>Tıklayarak Seç</b> ile örnek pencerede tek bir
+<p><b>Örneği Aç</b> ile bir test penceresi başlatın. <b>Tara</b>, seçili pencerede
+erişilebilen bileşenleri ağaca ekler. <b>Tıklayarak Seç</b> ile örnek pencerede tek bir
 bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katalog Aç</b> yeterlidir.</p>
 
-<h3>2. Tabloda bulun ve düzenleyin</h3>
+<h3>2. Ağaçta bulun ve inceleyin</h3>
 <p>Aramaya bir etiket, Python adı, pencere veya sekme yazın. Tür filtresiyle
-örneğin yalnızca düğmeleri gösterin. <b>Etiket</b> örnek uygulamanın verdiği addır.
-Kodda kullanılacak <b>Python adı</b> hücresine çift tıklayarak adı değiştirebilirsiniz.
-<b>Ayrıntılar</b> bileşenin özelliklerini, seçeneklerini ve teknik seçicisini gösterir.
-Birden fazla satır seçmek için Ctrl veya Shift tuşunu kullanın.</p>
+örneğin yalnızca düğmeleri gösterin. Soldan pencereyi ve sekmeyi açıp bileşeni seçin.
+Sağda <b>Python adı</b>, özellikler, seçenekler ve teknik seçici görünür. <b>Tablo Görünümü</b>
+sütunlu listeyi açar. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.</p>
 
 <h3>3. Birden fazla sekmeyi tarayın</h3>
 <p><b>Canlı Tarama</b> açıkken örnek pencerede sekmeleri açıp uzun listeleri kaydırın.
 <b>Taramayı Durdur</b> ile durdurup <b>Listeye Ekle</b> ile bulunanları kataloğa alın.
 Bir sekme ilk kez açılana kadar içindeki bileşenler taranmamış olabilir.</p>
 
-<h3>4. Kataloğu dışa aktarın</h3>
+<h3>4. Tablo verisini kullanın</h3>
+<p>Bir tablo seçince <b>Tablo Verisi</b> açılır. Başlığa tıklayarak yerel sıralama yapın.
+<b>Satır</b> ve <b>Sütun</b> alanlarına özgün kaynak numaralarını yazıp <b>Git</b>’e basın.
+Seçili hücreyi ya da görüntülenen tabloyu CSV veya JSON olarak panoya kopyalayabilirsiniz.
+Tamlık göstergesi, okunabilen hücre sayısını bildirir.</p>
+
+<h3>5. Kataloğu dışa aktarın</h3>
 <p>Satırları seçip <b>Seçilenleri Dışa Aktar</b> ile önizleyin. <b>Klasör Seç</b> ile
 hangi dosyaların değişeceğine bakın, ardından <b>Dosyaları Kaydet</b> ile onaylayın.
 Tüm kataloğu bir örnek projeyle almak için <b>Proje Önizle</b> seçeneğini kullanın.</p>

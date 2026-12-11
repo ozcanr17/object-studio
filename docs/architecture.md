@@ -4,7 +4,7 @@ Object Studio tek PyQt5 masaüstü uygulamasıdır. Ürün UI’ı Qt 5.15.0 API
 
 | Katman | Sorumluluk |
 |---|---|
-| `main.py`, `object_studio/ui.py`, `object_studio/ui_text.py` | Türkçe Qt arayüzü, sıralanabilir bileşen tablosu, satır içi Python adı düzenleme, isteğe bağlı ayrıntılar, çevrimdışı yardım, dışa aktarma ve yerel tercihler |
+| `main.py`, `object_studio/ui.py`, `object_studio/ui_text.py` | Türkçe iki panelli Inspector, pencere/sekme/bileşen ağacı, isteğe bağlı tablo görünümü, veri sıralama, çevrimdışı yardım ve dışa aktarma |
 | `capture.py` | Kayıtlı fixture sürecini başlatma, pencere kapsamı, platform adaptörünü seçme ve erişilebilirlik ağaçlarını aynı modele dönüştürme |
 | `platforms/` | Qt için Windows UI Automation, Swing için Windows Java Access Bridge, Linux için PyAT-SPI ve X11 Pick. Her modül ilgili platformda yüklenir. |
 | `catalog.py` | Gözlemler, kalıcı locator, kaynak ve özellik durumu, katalog birleştirme ve alias doğrulama |
@@ -19,7 +19,9 @@ Windows adaptörü erişim ağacını harness’ın başlattığı PID’ye ait,
 
 Pencere taraması ve canlı tarama Qt iş havuzunda çalışır. Windows yerel taramalarını iptal etmek için yardımcı işlem kapatılır. Canlı tarama yaklaşık saniyelik snapshot’lar alır ve durdurulduğunda birleşim önizlemesi açar. Açılıp kapanan çok kısa durumlar iki snapshot arasına denk gelebilir. Sanallaştırılmış listelerde gezinen kullanıcı yeni viewport’ları ortaya çıkardıkça erişilebilir seçenekler birikir. Backend toplam seçenek sayısını sunmazsa kapsam unknown kalır. Tıklamayla yakalanan bileşen tabloda seçilir. Şekillerin ayrı accessibility düğümü yoksa canvas özelliğinde unsupported gösterilir. Renk gözlemlenemediğinde unknown kalır.
 
-Pencere ve sekme adlarının kullanıcıya dönük Türkçe karşılıkları sunum katmanındadır. Ham etiket, rol, gözlem durumu ve teknik seçici katalogda özgün biçiminde tutulur. Kayıtlı katalog, örnek süreç başlatılmadan aynı tabloda açılır.
+Pencere, sekme, etiket, sütun adı ve hücre değeri kaynak dilinde görünür. Tür, durum ve denetim adları Türkçedir. İç içe sekmeler katalogda yol olarak saklanır. Gözlemlenen geometri ekran sırası çıkarmakta kullanılır ve katalogda yalnızca göreli sıra saklanır. Etiket ile alan aynı kapsamda tekil bir eşleşme oluşturduğunda tek bileşen gösterilir. Teknik seçici ayrı kalır.
+
+Qt 5 UI Automation sağlayıcısı uzun listelerin yalnızca görünür öğelerini sunabilir. Harness tarafından başlatılan Qt örneği, gerçek liste ve tablo modellerini geçici bir yerel dosyada salt okunur anlık veri olarak yayımlar. Inspector bu veriyi yalnızca yerel erişilebilirlik ağacındaki tekil eşleşen bileşenlerde tamamlayıcı kaynak olarak gösterir. Swing seçenekleri ve hücreleri Java Access Bridge üzerinden okunur. Tamamlanamayan gözlemler kapsam göstergesinde belirtilir. Tablo sıralaması Inspector'a aittir. Hücre seçimi, sıralamadan bağımsız olarak kaynak koordinatını kullanır.
 
 Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kullanır. Alias önerisinde fixture öneki, kapsam, label ve rol bulunur. Aynı locator tek snapshot’ta birden fazla dönerse kayıtlar belirsiz işaretlenir ve export engellenir. Koordinat, PID, HWND ve Java referansları geçici yakalama verileridir. Veri hücreleri tablo gözlemi içinde, seçenekler kontrolün seçenekleri olarak tutulur. Ayrı sabit kimliği olan bir sentetik widget için fixture tarafından sunulan semantik anahtar kullanılabilir.
 
