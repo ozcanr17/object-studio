@@ -16,7 +16,7 @@ FIXTURE_TABS = {
 }
 RESERVED = set(keyword.kwlist) | {
     "print", "exec", "none", "true", "false", "async", "await",
-    "components", "fixture_catalog", "fixture_example",
+    "components", "fixture_catalog", "fixture_example", "__debug__",
 }
 
 
@@ -67,7 +67,7 @@ def observed(row, fixture, source):
     return {
         "source": source, "fixture": fixture, "window": window, "tab": tab, "panel": panel,
         "role": role, "label": label, "locator": locator, "properties": props,
-        "alias": suggestion(window, tab, panel, role, label), "description": "",
+        "alias": suggestion(fixture + " " + window, tab, panel, role, label), "description": "",
         "availability": "hidden" if visible.get("value") is False else "observed",
         "observed_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
     }
@@ -116,6 +116,18 @@ class Catalog:
             if old and not record["ambiguous"]:
                 for field in ("alias", "description"):
                     record[field] = old[field]
+                previous_options = old["properties"].get("options", {}).get("value", [])
+                new_options = record["properties"].get("options", {}).get("value", [])
+                if previous_options:
+                    options = list(dict.fromkeys(previous_options + new_options))
+                    record["properties"]["options"] = property_value(options, "supported", record["source"])
+                    record["properties"]["options_coverage"] = property_value(
+                        status="unknown", source="Accumulated accessibility observations")
+                duplicates = set(old["properties"].get("ambiguous_options", {}).get("value", []))
+                duplicates.update(record["properties"].get("ambiguous_options", {}).get("value", []))
+                if duplicates:
+                    record["properties"]["ambiguous_options"] = property_value(
+                        sorted(duplicates), "supported", record["source"])
                 comparable = dict(record, observed_at=old["observed_at"])
                 if comparable == old:
                     record = old

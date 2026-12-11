@@ -1,3 +1,4 @@
+from collections import Counter
 import os
 from pathlib import Path
 import shutil
@@ -16,7 +17,8 @@ ROLES = {
     "push button": "button", "check box": "checkbox", "radio button": "radio",
     "radiobutton": "radio", "toggle button": "toggle", "text": "label", "edit": "textbox",
     "spinbutton": "spinbox", "spin box": "spinbox", "combo box": "combobox", "page tab": "tabitem",
-    "page tab list": "tab", "dataitem": "cell", "datagrid": "table", "list item": "listitem",
+    "page tab list": "tab", "dataitem": "cell", "table cell": "cell", "datagrid": "table",
+    "list item": "listitem", "menu item": "menuitem",
     "heading": "label", "list box": "list", "grouping": "group", "static": "label",
 }
 
@@ -58,6 +60,9 @@ class FixtureSession:
             command = [str(java)] + options + ["-jar", str(jar)]
         else:
             executable = sys.executable
+            if kind == "qt" and sys.platform.startswith("linux"):
+                environment = os.environ.copy()
+                environment.setdefault("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", "1")
             if os.name == "nt" and sys.prefix != sys.base_prefix:
                 # A Windows venv launcher spawns another PID. Launch the actual
                 # interpreter and pass the active environment's package path.
@@ -103,14 +108,19 @@ def normalize(raw, fixture, window, source):
         native_role = row["role"].lower()
         role = ROLES.get(native_role, native_role.replace(" ", "_"))
         label, props = row["label"], row["props"]
+        if label == "Geometry canvas":
+            role = "canvas"
         tab, panel, ancestors, list_id, table_id, ignored = scope.get(
             row["parent"], ("", "", [], None, None, False))
-        descendant_ignored = ignored or native_role in ("scrollbar", "scroll bar", "spin box", "spinbutton")
+        separate_window = index > 0 and role in ("window", "frame") and " · " in label
+        descendant_ignored = (ignored or separate_window or role == "spinbox" or
+                              native_role in ("scrollbar", "scroll bar"))
         if label in tabs and role in ("tabitem", "panel", "pane", "group", "filler"):
             tab = label
         if label in ("Panel A", "Panel B", "Details"):
             panel = label
-        if role in ("listitem", "label") and list_id is not None and label:
+        if ((role in ("listitem", "menuitem") or (role == "label" and "Java" in source)) and
+                list_id is not None and label and not ignored):
             choices_by_id[list_id].append((label, props.get("visible", {}).get("value")))
         if role in ("combobox", "list"):
             if list_id is None:
@@ -119,7 +129,7 @@ def normalize(raw, fixture, window, source):
         if role == "table":
             table_id = index
             table_cells[table_id] = []
-        elif table_id is not None and label:
+        elif table_id is not None and role == "cell":
             table_cells[table_id].append({"label": label, "role": role,
                                            "row": props.get("row", {}).get("value"),
                                            "column": props.get("column", {}).get("value")})
@@ -134,8 +144,6 @@ def normalize(raw, fixture, window, source):
             continue
         if not tab and window.startswith("Settings Window") and row["parent"] > 0:
             tab = active
-        if row["label"] == "Geometry canvas":
-            role = "canvas"
         if native_role == "text" and "Java" in source:
             role = "textbox"
         item = dict(row, role=role, window=window.split(" · ")[0], tab=tab, panel=panel,
@@ -143,14 +151,18 @@ def normalize(raw, fixture, window, source):
         observations.append((index, item))
     results = []
     for index, item in observations:
-        options = list(dict.fromkeys(choices_by_id.get(index, [])))
+        options = choices_by_id.get(index, [])
         if options:
+            duplicates = [label for label, count in Counter(label for label, _ in options).items() if count > 1]
+            if duplicates:
+                item["properties"]["ambiguous_options"] = property_value(sorted(duplicates), "supported", source)
             item["properties"]["options"] = property_value(
-                [label for label, visible in options], "supported", source)
+                list(dict.fromkeys(label for label, visible in options)), "supported", source)
             item["properties"]["visible_options"] = property_value(
-                [label for label, visible in options if visible is True], "supported", source)
-            item["properties"]["options_coverage"] = property_value(status="unknown", source="Observed accessibility children")
-        if table_cells.get(index):
+                list(dict.fromkeys(label for label, visible in options if visible is True)), "supported", source)
+            item["properties"]["options_coverage"] = property_value(
+                status="unknown", source="Accumulated accessibility observations")
+        if table_cells.get(index) and "cells" not in item["properties"]:
             item["properties"]["cells"] = property_value(table_cells[index], "supported", source)
         results.append((observed(item, fixture, source), item.get("rect"), item["depth"]))
     return results, coverage

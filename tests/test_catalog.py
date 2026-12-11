@@ -15,7 +15,7 @@ def record(label="Örnek Tema", tab="Görünüm", window="Settings Window", role
 class CatalogTests(unittest.TestCase):
     def test_unicode_readable_alias_separate_from_name_and_locator(self):
         widget = record("Örnek Çok Kelimeli Seçenek")
-        self.assertEqual(widget["alias"], "settings_window_gorunum_ornek_cok_kelimeli_secenek_combobox")
+        self.assertEqual(widget["alias"], "qt_settings_window_gorunum_ornek_cok_kelimeli_secenek_combobox")
         self.assertEqual(widget["label"], widget["locator"]["accessible_name"])
         self.assertEqual(suggestion("", "", "", "print", ""), "")
 
@@ -59,7 +59,7 @@ class CatalogTests(unittest.TestCase):
 
 
 class ExportTests(unittest.TestCase):
-    def test_preview_round_trip_determinism_and_python_27_grammar(self):
+    def test_preview_round_trip_determinism_and_python_syntax(self):
         widget = record()
         options = [(widget, ["Koyu Mod", "Örnek Uzun Kelimeli Seçenek"])]
         files = definitions([widget], options, project=True)
@@ -75,6 +75,17 @@ class ExportTests(unittest.TestCase):
             self.assertIn("Örnek Uzun Kelimeli Seçenek", (root / PYTHON).read_text(encoding="utf-8"))
             ast.parse((root / PYTHON).read_text(encoding="utf-8"))
             self.assertEqual(Preview(root, files).write(), [])
+
+    def test_option_viewports_merge_by_label_and_keep_current_visibility(self):
+        first = record(properties={"options": property_value(["One", "Two words"], "supported"),
+                                   "visible_options": property_value(["One", "Two words"], "supported")})
+        later = record(properties={"options": property_value(["Two words", "Three"], "supported"),
+                                   "visible_options": property_value(["Two words", "Three"], "supported")})
+        catalog, _ = Catalog().merge([first], "qt", "Settings Window")
+        catalog, _ = catalog.merge([later], "qt", "Settings Window")
+        props = catalog.records[0]["properties"]
+        self.assertEqual(props["options"]["value"], ["One", "Two words", "Three"])
+        self.assertEqual(props["visible_options"]["value"], ["Two words", "Three"])
 
     def test_manual_code_newlines_backup_and_conflict(self):
         with tempfile.TemporaryDirectory() as directory:

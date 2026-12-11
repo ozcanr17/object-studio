@@ -55,8 +55,26 @@ function Visit($node, [int]$parent, [int]$depth) {
     }
     $grid = Pattern $node ([Windows.Automation.GridPattern]::Pattern)
     if ($grid) {
-        $props.rows = Value $grid.Current.RowCount
-        $props.columns = Value $grid.Current.ColumnCount
+        $rowCount = $grid.Current.RowCount
+        $columnCount = $grid.Current.ColumnCount
+        $props.rows = Value $rowCount
+        $props.columns = Value $columnCount
+        if ($role -in @('Table', 'DataGrid')) {
+            $items = New-Object 'System.Collections.Generic.List[object]'
+            $missing = 0
+            for ($i = 0; $i -lt $rowCount -and ($items.Count + $missing) -lt 500; $i++) {
+                for ($j = 0; $j -lt $columnCount -and ($items.Count + $missing) -lt 500; $j++) {
+                    try {
+                        $element = $grid.GetItem($i, $j)
+                        if ($element -and $element.Current.ProcessId -eq $request.pid) {
+                            $items.Add(@{label=$element.Current.Name; row=$i; column=$j; role='cell'})
+                        } else { $missing++ }
+                    } catch { $missing++ }
+                }
+            }
+            if ($items.Count) { $props.cells = Value ($items.ToArray()) }
+            if ($missing -or $rowCount * $columnCount -gt 500) { $props.cell_access = Failure }
+        }
     }
     $cell = Pattern $node ([Windows.Automation.GridItemPattern]::Pattern)
     if ($cell) {

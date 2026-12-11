@@ -35,6 +35,11 @@ class TableInfo(C.Structure):
                 ("context", REF), ("table", REF)]
 
 
+class CellInfo(C.Structure):
+    _fields_ = [("context", REF), ("index", INT), ("row", INT), ("column", INT),
+                ("row_extent", INT), ("column_extent", INT), ("selected", C.c_ubyte)]
+
+
 def value(item):
     return property_value(item, "supported", SOURCE)
 
@@ -55,6 +60,7 @@ class Bridge:
             ("getAccessibleSelectionFromContext", REF, (VM, REF, INT)),
             ("getAccessibleSelectionCountFromContext", INT, (VM, REF)),
             ("getAccessibleTableInfo", W.BOOL, (VM, REF, PTR(TableInfo))),
+            ("getAccessibleTableCellInfo", W.BOOL, (VM, REF, INT, INT, PTR(CellInfo))),
             ("releaseJavaObject", None, (VM, REF)),
         ]
         for name, result, arguments in signatures:
@@ -98,7 +104,7 @@ class Bridge:
                         self.vm, context, 0, length - 1, buffer, len(buffer)):
                     props["value"] = value(buffer.value)
             props.setdefault("value", property_value(status="unavailable", source=SOURCE))
-        if info.interfaces & 8 and "value" not in props:
+        if info.interfaces & 1 and "value" not in props:
             buffer = C.create_unicode_buffer(1024)
             if self.dll.getCurrentAccessibleValueFromContext(self.vm, context, buffer, len(buffer)):
                 props["value"] = value(buffer.value)
@@ -106,25 +112,55 @@ class Bridge:
             count = self.dll.getAccessibleSelectionCountFromContext(self.vm, context)
             if count >= 0:
                 names = []
+                incomplete = count > 256
                 for index in range(min(count, 256)):
                     child = self.dll.getAccessibleSelectionFromContext(self.vm, context, index)
                     if not child:
+                        incomplete = True
                         continue
                     try:
                         selected = Context()
                         if self.dll.getAccessibleContextInfo(self.vm, child, C.byref(selected)):
                             names.append(selected.name)
+                        else:
+                            incomplete = True
                     finally:
                         self.dll.releaseJavaObject(self.vm, child)
                 props["selection"] = value(names)
+                if incomplete:
+                    props["selection_access"] = property_value(status="unavailable", source=SOURCE)
+            else:
+                props["selection"] = property_value(status="unavailable", source=SOURCE)
         if info.interfaces & 16:
             table = TableInfo()
             if self.dll.getAccessibleTableInfo(self.vm, context, C.byref(table)):
                 props.update(rows=value(table.rows), columns=value(table.columns))
-                for ref in (table.caption, table.summary, table.context, table.table):
-                    if ref:
-                        self.dll.releaseJavaObject(self.vm, ref)
+                try:
+                    cells = self.table_cells(table)
+                    props["cells"] = value(cells)
+                    if len(cells) != table.rows * table.columns:
+                        props["cell_access"] = property_value(status="unavailable", source=SOURCE)
+                finally:
+                    for ref in (table.caption, table.summary, table.context, table.table):
+                        if ref:
+                            self.dll.releaseJavaObject(self.vm, ref)
         return props
+
+    def table_cells(self, table):
+        cells = []
+        for index in range(min(table.rows * table.columns, 500)):
+            row, column = divmod(index, table.columns)
+            cell = CellInfo()
+            if not self.dll.getAccessibleTableCellInfo(self.vm, table.table, row, column, C.byref(cell)):
+                continue
+            if cell.context:
+                try:
+                    info = Context()
+                    if self.dll.getAccessibleContextInfo(self.vm, cell.context, C.byref(info)):
+                        cells.append(dict(label=info.name, row=row, column=column, role="cell"))
+                finally:
+                    self.dll.releaseJavaObject(self.vm, cell.context)
+        return cells
 
     def walk(self, context, parent=-1, depth=0):
         try:

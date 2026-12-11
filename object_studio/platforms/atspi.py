@@ -25,9 +25,11 @@ def fixture_windows(session):
         raise RuntimeError("BLOCKED · the AT-SPI desktop registry is unavailable.")
     matches = {}
     for app in desktop:
-        if app.get_process_id() != session.pid:
+        if app is None or app.get_process_id() != session.pid:
             continue
         for window in app:
+            if window is None:
+                continue
             title = window.name
             if title in session.titles:
                 matches[title] = None if title in matches else window
@@ -81,6 +83,19 @@ def snapshot(session, title, cancelled):
             table = node.queryTable()
             props["rows"] = supported(table.nRows)
             props["columns"] = supported(table.nColumns)
+            total = table.nRows * table.nColumns
+            cells = []
+            for offset in range(min(total, 500)):
+                if cancelled.is_set():
+                    raise InterruptedError("Capture canceled.")
+                row, column = divmod(offset, table.nColumns)
+                cell = table.getAccessibleAt(row, column)
+                if cell is not None and cell.get_process_id() == session.pid:
+                    cells.append(dict(label=cell.name, row=row, column=column, role="cell"))
+            if cells or total == 0:
+                props["cells"] = supported(cells)
+            if len(cells) != total:
+                props["cell_access"] = property_value(status="unavailable", source=SOURCE)
         except NotImplementedError:
             pass
         try:

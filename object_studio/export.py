@@ -31,7 +31,10 @@ def definitions(records, choices=(), project=False):
     rows = sorted(records, key=lambda record: record["alias"])
     option_rows = []
     for record, names in choices:
+        ambiguous = set(record["properties"].get("ambiguous_options", {}).get("value", []))
         for name in names:
+            if name in ambiguous:
+                raise ValueError("Multiple observed options share the label '{}'.".format(name))
             alias = "{}_item_{}".format(record["alias"], snake_case(name))
             option_rows.append({"alias": alias, "component": record["alias"], "label": name})
     option_rows.sort(key=lambda entry: entry["alias"])
