@@ -10,6 +10,24 @@
 
 **Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını F2 ile düzenleyin. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
 
+## Canlı hedef seçimi, okuma ve görünüm
+
+- **Canlı Tarama** açık yerel örnek pencereye tıklandığında başlar. Ana pencereden açılan ikincil pencereler, açık sekmeler ve iç içe sekmeler gezildikçe oturuma eklenir. İkincil pencere doğrudan seçildiğinde tarama o kapsamda kalır. Windows GUI testi, Qt ana pencere akışını ve doğrudan Swing ikincil pencere seçiminde ana pencere kayıtlarının korunduğunu doğruladı.
+- Durum çubuğunda tekil bileşen sayısı ve sabit alanlı küçük ilerleme animasyonu var. GUI testi, hedef seçilirken ve arka plan taraması çalışırken ana panelin konumunu ve boyutunu karşılaştırdı. [Canlı tarama ekranı](../.evidence/windows-live-status.png)
+- Qt ve Swing’de metin, onay kutusu, seçim düğmesi, 64 liste ve açılır liste seçeneği ile 40 × 4 tablo verisinin **Oku** yanıtı gerçek erişilebilirlik üzerinden sınandı. Qt’de boş metin, iki onay durumu ve tarih değeri de doğrulandı. Tabloya yazma denetimi, örneklerde yazma yeteneği olmadığından gösterilmiyor. [Okuma ekranı](../.evidence/windows-inspector-action-tools.png) · [Tablo ekranı](../.evidence/windows-inspector-actions.png)
+- İki tema, birleşik açılır liste kenarı, 39 × 34 mantıksal piksel başlık denetimleri ve dar Inspector’da taşmayan işlem düğmeleri ekran görüntüleriyle incelendi. Windows GUI doğrulaması JDK 11 ile çalıştı. [GUI günlüğü](../.evidence/windows-read-live-polish.log) · [%150 ölçek günlüğü](../.evidence/windows-read-live-scale150.log)
+- Yedi açık lisanslı font ailesi statik TrueType dosyaları ve lisanslarıyla çevrimdışı paketlendi. Windows’ta Segoe UI Regular ve Semibold sistemden doğrulandı. SF Pro bu makinede kurulu olmadığı için listede görünmüyor. [Görünüm ayarları](../.evidence/windows-appearance-settings.png) · [Font kaynakları](../object_studio/assets/fonts/README.md)
+
+## SikuliX IDE ile dışa aktarılan bileşenleri çalıştırma
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.prepare_sikulix_demo
+.\tools\sikulix.ps1
+```
+
+- Hazırlayıcı altı gerçek Qt ve Swing gözlemini dışa aktarır. SikuliX 2.0.5 IDE’de `.evidence/sikulix-demo/fixture_demo.sikuli` açıldı ve **Çalıştır** düğmesiyle başlatıldı. IDE’nin Jython 2.7 çalışma ortamında her iki örnek için yazma ve okuma, silme ve boş metni okuma, onay durumunu değiştirme ve 64 seçenekten sonuncusunu seçip okuma geçti. IDE bu çalıştırmada mevcut JDK 17’yi kullandı.
+- Aynı dışa aktarma paketi CPython 2.7.18 ve proje içi JDK 11 ile de geçti. [Çalıştırılan betik](../.evidence/sikulix-demo/fixture_demo.sikuli/fixture_demo.py) · [CPython 2.7 günlüğü](../.evidence/sikulix-demo/python27.log)
+
 ## Python 2.7 ve yeni Inspector işlemleri
 
 - Windows’ta CPython 2.7.18 ve SikuliX 2.0.5 ile gelen Jython 2.7.2, bağımsız Qt ve Swing örneklerinde aynı işlem testini geçti. Türkçe metin, boş değere temizleme, tıklama, onay kutusu, radio, toggle, sayı, tarih, açılır liste, liste, hücre ve iç içe sekme sınandı. [CPython günlüğü](../.evidence/python27-fixture.log) · [SikuliX günlüğü](../.evidence/sikulix-2.0.5.log)
