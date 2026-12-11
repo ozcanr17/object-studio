@@ -153,6 +153,7 @@ Tüm kataloğu bir örnek projeyle almak için <b>Proje Önizle</b> seçeneğini
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+F</b> Ara &nbsp; · &nbsp; <b>Ctrl+R</b> Pencereyi tara &nbsp; · &nbsp;
 <b>Ctrl+P</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+L</b> Canlı tarama<br>
+<b>Ctrl+O</b> Katalog aç &nbsp; · &nbsp;
 <b>F2</b> Python adını düzenle &nbsp; · &nbsp; <b>Ctrl+E</b> Seçileni önizle
 &nbsp; · &nbsp; <b>Esc</b> Taramayı iptal et &nbsp; · &nbsp; <b>F1</b> Yardım</p>
 """

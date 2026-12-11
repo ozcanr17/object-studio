@@ -26,6 +26,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-03 | Geçerli, kararlı, çakışmasız alias; çakışmada export açıkça engellenir. |
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
+| EXP-06 | Inspector seçimi, aynı adlı Python dosyalarını içeren çalıştırılabilir .sikuli paketi ve üç kardeş kitaplık üretir. Qt ve Swing örneklerinde üretilen işlevler Jython 2.7 ile çalışır. Elle düzenlenen kitaplık tekrar dışa aktarmada korunur. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
 | RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
 | RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. Kaydedilmiş katalog örnek uygulama açılmadan tabloda incelenebilir. |

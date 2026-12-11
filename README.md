@@ -27,6 +27,19 @@ Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama
 
 ## Python 2.7 ve SikuliX
 
+Inspector’da bir veya birden fazla Qt/Swing bileşeni seçip **SikuliX Projesi…** düğmesine basın. Proje adı olarak örneğin `playground` girin. **Klasör Seç** ile önizlemeyi tamamlayıp **Dosyaları Kaydet**’e basın. Bu işlem seçtiğiniz klasörün içinde proje adını taşıyan bir dizin oluşturur.
+
+| Paket | İçerik |
+|---|---|
+| `playground.sikuli` | Seçilen sentetik bileşenleri kullanan çalıştırılabilir betik |
+| `playground_lib.sikuli` | Varsayılanlar ve kendi işlevlerinizi ekleyebileceğiniz Python dosyası |
+| `playground_lib_gen.sikuli` | Bileşene özel işlevler, ortak işlemler, katalog ve yerel fixture istemcisi |
+| `playground_image_lib.sikuli` | Bileşen ve seçenek anahtarları ile ekleyebileceğiniz yerel sentetik referans görselleri için kayıtlar |
+
+SikuliX’i `.\tools\sikulix.ps1` ile açın ve proje içindeki `playground.sikuli` paketini çalıştırın. Betik Qt/Swing örneklerini yerel Python 3 çalıştırıcısı üzerinden açar. Çalışma çevrimdışıdır. Görsel kayıtlar referans içindir. Örnek, bileşenleri erişilebilirlik seçicileriyle bulur.
+
+`playground_lib.py` içinde varsayılan pencereyi ve Windows için `DEFAULT_POSITION` değerini ayarlayabilirsiniz. Üretilen kitaplıkta seçili bileşene özel işlevlerin yanında `run_action`, `supported_actions` ve `component_region` bulunur. İşlemler `window`, `exact`, `region` ve `timeout` seçeneklerini kabul eder. Örneğin `window="Settings", exact=False` tek eşleşme olduğunda örnek ayarlar penceresini seçer. `region`, SikuliX Region nesnesi veya ekran koordinatlarında `(x, y, genişlik, yükseklik)` değeridir. Tablo hücresi okuma sıfır tabanlı satır ve sütun numarası ya da tekil sütun başlığıyla yapılabilir.
+
 **Dışa Aktar → Proje Önizle** ile `components_lib.py`, `fixture_client.py` ve `examples/fixture_example.py` oluşturabilirsiniz. Bunlar CPython 2.7 ve Jython 2.7 ile kullanılabilir. İstemci, Object Studio proje dizinindeki Python 3 ortamıyla yerel Qt veya Swing örneğini açar ve `with` bloğu bitince kapatır.
 
 ```python

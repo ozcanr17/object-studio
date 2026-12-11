@@ -40,3 +40,9 @@ Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kulla
 ## Dışa aktarma
 
 Önizleme dosya oluşturmaz. Onaylanan plan bilinen dosyaları bir dizin kilidi altında karşılaştırır, değişen mevcut dosyaları yedekler ve her dosyayı geçici dosyadan atomik olarak değiştirir. Python dosyasının marker dışındaki baytları korunur. Mevcut dosya önizleme sonrasında değişmişse onaylı plan durur. İşlem sırasında hata alınırsa değiştirilmiş dosyalar mümkün olduğu ölçüde geri alınır. Katalog ve örnek fonksiyonlar yerel, sentetik ve deklaratiftir.
+
+SikuliX proje dışa aktarımı Inspector seçiminden dört kardeş .sikuli paketi üretir. Çalıştırma betiği ve üretilen kitaplık dosyaları aynı önizleme yolunu kullanır. Manuel kitaplık ilk dışa aktarmada oluşturulur ve yeniden dışa aktarımda baytları korunur. Görsel kitaplık isteğe bağlı sentetik referans adlarını kataloğa bağlar. Canlı işlemler üretilen erişilebilirlik seçicilerini ve yerel fixture istemcisini kullanır.
+
+Proje işlevleri pencere adı, tam veya kısmi ad eşlemesi, ekran koordinatlarında bölge ve hedef edinme süresi kabul eder. Pencere ve bölge doğrulaması, çalıştırıcının başlattığı yerel örneğe aittir. Bölge sınırlaması işleme başlamadan önce ölçülen bileşen sınırlarına uygulanır. Swing, kaydırılabilir koleksiyonlar için tüm içeriğin boyutunu bildirebilir. Bölge hesabı, bu sınırları görünür kaydırma alanıyla kesiştirir. Windows pencere taşıma ve ikincil pencereyi kapatma işlemleri ilgili örneğin kayıtlı pencere kimliğini ve süreç sahipliğini doğrular.
+
+Üretilen çalıştırma betiği seçili bileşenin ait olduğu örnek sekmeyi açar. Kaydı gizli olan bir sekme bileşeninde, dışa aktarım erişilebilirlik gözleminde bildirilen yetenekleri kullanır. Çalıştırıcı her çağrıda görünürlüğü, seçiciyi ve gerçek işlem desteğini yeniden doğrular.

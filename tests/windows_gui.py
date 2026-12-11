@@ -61,7 +61,7 @@ def native_click(session, title, target):
 
 
 def accept_destination(studio, destination):
-    with patch.object(W.QFileDialog, "getExistingDirectory", return_value=str(destination)):
+    with patch.object(studio, "choose_folder", return_value=str(destination)):
         click(studio.destination_button)
 
 
@@ -145,6 +145,9 @@ def main():
     C.QCoreApplication.setAttribute(C.Qt.AA_UseHighDpiPixmaps)
     app = W.QApplication([])
     app.setStyle("Fusion")
+    translation = C.QTranslator(app)
+    if translation.load("qtbase_tr", C.QLibraryInfo.location(C.QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translation)
     evidence = Path(".evidence").resolve()
     evidence.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
@@ -160,6 +163,8 @@ def main():
         assert not studio.mask().isEmpty()
         for control in studio.caption_controls.values():
             assert control.size() == C.QSize(39, 34) and not control.icon().isNull()
+        for control in (studio.open_button, studio.theme_button, studio.settings_button):
+            assert not control.text() and control.accessibleName() and not control.icon().isNull()
         click(studio.caption_controls["maximize"])
         QTest.qWait(80)
         assert studio.isMaximized() and studio.mask().isEmpty()
@@ -179,6 +184,8 @@ def main():
 
             def save_settings():
                 dialog = W.QApplication.activeModalWidget()
+                assert dialog.windowFlags() & C.Qt.FramelessWindowHint
+                assert dialog.findChild(W.QLabel, "dialogTitle").text() == "Görünüm Ayarları"
                 family, face = dialog.findChildren(W.QComboBox)
                 assert {"Segoe UI", "DejaVu Sans Mono", "Inter", "IBM Plex Sans", "Geist Sans", "Noto Sans",
                         "Open Sans", "Roboto"} <= {family.itemText(i) for i in range(family.count())}
@@ -197,6 +204,24 @@ def main():
             assert studio.settings.value("font_style") == "Medium"
             studio.set_typography(font_name, font_size, font_style)
             print("PASS Typography · local font selection, size and persistent settings")
+
+            child_folder = destination / "ornek_proje"
+            child_folder.mkdir()
+
+            def select_directory():
+                dialog = W.QApplication.activeModalWidget()
+                assert dialog.windowFlags() & C.Qt.FramelessWindowHint
+                picker = dialog.findChild(W.QFileDialog)
+                capture_image(dialog, evidence, "windows-themed-folder.png")
+                file_name = picker.findChild(W.QLineEdit, "fileNameEdit")
+                file_name.setFocus()
+                file_name.setText(child_folder.name)
+                picker.accept()
+
+            C.QTimer.singleShot(100, select_directory)
+            chosen_folder = studio.choose_folder("Kayıt klasörünü seçin", str(destination))
+            assert chosen_folder and Path(chosen_folder).resolve() == child_folder.resolve(), chosen_folder
+            print("PASS Themed shell · icon toolbar and frameless appearance and folder dialogs")
         assert "Örneği Aç" in studio.launch.text() and "Ctrl+R" in studio.scan_button.toolTip()
         switch_page(studio, studio.help_page)
         assert "Python adı" in studio.help_text.toPlainText()
@@ -366,6 +391,8 @@ def main():
             wait_until(lambda: studio.job is None)
             studio.live_tick()
             assert studio.status_activity.currentWidget() is studio.progress
+            assert studio.progress.cycle.state() == C.QAbstractAnimation.Running
+            assert studio.progress.cycle.duration() == 2700
             assert studio.columns.geometry() == panel_rect
             displayed_tools = [tool for tool in studio.action_tools.values() if tool.isVisible()]
             assert displayed_tools and all(tool.width() >= tool.sizeHint().width() for tool in displayed_tools)
@@ -481,7 +508,7 @@ def main():
             accept_destination(studio, destination)
             assert "Örnek 64" in studio.code.toPlainText()
             assert not (destination / PYTHON).exists()
-            with patch.object(W.QMessageBox, "question", return_value=W.QMessageBox.Yes):
+            with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
             assert (destination / CATALOG).is_file()
             assert "Örnek 64" in (destination / PYTHON).read_text(encoding="utf-8")
@@ -508,7 +535,7 @@ def main():
             accept_destination(studio, destination)
             assert studio.preview, studio.validation.toPlainText()
             capture_image(studio, evidence, "windows-table-export.png")
-            with patch.object(W.QMessageBox, "question", return_value=W.QMessageBox.Yes):
+            with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
             assert (destination / EXAMPLE).is_file()
             assert list((destination / PYTHON.parent).glob("*.bak"))
@@ -580,9 +607,9 @@ def main():
             assert "40 satır × 4 sütun · 160 hücre" in studio.action_feedback.text()
             before = key(component(studio, "Inventory List", "list", "Lists"))
             component(studio, "Name", "textbox")["alias"] = "manual_swing_name"
-            with patch.object(W.QInputDialog, "getText", return_value=("Envanter", True)):
+            with patch.object(studio, "prompt_text", return_value=("Envanter", True)):
                 studio.rename_scope(("swing", "Settings Window", "Lists"))
-            with patch.object(W.QInputDialog, "getText", return_value=("Swing Ayarları", True)):
+            with patch.object(studio, "prompt_text", return_value=("Swing Ayarları", True)):
                 studio.rename_scope(("swing", "Settings Window", ""))
             renamed = component(studio, "Inventory List", "list", "Lists")
             assert key(renamed) == before and "swing_ayarlari_envanter_" in renamed["alias"]
@@ -607,11 +634,45 @@ def main():
             assert {"qt", "swing"} <= {row["fixture"] for row in studio.items}
             print("PASS WIN-01/02 LAB-03 CAP-05 · real Swing Java Access Bridge with hidden and yet undiscovered states")
 
+            export_targets = {("General", "Name", "textbox"), ("General", "Enabled", "checkbox"),
+                              ("General", "Apply", "button"), ("Lists", "Inventory List", "list"),
+                              ("Lists", "Inventory Option", "combobox"), ("Lists", "Inventory Table", "table")}
+            studio.role.setCurrentIndex(0)
+            studio.search.clear()
+            selection = studio.table.selectionModel()
+            selection.clearSelection()
+            for row in range(studio.table.rowCount()):
+                item = studio.record_at(row)
+                if (item["window"] == "Settings Window" and item["availability"] in ("observed", "hidden")
+                        and (item["tab"], item["label"], item["role"]) in export_targets):
+                    selection.select(studio.table.model().index(row, 0),
+                                     C.QItemSelectionModel.Select | C.QItemSelectionModel.Rows)
+            chosen = studio.selected_records()
+            assert len(chosen) == 2 * len(export_targets), [(item["fixture"], item["label"]) for item in chosen]
+            sikulix_parent = (Path(tempfile.mkdtemp(prefix="inspector-sikulix-", dir=str(evidence)))
+                              if "--sikulix-evidence" in sys.argv else destination)
+            with patch.object(studio, "prompt_text", return_value=("playground", True)):
+                click(studio.sikulix_button)
+            assert studio.pages.currentWidget() is studio.export_page and studio.export_project_name == "playground", (
+                studio.validation.toPlainText())
+            assert "manual_swing_name" in studio.code.toPlainText()
+            root = sikulix_parent / "playground"
+            assert not root.exists()
+            accept_destination(studio, sikulix_parent)
+            assert studio.preview.root == root
+            assert "playground_image_lib.sikuli" in studio.diff.toPlainText()
+            capture_image(studio, evidence, "windows-sikulix-project.png")
+            with patch.object(studio, "confirm_dialog", return_value=True):
+                click(studio.write_button)
+            for name in ("playground", "playground_image_lib", "playground_lib", "playground_lib_gen"):
+                assert (root / (name + ".sikuli") / (name + ".py")).is_file()
+            print("PASS SikuliX export from Inspector · {} selected components · {}".format(len(chosen), root))
+
             offline = Studio(C.QSettings(str(destination / "offline.ini"), C.QSettings.IniFormat))
             try:
                 offline.show()
                 QTest.qWait(100)
-                with patch.object(W.QFileDialog, "getOpenFileName", return_value=(str(destination / CATALOG), "")):
+                with patch.object(offline, "open_catalog_path", return_value=str(destination / CATALOG)):
                     click(offline.open_button)
                 assert offline.session is None and offline.table.rowCount() == len(offline.catalog.records) > 0
                 assert offline.navigation.isVisible() and offline.details.isVisible()

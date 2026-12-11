@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from math import cos, tau
 from pathlib import Path
 import re
 import sys
@@ -13,6 +14,7 @@ from PyQt5.QtSvg import QSvgRenderer
 from . import capture
 from .catalog import Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
 from .export import Preview, definitions
+from .sikulix import sikulix_name, sikulix_project
 from .typography import Typography
 from .ui_text import CHANGES, FIELDS, HELP, ROLES, SOURCES, STATES, error_text
 
@@ -21,11 +23,13 @@ DARK = {
     "app": "#11171d", "surface": "#192229", "input": "#141c22", "border": "#303e48",
     "text": "#e8eff2", "muted": "#a6b6c1", "accent": "#68d5b6", "accent_text": "#092922",
     "hover": "#26363f", "selection": "#20413c", "warning": "#ffc986", "stripe": "#1d2830",
+    "close_hover": "#71323d",
 }
 LIGHT = {
     "app": "#edf2f7", "surface": "#ffffff", "input": "#f5f8fb", "border": "#c7d3e0",
     "text": "#172940", "muted": "#4f657d", "accent": "#17665b", "accent_text": "#ffffff",
     "hover": "#e6edf5", "selection": "#d7ece9", "warning": "#8b4500", "stripe": "#f2f6fa",
+    "close_hover": "#f5ced3",
 }
 TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "gtk": "GTK örnek uygulaması"}
 COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
@@ -43,7 +47,12 @@ def stylesheet(theme):
         QWidget {{ color:{text}; font-size:{font_size}px; }}
         QMainWindow, QDialog, QWidget#shell {{ background:{app}; }}
         QFrame#panel, QFrame#header, QStatusBar {{ background:{surface}; border:1px solid {border}; border-radius:9px; }}
-        QLabel#brand {{ font-size:{title_size}px; font-weight:700; padding:4px 0; }}
+        QLabel#brand {{ font-size:{title_size}px; font-weight:600; }}
+        QLabel#dialogTitle {{ font-size:{heading_size}px; font-weight:600; }}
+        QFrame#captionDivider {{ background:{border}; border:0; }}
+        QFrame#dialogShell {{ background:{app}; border:1px solid {border}; border-radius:8px; }}
+        QFrame#dialogFooter {{ background:{surface}; border-radius:6px; }}
+        QWidget#filePicker {{ background:{app}; }}
         QLabel#heading {{ font-size:{heading_size}px; font-weight:700; }}
         QLabel#componentTitle {{ font-size:{component_size}px; font-weight:700; }}
         QLabel#muted {{ color:{muted}; }}
@@ -76,9 +85,11 @@ def stylesheet(theme):
                        padding:4px 10px; min-height:{control_height}px; font-weight:600; }}
         QPushButton:hover, QToolButton:hover {{ background:{hover}; }}
         QPushButton#captionButton, QPushButton#captionClose {{ background:transparent; border-radius:6px;
-                                                               border:0; min-height:0; padding:0; }}
+                                                               border:0; min-height:34px; padding:0; }}
         QPushButton#captionButton:hover {{ background:{hover}; }}
-        QPushButton#captionClose:hover {{ background:#aa2c37; color:#ffffff; }}
+        QPushButton#captionClose:hover {{ background:{close_hover}; }}
+        QPushButton#captionButton:focus, QPushButton#captionClose:focus {{ border:1px solid {accent}; }}
+        QPushButton#captionButton:disabled {{ background:transparent; }}
         QPushButton#chip {{ color:{muted}; background:{input}; border:1px solid {border};
                             border-radius:12px; padding:2px 7px; font-size:{chip_size}px; min-height:18px; }}
         QPushButton#chip:checked {{ color:{accent}; background:{selection}; border-color:{selection}; }}
@@ -97,8 +108,6 @@ def stylesheet(theme):
         QTabBar::tab:selected {{ background:{surface}; color:{text}; border-bottom:2px solid {accent}; }}
         QSplitter::handle {{ background:{app}; }}
         QScrollArea {{ border:0; }}
-        QProgressBar#statusProgress {{ border:0; border-radius:2px; background:{input}; }}
-        QProgressBar#statusProgress::chunk {{ background:{accent}; }}
         QStatusBar::item {{ border:none; }}
         QLabel#actionFeedback {{ color:{text}; background:{selection}; padding:6px 8px; border-radius:6px; }}
         QLabel#actionFeedback[warning="true"] {{ color:{warning}; background:{input}; border:1px solid {border}; }}
@@ -137,6 +146,16 @@ def button(text, handler, tooltip="", primary=False):
     if primary:
         widget.setObjectName("primary")
     return widget
+
+
+def caption_button(name, handler, close=False):
+    control = button("", handler, name)
+    control.setAutoDefault(False)
+    control.setAccessibleName(name)
+    control.setObjectName("captionClose" if close else "captionButton")
+    control.setFixedSize(39, 34)
+    control.setIconSize(C.QSize(16, 16))
+    return control
 
 
 def material_icon(name, color):
@@ -191,8 +210,9 @@ class CaptionBar(W.QWidget):
         self.offset = None
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() == C.Qt.LeftButton:
-            self.window().toggle_maximized()
+        window = self.window()
+        if event.button() == C.Qt.LeftButton and isinstance(window, W.QMainWindow):
+            window.toggle_maximized()
             event.accept()
 
     def mousePressEvent(self, event):
@@ -214,6 +234,75 @@ class CaptionBar(W.QWidget):
 
     def mouseReleaseEvent(self, event):
         self.offset = None
+
+
+class StudioDialog(W.QDialog):
+    def __init__(self, parent, title):
+        super().__init__(parent, C.Qt.Dialog | C.Qt.FramelessWindowHint)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(390)
+        root = W.QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        shell = W.QFrame(objectName="dialogShell")
+        root.addWidget(shell)
+        outer = W.QVBoxLayout(shell)
+        outer.setContentsMargins(1, 1, 1, 1)
+        outer.setSpacing(0)
+        bar = CaptionBar(self)
+        heading = W.QHBoxLayout(bar)
+        heading.setContentsMargins(15, 4, 4, 4)
+        title_label = label(title, "dialogTitle")
+        title_label.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        heading.addWidget(title_label)
+        heading.addStretch()
+        close = caption_button("Kapat", self.reject, close=True)
+        close.setIcon(tinted_icon(ASSETS / "chrome" / "close.svg", parent.palette().windowText().color()))
+        heading.addWidget(close)
+        outer.addWidget(bar)
+        divider = W.QFrame(objectName="captionDivider")
+        divider.setFixedHeight(1)
+        outer.addWidget(divider)
+        self.body = W.QWidget()
+        self.content = W.QVBoxLayout(self.body)
+        self.content.setContentsMargins(16, 14, 16, 16)
+        self.content.setSpacing(12)
+        outer.addWidget(self.body, 1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        shape = G.QPainterPath()
+        shape.addRoundedRect(C.QRectF(self.rect()), 8, 8)
+        self.setMask(G.QRegion(shape.toFillPolygon().toPolygon()))
+
+
+class StatusPulse(W.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setAccessibleName("İşlem sürüyor")
+        self.setToolTip("İşlem sürüyor")
+        self.cycle = C.QVariantAnimation(self, startValue=0.0, endValue=1.0,
+                                         duration=2700, loopCount=-1)
+        self.cycle.valueChanged.connect(lambda value: self.update())
+        self.color = G.QColor()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.cycle.start()
+
+    def hideEvent(self, event):
+        self.cycle.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):
+        painter = G.QPainter(self)
+        painter.setRenderHint(G.QPainter.Antialiasing)
+        painter.setPen(C.Qt.NoPen)
+        phase = self.cycle.currentValue() or 0.0
+        for i in range(3):
+            color = G.QColor(self.color)
+            color.setAlphaF(0.28 + 0.56 * (1 + cos(tau * (phase - 0.14 * i))) / 2)
+            painter.setBrush(color)
+            painter.drawEllipse(C.QPointF(self.width() / 2 + (i - 1) * 8, self.height() / 2), 2, 2)
 
 
 class ScanSignals(C.QObject):
@@ -341,6 +430,7 @@ class Studio(W.QMainWindow):
         self.source = "Örnek uygulama kapalı"
         self.preview = None
         self.export_files = None
+        self.export_project_name = ""
         self.code_payload = ""
         self.items = []
         self.open_tabs = {}
@@ -354,7 +444,7 @@ class Studio(W.QMainWindow):
         shell = W.QWidget(objectName="shell")
         self.setCentralWidget(shell)
         layer = W.QVBoxLayout(shell)
-        layer.setContentsMargins(16, 12, 16, 8)
+        layer.setContentsMargins(16, 8, 16, 8)
         layer.setSpacing(8)
         layer.addWidget(self.build_header())
 
@@ -371,12 +461,9 @@ class Studio(W.QMainWindow):
         layer.addWidget(self.pages, 1)
         self.statusBar().setSizeGripEnabled(True)
         self.status_activity = W.QStackedWidget()
-        self.status_activity.setFixedSize(44, 4)
+        self.status_activity.setFixedSize(32, 12)
         self.status_activity.addWidget(W.QWidget())
-        self.progress = W.QProgressBar(objectName="statusProgress")
-        self.progress.setRange(0, 0)
-        self.progress.setTextVisible(False)
-        self.progress.setAccessibleName("İşlem sürüyor")
+        self.progress = StatusPulse()
         self.status_activity.addWidget(self.progress)
         self.statusBar().addPermanentWidget(self.status_activity)
         self.live_status = label("", "muted")
@@ -404,24 +491,27 @@ class Studio(W.QMainWindow):
         bar = CaptionBar(self)
         heading = W.QHBoxLayout(bar)
         heading.setContentsMargins(0, 0, 0, 0)
-        heading.addWidget(label("Object Studio", "brand"))
+        heading.setSpacing(4)
+        title = label("Object Studio", "brand")
+        title.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        heading.addWidget(title)
         heading.addStretch()
-        self.open_button = button("Katalog Aç", self.open_catalog, "Daha önce kaydettiğiniz components.json dosyasını açın.")
-        self.theme_button = button("", self.toggle_theme, "Açık ve koyu görünüm arasında geçiş yapın.")
-        heading.addWidget(self.open_button)
-        heading.addWidget(self.theme_button)
-        self.settings_button = button("Ayarlar", self.show_settings, "Yazı tipini ve boyutunu ayarla.")
-        heading.addWidget(self.settings_button)
-        heading.addSpacing(6)
+        self.open_button = caption_button("Katalog Aç · Ctrl+O", self.open_catalog)
+        self.theme_button = caption_button("Açık Tema", self.toggle_theme)
+        self.settings_button = caption_button("Görünüm Ayarları", self.show_settings)
+        for control in (self.open_button, self.theme_button, self.settings_button):
+            heading.addWidget(control)
+        heading.addSpacing(4)
+        divider = W.QFrame(objectName="captionDivider")
+        divider.setFixedSize(1, 19)
+        heading.addWidget(divider, alignment=C.Qt.AlignVCenter)
+        heading.addSpacing(4)
+        W.QShortcut(G.QKeySequence(G.QKeySequence.Open), self, activated=self.open_button.click)
         self.caption_controls = {}
         for icon, action, purpose in (("minimize", self.showMinimized, "Küçült"),
                                        ("maximize", self.toggle_maximized, "Büyüt"),
                                        ("close", self.close, "Kapat")):
-            control = button("", action, purpose)
-            control.setObjectName("captionClose" if icon == "close" else "captionButton")
-            control.setFixedSize(39, 34)
-            control.setIconSize(C.QSize(16, 16))
-            control.setAccessibleName(purpose)
+            control = caption_button(purpose, action, close=icon == "close")
             heading.addWidget(control)
             self.caption_controls[icon] = control
         return bar
@@ -624,7 +714,10 @@ class Studio(W.QMainWindow):
                                      "Seçili bileşenin özelliklerini, seçeneklerini ve teknik seçicisini açın.")
         self.export_button = button("Seçilenleri Dışa Aktar", self.prepare_selected,
                                     "Seçili satırlar için dosyaları yazmadan önce bir önizleme açın. Ctrl+E", True)
+        self.sikulix_button = button("SikuliX Projesi…", self.prepare_sikulix,
+                                    "Seçili Qt ve Swing bileşenleriyle çalıştırılabilir bir SikuliX projesini önizleyin.")
         footer.addWidget(self.details_button)
+        footer.addWidget(self.sikulix_button)
         footer.addWidget(self.export_button)
         layout.addLayout(footer)
         return frame
@@ -846,7 +939,7 @@ class Studio(W.QMainWindow):
         W.QApplication.instance().setFont(font)
         chevron = ASSETS / "chrome" / ("chevron-dark.svg" if self.dark else "chevron-light.svg")
         self.setStyleSheet(stylesheet(dict(theme, font_size=self.font_size,
-                                           title_size=self.font_size + 9, tree_height=self.font_size + 15,
+                                           title_size=self.font_size + 6, tree_height=self.font_size + 15,
                                            heading_size=self.font_size + 1, component_size=self.font_size + 10,
                                            chip_size=max(11, self.font_size - 2),
                                            chevron=chevron.as_posix(),
@@ -855,6 +948,14 @@ class Studio(W.QMainWindow):
             tool.setIcon(material_icon(action, theme["text"]))
         self.action_header.arrange()
         self.settings_button.setIcon(material_icon("settings", theme["text"]))
+        self.open_button.setIcon(tinted_icon(ASSETS / "chrome" / "folder.svg", theme["text"]))
+        next_theme = "Açık Tema" if self.dark else "Koyu Tema"
+        self.theme_button.setAccessibleName(next_theme)
+        self.theme_button.setToolTip(next_theme)
+        self.theme_button.setIcon(tinted_icon(ASSETS / "chrome" / ("sun.svg" if self.dark else "moon.svg"),
+                                              theme["text"]))
+        self.progress.color = G.QColor(theme["accent"])
+        self.progress.update()
         self.update_caption_icons(theme)
         self.action_text.setFixedHeight(max(47, self.font_size * 2 + 10))
         self.table.verticalHeader().setDefaultSectionSize(self.font_size + 17)
@@ -864,16 +965,88 @@ class Studio(W.QMainWindow):
             "p {{ color:{text}; line-height:136%; }} h2 {{ color:{text}; font-size:21px; }}"
             "h3 {{ color:{accent}; font-size:15px; margin-top:14px; }}".format(**theme))
         self.help_text.setHtml(HELP)
-        self.theme_button.setText("Açık Tema" if self.dark else "Koyu Tema")
 
     def toggle_theme(self):
         self.dark = not self.dark
         self.apply_theme()
 
+    def file_picker(self, title, directory, mode, file_filter=""):
+        dialog = StudioDialog(self, title)
+        dialog.resize(760, 480)
+        dialog.setSizeGripEnabled(True)
+        picker = W.QFileDialog(dialog.body)
+        picker.setOption(W.QFileDialog.DontUseNativeDialog)
+        picker.setWindowFlags(C.Qt.Widget)
+        picker.setSizeGripEnabled(False)
+        picker.setObjectName("filePicker")
+        picker.setAcceptMode(W.QFileDialog.AcceptOpen)
+        picker.setFileMode(mode)
+        picker.setViewMode(W.QFileDialog.List)
+        picker.setLabelText(W.QFileDialog.LookIn, "Konum")
+        picker.setLabelText(W.QFileDialog.FileName, "Klasör" if mode == W.QFileDialog.Directory else "Dosya")
+        picker.setLabelText(W.QFileDialog.FileType, "Dosya türü")
+        picker.setLabelText(W.QFileDialog.Accept, "Seç" if mode == W.QFileDialog.Directory else "Aç")
+        picker.setLabelText(W.QFileDialog.Reject, "İptal")
+        if mode == W.QFileDialog.Directory:
+            picker.setOption(W.QFileDialog.ShowDirsOnly)
+        if file_filter:
+            picker.setNameFilter(file_filter)
+        if directory:
+            picker.setDirectory(directory)
+        picker.accepted.connect(dialog.accept)
+        picker.rejected.connect(dialog.reject)
+        dialog.content.addWidget(picker)
+        return picker.selectedFiles()[0] if dialog.exec_() == W.QDialog.Accepted else ""
+
+    def choose_folder(self, title, directory=""):
+        return self.file_picker(title, directory, W.QFileDialog.Directory)
+
+    def open_catalog_path(self):
+        return self.file_picker("Katalog Aç", "", W.QFileDialog.ExistingFile,
+                                "Object Studio kataloğu (components.json)")
+
+    def confirm_dialog(self, title, message):
+        dialog = StudioDialog(self, title)
+        details = label(message, "")
+        details.setWordWrap(True)
+        dialog.content.addWidget(details)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Save | W.QDialogButtonBox.Cancel)
+        buttons.button(W.QDialogButtonBox.Save).setText("Kaydet")
+        buttons.button(W.QDialogButtonBox.Save).setObjectName("primary")
+        buttons.button(W.QDialogButtonBox.Cancel).setText("İptal")
+        buttons.button(W.QDialogButtonBox.Cancel).setDefault(True)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        dialog.content.addWidget(buttons)
+        return dialog.exec_() == W.QDialog.Accepted
+
+    def prompt_text(self, title, field, value=""):
+        dialog = StudioDialog(self, title)
+        field_label = label(field, "muted")
+        editor = W.QLineEdit(value)
+        editor.setAccessibleName(field)
+        field_label.setBuddy(editor)
+        dialog.content.addWidget(field_label)
+        dialog.content.addWidget(editor)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        buttons.button(W.QDialogButtonBox.Ok).setText("Devam Et")
+        buttons.button(W.QDialogButtonBox.Ok).setObjectName("primary")
+        buttons.button(W.QDialogButtonBox.Cancel).setText("İptal")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        dialog.content.addWidget(buttons)
+        editor.setFocus()
+        editor.selectAll()
+        accepted = dialog.exec_() == W.QDialog.Accepted
+        return editor.text(), accepted
+
     def show_settings(self):
-        dialog = W.QDialog(self)
-        dialog.setWindowTitle("Görünüm ayarları")
-        form = W.QFormLayout(dialog)
+        dialog = StudioDialog(self, "Görünüm Ayarları")
+        form = W.QFormLayout()
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(9)
+        form.setFieldGrowthPolicy(W.QFormLayout.AllNonFixedFieldsGrow)
+        dialog.content.addLayout(form)
         family = W.QComboBox()
         family.setAccessibleName("Yazı tipi")
         family.addItems(list(dict.fromkeys(name for name, _ in self.typography.faces)))
@@ -885,7 +1058,12 @@ class Studio(W.QMainWindow):
         size.setRange(11, 22)
         size.setValue(self.font_size)
         size.setSuffix(" px")
-        preview = W.QLabel("Object Studio · Örnek metin \u0131\u015f\u0131k")
+        preview = label("Seçili yazı tipiyle önizleme · Işık", "")
+        preview.setContentsMargins(10, 6, 10, 6)
+        preview_card = W.QFrame(objectName="dialogFooter")
+        card = W.QHBoxLayout(preview_card)
+        card.setContentsMargins(4, 4, 4, 4)
+        card.addWidget(preview)
 
         def preview_font():
             preview.setFont(self.typography.font(family.currentText(), face.currentText(), size.value()))
@@ -908,13 +1086,15 @@ class Studio(W.QMainWindow):
         form.addRow("Yazı tipi", family)
         form.addRow("Ağırlık", face)
         form.addRow("Yazı boyutu", size)
-        form.addRow(preview)
+        dialog.content.addWidget(preview_card)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.Save | W.QDialogButtonBox.Cancel)
         buttons.button(W.QDialogButtonBox.Save).setText("Kaydet")
+        buttons.button(W.QDialogButtonBox.Save).setObjectName("primary")
         buttons.button(W.QDialogButtonBox.Cancel).setText("İptal")
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
+        dialog.content.addWidget(buttons)
+        family.setFocus()
         if dialog.exec_() == W.QDialog.Accepted:
             self.set_typography(family.currentText(), size.value(), face.currentText())
 
@@ -993,6 +1173,7 @@ class Studio(W.QMainWindow):
         for tool in self.action_tools.values():
             tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and bool(self.selected_records()))
+        self.sikulix_button.setEnabled(editing and not busy and bool(self.selected_records()))
         self.project_button.setEnabled(editing and bool(self.catalog.records))
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
         self.open_button.setEnabled(editing and not busy)
@@ -1436,8 +1617,7 @@ class Studio(W.QMainWindow):
                        if item["fixture"] == fixture and item["window"] == window), None)
         if not record:
             return
-        name, ok = W.QInputDialog.getText(self, "Yeniden adlandır", "Katalogda görünecek ad",
-                                          text=scope_title(record, prefix))
+        name, ok = self.prompt_text("Yeniden Adlandır", "Katalogda görünecek ad", scope_title(record, prefix))
         if not ok:
             return
         try:
@@ -1860,8 +2040,7 @@ class Studio(W.QMainWindow):
 
 
     def open_catalog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, "Katalog aç", "", "Object Studio kataloğu (components.json)",
-                                               options=W.QFileDialog.DontUseNativeDialog)
+        path = self.open_catalog_path()
         if path:
             try:
                 self.catalog = Catalog.load(Path(path))
@@ -1883,9 +2062,32 @@ class Studio(W.QMainWindow):
     def prepare_selected(self):
         self.prepare_export(mode_override="selected")
 
+    def prepare_sikulix(self):
+        records = self.selected_records()
+        if not records or self.job or self.pick_armed or self.live or self.live_pending is not None:
+            return
+        value, accepted = self.prompt_text("SikuliX projesi", "Proje adı", self.settings.value("sikulix_project", "playground"))
+        if not accepted:
+            return
+        try:
+            name = sikulix_name(value)
+            files = sikulix_project(name, records)
+        except (ValueError, OSError) as error:
+            self.report(str(error))
+            return
+        self.pages.setCurrentWidget(self.export_page)
+        self.mode.setCurrentIndex(self.mode.findData("selected"))
+        self.clear_export()
+        self.settings.setValue("sikulix_project", name)
+        self.export_project_name = name
+        self.show_export(files, name + "_lib_gen.py",
+                         "{} bileşen · {}.sikuli çalıştırma paketi · Klasör Seç ile dosyaları inceleyin.".format(
+                             len(records), name))
+
     def clear_export(self):
         self.preview = None
         self.export_files = None
+        self.export_project_name = ""
         self.code_payload = ""
         self.code.clear()
         self.json_preview.clear()
@@ -1922,31 +2124,40 @@ class Studio(W.QMainWindow):
             self.report(str(error))
             self.controls()
             return
-        self.code_payload = next(body.decode("utf-8") for file, body in files.items() if file.name == "components_lib.py")
+        self.show_export(files, "components_lib.py", "İçeriği inceledikten sonra Klasör Seç’e basın.")
+
+    def show_export(self, files, code_name, note):
+        self.code_payload = next(body.decode("utf-8") for file, body in files.items() if file.name == code_name)
         json_text = next(body.decode("utf-8") for file, body in files.items() if file.name == "components.json")
         self.code.setPlainText(self.code_payload)
         self.json_preview.setPlainText(json_text)
         self.export_files = files
         self.output.setCurrentWidget(self.code)
-        self.export_note.setText("İçeriği inceledikten sonra Klasör Seç’e basın.")
+        self.export_note.setText(note)
         self.notify("Dışa aktarma önizlemesi hazır.")
         self.controls()
 
     def choose_export_destination(self):
         if self.export_files is None:
             return
-        destination = W.QFileDialog.getExistingDirectory(self, "Kayıt klasörünü seçin",
-                                                        self.settings.value("export_path", str(Path.home())),
-                                                        options=W.QFileDialog.ShowDirsOnly | W.QFileDialog.DontUseNativeDialog)
+        destination = self.choose_folder("Kayıt klasörünü seçin", self.settings.value("export_path", str(Path.home())))
         if destination:
             self.settings.setValue("export_path", destination)
             try:
-                self.preview = Preview(Path(destination), self.export_files)
+                root = Path(destination).resolve()
+                create_only = ()
+                if self.export_project_name:
+                    name = self.export_project_name
+                    root = root / name
+                    if root.resolve() != root:
+                        raise ValueError("SikuliX projesi için yönlendirilmemiş bir klasör seçin.")
+                    create_only = (Path(name + "_lib.sikuli") / (name + "_lib.py"),)
+                self.preview = Preview(root, self.export_files, create_only=create_only)
                 changes = self.preview.diff().splitlines(keepends=True)
                 self.diff.setPlainText("".join("Değişiklik yok · " + line[len("Unchanged · "):]
                                                if line.startswith("Unchanged · ") else line for line in changes))
                 self.output.setCurrentWidget(self.diff)
-                self.export_note.setText("Kaydedilecek konum · {}".format(destination))
+                self.export_note.setText("Kaydedilecek konum · {}".format(root))
                 self.notify("Değişiklikleri inceleyip Dosyaları Kaydet’e basın.")
             except (ValueError, UnicodeError, OSError) as error:
                 self.preview = None
@@ -1975,14 +2186,14 @@ class Studio(W.QMainWindow):
     def write_export(self):
         if self.preview is None:
             return
-        answer = W.QMessageBox.question(self, "Dosyaları kaydet",
-                                        "İncelediğiniz dosyalar bu klasöre kaydedilsin mi?\n\n{}".format(self.preview.root),
-                                        W.QMessageBox.Yes | W.QMessageBox.No, W.QMessageBox.No)
-        if answer != W.QMessageBox.Yes:
+        if not self.confirm_dialog("Dosyaları kaydet",
+                                   "İncelediğiniz dosyalar bu klasöre kaydedilsin mi?\n\n{}".format(self.preview.root)):
             return
         try:
             backups = self.preview.write()
             message = "Dosyalar kaydedildi." if not backups else "Dosyalar kaydedildi · {} yedek oluşturuldu.".format(len(backups))
+            if self.export_project_name:
+                message += " SikuliX’te {}.sikuli paketini açın.".format(self.export_project_name)
             self.export_note.setText(message)
             self.notify(message, True)
         except (ValueError, OSError) as error:
