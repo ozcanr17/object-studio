@@ -1,3 +1,4 @@
+from collections import Counter
 import csv
 import io
 import json
@@ -23,13 +24,13 @@ DARK = {
     "app": "#11171d", "surface": "#192229", "input": "#141c22", "border": "#303e48",
     "text": "#e8eff2", "muted": "#a6b6c1", "accent": "#68d5b6", "accent_text": "#092922",
     "hover": "#26363f", "selection": "#20413c", "warning": "#ffc986", "stripe": "#1d2830",
-    "close_hover": "#71323d",
+    "close_hover": "#71323d", "error": "#ff9aa4",
 }
 LIGHT = {
     "app": "#edf2f7", "surface": "#ffffff", "input": "#f5f8fb", "border": "#c7d3e0",
     "text": "#172940", "muted": "#4f657d", "accent": "#17665b", "accent_text": "#ffffff",
     "hover": "#e6edf5", "selection": "#d7ece9", "warning": "#8b4500", "stripe": "#f2f6fa",
-    "close_hover": "#f5ced3",
+    "close_hover": "#f5ced3", "error": "#a32033",
 }
 TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "gtk": "GTK örnek uygulaması"}
 COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
@@ -57,6 +58,8 @@ def stylesheet(theme):
         QLabel#componentTitle {{ font-size:{component_size}px; font-weight:700; }}
         QLabel#muted {{ color:{muted}; }}
         QLabel#notice {{ color:{warning}; }}
+        QLabel#aliasErrorTip {{ color:{text}; background:{surface}; border:1px solid {error};
+                                border-radius:5px; padding:5px 8px; }}
         QFrame#empty {{ background:{input}; border:1px solid {border}; border-radius:7px; }}
         QLineEdit, QComboBox, QPlainTextEdit, QTextEdit, QTreeWidget, QListWidget, QTableWidget {{
             background:{input}; border:1px solid {border}; border-radius:6px;
@@ -70,10 +73,14 @@ def stylesheet(theme):
         QTextBrowser#help {{ border:0; background:{surface}; }}
         QLineEdit, QComboBox {{ padding:3px 8px; min-height:{control_height}px; }}
         QComboBox {{ padding-right:28px; }}
+        /* List-box mode respects the visible row limit and uses a scrollbar. */
+        QComboBox#inspectorChoice {{ combobox-popup:0; }}
         QComboBox::drop-down {{ subcontrol-origin:padding; subcontrol-position:top right;
                                width:26px; border:none; background:transparent; }}
         QComboBox::down-arrow {{ image:url("{chevron}"); width:12px; height:12px; }}
-        QLineEdit#alias {{ color:{accent}; font-family:monospace; }}
+        QLineEdit#alias {{ color:{text}; font-family:monospace; }}
+        QLineEdit#alias:disabled {{ color:{muted}; }}
+        QLineEdit#alias[editState="dirty"] {{ color:{warning}; }}
         QTreeWidget#navigation {{ background:{surface}; border:1px solid transparent; }}
         QTreeWidget#navigation:focus {{ border-color:{border}; }}
         QTreeWidget#navigation::item {{ min-height:{tree_height}px; padding:1px 3px; }}
@@ -91,14 +98,12 @@ def stylesheet(theme):
         QPushButton#captionClose:hover {{ background:{close_hover}; }}
         QPushButton#captionButton:focus, QPushButton#captionClose:focus {{ border:1px solid {accent}; }}
         QPushButton#captionButton:disabled {{ background:transparent; }}
-        QPushButton#chip {{ color:{muted}; background:{input}; border:1px solid {border};
-                            border-radius:10px; padding:1px 6px; font-size:{chip_size}px; min-height:17px; }}
-        QPushButton#chip:checked {{ color:{accent}; background:{selection}; border-color:{selection}; }}
         QPushButton#primary {{ background:{accent}; color:{accent_text}; border-color:{accent}; }}
         QPushButton#primary:hover {{ border-color:{text}; }}
         QPushButton#primary:disabled {{ background:{input}; color:{muted}; border-color:{border}; }}
         QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled {{ color:{muted}; background:{input}; }}
         QPushButton:focus, QLineEdit:focus, QComboBox:focus, QTreeWidget:focus, QListWidget:focus {{ border:1px solid {accent}; }}
+        QLineEdit#alias[editState="error"] {{ color:{error}; border-color:{error}; }}
         QHeaderView::section {{ background:{surface}; border:0; padding:5px; color:{muted}; }}
         QTreeView::item, QListView::item {{ padding:3px 2px; }}
         QTreeView::item:selected, QListView::item:selected {{ background:{selection}; color:{text}; }}
@@ -467,6 +472,8 @@ class Studio(W.QMainWindow):
         self.pick_point = None
         self.active_record = None
         self.alias_drafts = {}
+        self.alias_error_timer = C.QTimer(self, singleShot=True, interval=1400)
+        self.alias_error_timer.timeout.connect(self.clear_alias_error)
         self.highlight = Highlight(self)
         self.source = "Örnek uygulama kapalı"
         self.preview = None
@@ -515,8 +522,8 @@ class Studio(W.QMainWindow):
         self.live_timer.timeout.connect(self.live_tick)
         self.pick_timer = C.QTimer(self, interval=35)
         self.pick_timer.timeout.connect(self.pick_tick)
-        for keys, action in [("Ctrl+P", self.arm_pick),
-                             ("Ctrl+L", self.toggle_live), ("Esc", self.cancel),
+        for keys, action in [("Ctrl+1", self.arm_pick),
+                             ("Ctrl+2", self.toggle_live), ("Esc", self.cancel),
                              ("Ctrl+F", self.focus_search), ("Ctrl+E", self.prepare_selected),
                              ("F1", self.show_help)]:
             W.QShortcut(G.QKeySequence(keys), self, activated=action)
@@ -623,9 +630,9 @@ class Studio(W.QMainWindow):
         self.fixture.currentIndexChanged.connect(self.fixture_changed)
         self.launch = button("Örneği Aç", self.launch_fixture, "Seçilen örnek uygulamayı yeni bir pencerede başlatın.")
         self.pick_button = button("Tıklayarak Seç", self.arm_pick,
-                                  "Açık örnekte tıkladığınız bileşeni kataloğa ekleyin veya seçin. Ctrl+P")
+                                  "Açık örnekte tıkladığınız bileşeni kataloğa ekleyin veya seçin. Ctrl+1")
         self.live_button = button("Canlı Tarama", self.toggle_live,
-                                  "Örnek pencereye tıklayın, ardından sekmeler ve açılan pencerelerde gezinin. Ctrl+L", True)
+                                  "Örnek pencereye tıklayın, ardından sekmeler ve açılan pencerelerde gezinin. Ctrl+2", True)
         for widget in (self.fixture, self.launch, self.pick_button, self.live_button):
             capture_bar.addWidget(widget)
         capture_bar.addStretch()
@@ -642,25 +649,20 @@ class Studio(W.QMainWindow):
         self.role.setAccessibleName("Bileşen türü")
         self.role.setToolTip("Yalnızca seçtiğiniz türdeki bileşenleri gösterin.")
         self.role.currentIndexChanged.connect(self.rebuild)
+        self.component_view = W.QComboBox()
+        self.component_view.setAccessibleName("Bileşen görünümü")
+        self.component_view.setToolTip("Bileşenleri sekmelere göre ağaçta veya tek tabloda gösterin.")
+        self.component_view.addItem("Ağaç", False)
+        self.component_view.addItem("Tablo", True)
+        self.component_view.currentIndexChanged.connect(self.switch_component_view)
+        self.flat_view = False
         self.repository_button = W.QCheckBox("Tüm örnekleri göster")
         self.repository_button.setToolTip("Katalogdaki tüm örnek uygulamaların bileşenlerini listeleyin.")
         self.repository_button.toggled.connect(self.rebuild)
         browse.addWidget(self.search)
-        chips = W.QHBoxLayout()
-        chips.setSpacing(4)
-        self.role_chips = {}
-        for text, role in (("Tümü", ""), ("Metin alanı", "textbox"), ("Açılır liste", "combobox"), ("Tablo", "table")):
-            chip = button(text, lambda checked, value=role: self.filter_by_role(value),
-                          "Bileşen ağacını bu türe göre süz.")
-            chip.setObjectName("chip")
-            chip.setCheckable(True)
-            chips.addWidget(chip)
-            self.role_chips[role] = chip
-        chips.addStretch()
-        browse.addLayout(chips)
         filters = W.QHBoxLayout()
         filters.addWidget(self.role, 1)
-        filters.addWidget(self.repository_button)
+        filters.addWidget(self.component_view)
         browse.addLayout(filters)
 
         self.navigation = W.QTreeWidget(objectName="navigation")
@@ -692,7 +694,7 @@ class Studio(W.QMainWindow):
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(31)
         headers = self.table.horizontalHeader()
-        headers.setMinimumSectionSize(76)
+        headers.setMinimumSectionSize(88)
         headers.setSectionResizeMode(W.QHeaderView.Interactive)
         for column, width in enumerate([185, 121, 140, 96, 90, 270, 109]):
             self.table.setColumnWidth(column, width)
@@ -725,13 +727,14 @@ class Studio(W.QMainWindow):
         self.list_view.addWidget(self.empty)
         browse.addWidget(self.list_view, 1)
         navigation_footer = W.QHBoxLayout()
-        self.view_button = button("Tablo Görünümü", self.switch_component_view, "Listeyi tek tabloda veya sekmelere ayrılmış ağaçta aç.")
-        self.flat_view = False
         self.order_button = button("Ekran Sırası", self.reset_order, "Tabloyu ekran sırasına döndür.")
+        order_size = self.order_button.sizePolicy()
+        order_size.setRetainSizeWhenHidden(True)
+        self.order_button.setSizePolicy(order_size)
         self.order_button.hide()
-        navigation_footer.addWidget(self.view_button)
-        navigation_footer.addWidget(self.order_button)
+        navigation_footer.addWidget(self.repository_button)
         navigation_footer.addStretch()
+        navigation_footer.addWidget(self.order_button)
         browse.addLayout(navigation_footer)
 
         self.columns = W.QSplitter(C.Qt.Horizontal)
@@ -784,15 +787,20 @@ class Studio(W.QMainWindow):
         layout.addWidget(self.detail_status)
         self.alias = W.QLineEdit(placeholderText="Python adı", objectName="alias")
         self.alias.setAccessibleName("Python adı")
-        self.alias.setToolTip("Bileşenin üretilen kodda kullanılacak adı.")
+        self.alias.setToolTip("Bileşenin katalogdaki Python adı. Enter ile kaydedin, Esc ile vazgeçin.")
         self.alias.textEdited.connect(self.edit_alias_draft)
         self.alias.returnPressed.connect(self.apply_alias)
         self.alias.installEventFilter(self)
+        self.alias_error_tip = label("", "aliasErrorTip")
+        self.alias_error_tip.setParent(frame)
+        self.alias_error_tip.setWordWrap(True)
+        self.alias_error_tip.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        self.alias_error_tip.hide()
         alias_row = W.QHBoxLayout()
         alias_row.addWidget(self.alias, 1)
-        self.copy_alias_button = self.alias_icon("Python adını kopyala", self.copy_alias)
-        self.apply_alias_button = self.alias_icon("Adı uygula", self.apply_alias)
-        self.discard_alias_button = self.alias_icon("Değişiklikten vazgeç", self.discard_alias)
+        self.copy_alias_button = self.alias_icon("Kaydedilen Python adını kopyala", self.copy_alias)
+        self.apply_alias_button = self.alias_icon("Python adını kaydet · Enter", self.apply_alias)
+        self.discard_alias_button = self.alias_icon("Değişiklikten vazgeç · Esc", self.discard_alias)
         for control in (self.copy_alias_button, self.apply_alias_button, self.discard_alias_button):
             alias_row.addWidget(control)
         self.reveal_button = button("Göster", self.reveal_window,
@@ -808,7 +816,10 @@ class Studio(W.QMainWindow):
         self.action_text.setAccessibleName("Bileşenin yeni metni")
         self.action_text.setFixedHeight(47)
         action_row.addWidget(self.action_text, 1)
-        self.action_choice = W.QComboBox()
+        self.action_choice = W.QComboBox(objectName="inspectorChoice")
+        self.action_choice.setMaxVisibleItems(10)
+        self.action_choice.view().setVerticalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
+        self.action_choice.view().setVerticalScrollMode(W.QAbstractItemView.ScrollPerItem)
         self.action_choice.setAccessibleName("Örnek uygulamada seçilecek seçenek")
         self.action_choice.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Fixed)
         action_row.addWidget(self.action_choice, 1)
@@ -845,10 +856,22 @@ class Studio(W.QMainWindow):
         self.locator = editor()
         self.locator.setToolTip("Bileşeni ayırt etmek için kullanılan teknik alanlar.")
         self.inspector.addTab(self.locator, "Seçici")
+        self.options_page = W.QWidget()
+        options_layout = W.QVBoxLayout(self.options_page)
+        options_layout.setContentsMargins(4, 5, 4, 4)
+        options_toolbar = W.QHBoxLayout()
+        self.option_search = W.QLineEdit(placeholderText="Seçeneklerde ara")
+        self.option_search.setAccessibleName("Okunan seçeneklerde ara")
+        self.option_search.setClearButtonEnabled(True)
+        self.option_search.textChanged.connect(self.filter_options)
+        self.option_count = label("", "muted")
+        options_toolbar.addWidget(self.option_search, 1)
+        options_toolbar.addWidget(self.option_count)
+        options_layout.addLayout(options_toolbar)
         self.options = W.QListWidget()
-        self.options.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
-        self.options.setToolTip("Dışa aktarılacak seçenekleri Ctrl veya Shift ile seçebilirsiniz.")
-        self.inspector.addTab(self.options, "Seçenekler")
+        self.options.setAccessibleName("Örnek uygulamadan okunan seçenekler")
+        options_layout.addWidget(self.options, 1)
+        self.inspector.addTab(self.options_page, "Seçenekler")
         self.data_page = W.QWidget()
         data_layout = W.QVBoxLayout(self.data_page)
         data_layout.setContentsMargins(4, 5, 4, 4)
@@ -976,7 +999,7 @@ class Studio(W.QMainWindow):
         self.setStyleSheet(stylesheet(dict(theme, font_size=font_px,
                                            title_size=font_px + 6, tree_height=font_px + 11,
                                            heading_size=font_px + 1, component_size=font_px + 9,
-                                           chip_size=max(10, font_px - 2), tab_size=max(10, font_px - 1),
+                                           tab_size=max(10, font_px - 1),
                                            chevron=chevron.as_posix(),
                                            control_height=max(17, font_px + 3),
                                            button_height=max(17, font_px + 2))))
@@ -1512,9 +1535,6 @@ class Studio(W.QMainWindow):
         self.role.setCurrentIndex(max(0, self.role.findData(role)))
         role = self.role.currentData()
         self.role.blockSignals(role_signals)
-        for value, chip in self.role_chips.items():
-            chip.setEnabled(not value or self.role.findData(value) >= 0)
-            chip.setChecked(value == role)
 
         self.items = [record for record in scope if (not role or record["role"] == role)
                       and (not query or query in search_text(" ".join(self.row_text(record, all_fixtures)
@@ -1559,18 +1579,10 @@ class Studio(W.QMainWindow):
             elif self.catalog.records:
                 title, message = "Bu örnek için kayıt yok", "Tüm örnekleri göster seçeneğiyle katalogdaki diğer bileşenlere bakın."
             else:
-                title, message = "Bileşen listesi boş", "Bir örnek uygulama açıp pencereyi tarayın veya kayıtlı bir kataloğu açın."
+                title, message = "Bileşen listesi boş", "Örneği Aç ile başlayın veya kayıtlı bir kataloğu açın."
             self.empty_title.setText(title)
             self.empty_message.setText(message)
         self.selection_changed()
-
-    def filter_by_role(self, role):
-        index = self.role.findData(role)
-        if index >= 0:
-            if self.role.currentIndex() == index:
-                self.role_chips[role].setChecked(True)
-            else:
-                self.role.setCurrentIndex(index)
 
     def rebuild_navigation(self, filtered):
         expanded = set()
@@ -1696,8 +1708,7 @@ class Studio(W.QMainWindow):
         self.navigation.blockSignals(blocked)
 
     def switch_component_view(self):
-        self.flat_view = not self.flat_view
-        self.view_button.setText("Ağaç Görünümü" if self.flat_view else "Tablo Görünümü")
+        self.flat_view = self.component_view.currentData()
         self.order_button.setVisible(self.flat_view)
         if self.flat_view:
             self.hide_details()
@@ -1758,10 +1769,16 @@ class Studio(W.QMainWindow):
         if not any(record is item for item in selection):
             record = selection[0] if selection else None
         previous = self.active_record
+        previous_identity = self.alias_draft_key()
         self.active_record = record
+        changed = self.alias_draft_key() != previous_identity
+        if changed:
+            self.clear_alias_error()
         self.sync_navigation_selection()
         self.properties.clear()
         self.options.clear()
+        if changed:
+            self.option_search.clear()
         self.alias.setText(self.alias_drafts.get(self.alias_draft_key(), record["alias"]) if record else "")
         self.description.setText(record["description"] if record else "")
         selector = {}
@@ -1831,28 +1848,41 @@ class Studio(W.QMainWindow):
                     font = item.font()
                     font.setBold(True)
                     item.setFont(font)
-                    item.setToolTip("Örnek uygulamada seçili.")
+                    status = "Örnek uygulamada seçili."
                     selected_item = item
                 else:
-                    item.setToolTip("Son taramada görünüyordu." if title in visible
-                                    else "Önceki taramada veya görünür alanın dışında gözlemlendi.")
+                    status = ("Son taramada görünüyordu." if title in visible
+                              else "Önceki taramada veya görünür alanın dışında gözlemlendi.")
+                item.setToolTip("{}\n{}".format(title, status))
                 self.options.addItem(item)
             if selected_item is not None:
                 self.options.scrollToItem(selected_item)
+        self.filter_options(self.option_search.text())
         self.populate_cells(record["properties"] if record else {})
-        self.inspector.setTabVisible(self.inspector.indexOf(self.options), bool(self.options.count()))
-        if (key(record) if record else None) != (key(previous) if previous else None):
+        self.inspector.setTabVisible(self.inspector.indexOf(self.options_page), bool(self.options.count()))
+        if changed:
             self.action_feedback.hide()
             if self.cells.rowCount():
                 self.inspector.setCurrentWidget(self.data_page)
             elif self.options.count():
-                self.inspector.setCurrentWidget(self.options)
+                self.inspector.setCurrentWidget(self.options_page)
             else:
                 self.inspector.setCurrentWidget(self.summary_page)
         if record is not previous:
             self.configure_actions(record)
         self.action_header.arrange()
         self.controls()
+
+    def filter_options(self, text):
+        query = search_text(text.strip())
+        total = self.options.count()
+        matches = 0
+        for row in range(total):
+            item = self.options.item(row)
+            match = not query or query in search_text(item.text())
+            item.setHidden(not match)
+            matches += match
+        self.option_count.setText("{} / {} seçenek".format(matches, total) if query else "{} seçenek".format(total))
 
     def configure_actions(self, record):
         actions = capture.available_actions(self.session, record)
@@ -1871,7 +1901,8 @@ class Studio(W.QMainWindow):
         elif action == "select":
             self.action_hint.setText("Seçenek seç")
             values = record["properties"]["options"]["value"]
-            self.action_choice.addItems([value for value in values if values.count(value) == 1])
+            counts = Counter(values)
+            self.action_choice.addItems([value for value in values if counts[value] == 1])
             selected = record["properties"].get("selection", {}).get("value", [])
             if selected:
                 self.action_choice.setCurrentText(selected[0] if isinstance(selected, list) else str(selected))
@@ -2123,6 +2154,7 @@ class Studio(W.QMainWindow):
     def edit_alias_draft(self, text):
         record = self.active_record
         if record is not None:
+            self.clear_alias_error()
             identity = self.alias_draft_key()
             if text == record["alias"]:
                 self.alias_drafts.pop(identity, None)
@@ -2133,8 +2165,30 @@ class Studio(W.QMainWindow):
     def update_alias_controls(self):
         dirty = self.alias_draft_key() in self.alias_drafts
         for control in (self.apply_alias_button, self.discard_alias_button):
-            control.setVisible(dirty)
             control.setEnabled(dirty and self.alias.isEnabled())
+        state = "error" if self.alias_error_timer.isActive() else "dirty" if dirty else "clean"
+        if self.alias.property("editState") != state:
+            self.alias.setProperty("editState", state)
+            self.alias.style().unpolish(self.alias)
+            self.alias.style().polish(self.alias)
+            self.alias.update()
+
+    def show_alias_error(self, message):
+        self.alias_error_timer.start()
+        self.update_alias_controls()
+        tip = self.alias_error_tip
+        origin = self.alias.mapTo(self.details, C.QPoint(0, self.alias.height() + 3))
+        width = min(tip.fontMetrics().horizontalAdvance(message) + 28, self.details.width() - origin.x() - 10)
+        tip.setText(message)
+        tip.setGeometry(origin.x(), origin.y(), width, tip.heightForWidth(width))
+        tip.show()
+        tip.raise_()
+
+    def clear_alias_error(self):
+        if not self.alias_error_tip.isHidden():
+            self.alias_error_timer.stop()
+            self.alias_error_tip.hide()
+            self.update_alias_controls()
 
     def apply_alias(self):
         if not self.apply_alias_button.isEnabled():
@@ -2142,11 +2196,12 @@ class Studio(W.QMainWindow):
         record = self.active_record
         value = self.alias.text().strip()
         if not valid_alias(value):
-            self.notify(summary_alias(value))
+            self.show_alias_error("Küçük harf veya alt çizgiyle başlayın. Küçük harf, rakam ve alt çizgi kullanın.")
             return
         if any(row is not record and row["alias"] == value for row in self.catalog.records):
-            self.notify("Bu Python adı katalogda zaten kullanılıyor.")
+            self.show_alias_error("Bu Python adı zaten kullanılıyor.")
             return
+        self.clear_alias_error()
         self.alias_drafts.pop(self.alias_draft_key(), None)
         record["alias"] = value
         self.clear_export()
@@ -2155,6 +2210,7 @@ class Studio(W.QMainWindow):
 
     def discard_alias(self):
         if self.active_record is not None:
+            self.clear_alias_error()
             self.alias_drafts.pop(self.alias_draft_key(), None)
             self.alias.setText(self.active_record["alias"])
             self.update_alias_controls()

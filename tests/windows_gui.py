@@ -15,7 +15,7 @@ from PyQt5.QtTest import QTest
 from object_studio import capture
 from object_studio.catalog import key
 from object_studio.objects import load_objects
-from object_studio.ui import ALIAS_COLUMN, COLUMNS, Studio
+from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
 
 
 def wait_until(predicate, timeout=12000):
@@ -140,6 +140,46 @@ def capture_image(studio, evidence, name):
     assert studio.grab().save(str(evidence / name))
 
 
+def assert_option_popup(studio, evidence):
+    show_studio(studio)
+    tool = studio.action_tools["select"]
+    assert tool.isVisible() and tool.isEnabled()
+    QTest.mouseClick(tool, C.Qt.LeftButton)
+    choice = studio.action_choice
+    view = choice.view()
+    wait_until(view.isVisible, timeout=1000)
+    assert choice.count() == 64
+    viewport = view.viewport()
+    visible_rows = sum(view.visualRect(choice.model().index(row, 0)).intersects(viewport.rect())
+                       for row in range(choice.count()))
+    assert 1 <= visible_rows <= 10, visible_rows
+    scroll = view.verticalScrollBar()
+    assert scroll.isVisible() and scroll.maximum() > scroll.minimum()
+    screenshot = "windows-inspector-option-popup-{}.png".format(studio.session.kind)
+    assert view.window().grab().save(str(evidence / screenshot))
+    point = viewport.rect().center()
+    event = G.QWheelEvent(C.QPointF(point), C.QPointF(viewport.mapToGlobal(point)),
+                          C.QPoint(), C.QPoint(0, -120), C.Qt.NoButton,
+                          C.Qt.NoModifier, C.Qt.NoScrollPhase, False)
+    before = scroll.value()
+    W.QApplication.sendEvent(viewport, event)
+    wait_until(lambda: scroll.value() > before, timeout=1000)
+    scroll.setValue(scroll.maximum())
+    last = choice.model().index(choice.count() - 1, 0)
+    QTest.qWait(360)
+    QTest.mouseMove(viewport, view.visualRect(last).center())
+    QTest.mouseClick(viewport, C.Qt.LeftButton, pos=view.visualRect(last).center())
+    assert not view.isVisible() and choice.currentIndex() == last.row()
+    click(studio.action_button)
+    wait_until(lambda: studio.job is None)
+    assert "İşlem uygulandı" in studio.action_feedback.text()
+
+
+def assert_alias_style(studio, state, color):
+    assert studio.alias.property("editState") == state
+    assert studio.alias.palette().color(G.QPalette.Text).name() == color
+
+
 def main():
     assert os.name == "nt"
     C.QCoreApplication.setAttribute(C.Qt.AA_EnableHighDpiScaling)
@@ -228,9 +268,12 @@ def main():
         assert studio.statusBar().height() >= 30
         tab_height = studio.pages.tabBar().tabRect(0).height()
         assert studio.search.font().pixelSize() == 13 and tab_height <= 30, (studio.search.font().pixelSize(), tab_height)
-        switch_page(studio, studio.help_page)
+        show_studio(studio)
+        QTest.keyClick(studio, C.Qt.Key_F1)
+        assert studio.pages.currentWidget() is studio.help_page
         assert "Python adı" in studio.help_text.toPlainText()
         assert "Klavye kısayolları" in studio.help_text.toPlainText()
+        assert "Ctrl+1" in studio.help_text.toPlainText() and "Ctrl+2" in studio.help_text.toPlainText()
         capture_image(studio, evidence, "windows-turkish-help{}.png".format("-150" if scaled_layout else ""))
         switch_page(studio, studio.components_page)
         if scaled_layout:
@@ -255,7 +298,8 @@ def main():
             wait_until(lambda: bool(platform.windows(qt)))
             show_studio(studio)
             foreground = platform.user32.GetForegroundWindow()
-            click(studio.pick_button)
+            QTest.keyClick(studio, C.Qt.Key_1, C.Qt.ControlModifier)
+            assert studio.pick_armed and not studio.pick_for_live
             assert platform.user32.GetForegroundWindow() == foreground
             native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.job is None and not studio.pick_armed)
@@ -271,11 +315,13 @@ def main():
             print("PASS Pick on open fixture · add once, select existing, preserve focus when armed")
             show_studio(studio)
             started = perf_counter()
-            click(studio.live_button)
+            QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
+            assert studio.pick_armed and studio.pick_for_live
             native_click(qt, title, ("General", "TabItem"))
             wait_until(lambda: studio.live and len(studio.catalog.records) > 1)
             show_studio(studio)
-            click(studio.live_button)
+            QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
+            assert not studio.live
             wait_until(lambda: studio.job is None)
             duration = perf_counter() - started
             assert studio.source == "real · Windows UI Automation", studio.validation.toPlainText()
@@ -299,7 +345,7 @@ def main():
             QTest.mouseClick(studio.navigation.viewport(), C.Qt.LeftButton,
                              pos=studio.navigation.visualItemRect(node).center())
             assert studio.active_record["label"] == "Name" and studio.detail_title.text() == "Name"
-            assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.options))
+            assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.options_page))
             assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.data_page))
             studio.select_key(key(component(studio, "Status", "textbox")))
             assert studio.action_panel.isHidden()
@@ -358,7 +404,7 @@ def main():
             apply_action(studio, component(studio, "Reset", "button"), "click")
             assert qt.titles[1] not in platform.windows(qt)
             studio.select_key(key(component(studio, "Name", "textbox")))
-            click(studio.view_button)
+            studio.component_view.setCurrentText("Tablo")
             assert studio.list_view.currentWidget() is studio.table and studio.details.isHidden()
             print("PASS CAP-02/MOD-03 · Qt UIA, visual order and paired fields ({:.2f}s)".format(duration))
 
@@ -376,18 +422,43 @@ def main():
             assert edit is not None and edit.isVisible()
             assert edit is studio.alias
             committed = studio.active_record["alias"]
+            theme = DARK if studio.dark else LIGHT
+            assert_alias_style(studio, "clean", theme["text"])
+            for control in (studio.copy_alias_button, studio.apply_alias_button, studio.discard_alias_button):
+                assert control.isVisible() and control.accessibleName() and not control.text() and not control.icon().isNull()
+            assert studio.copy_alias_button.isEnabled()
+            assert not studio.apply_alias_button.isEnabled() and not studio.discard_alias_button.isEnabled()
+            edit.selectAll()
+            QTest.keyClicks(edit, component(studio, "Description", "textbox")["alias"])
+            QTest.keyClick(edit, C.Qt.Key_Return)
+            assert_alias_style(studio, "error", theme["error"])
+            assert studio.alias_error_tip.isVisible() and "zaten kullanılıyor" in studio.alias_error_tip.text()
+            assert studio.alias_error_tip.height() > 0
+            assert studio.grab().save(str(evidence / "windows-inspector-alias-error.png"))
+            assert studio.active_record["alias"] == committed
+            wait_until(lambda: studio.alias.property("editState") == "dirty" and studio.alias_error_tip.isHidden(), timeout=2500)
+            edit.selectAll()
+            QTest.keyClicks(edit, "2invalid")
+            QTest.keyClick(edit, C.Qt.Key_Return)
+            assert_alias_style(studio, "error", theme["error"])
+            assert "Küçük harf" in studio.alias_error_tip.text()
+            QTest.keyClick(edit, C.Qt.Key_Escape)
+            assert_alias_style(studio, "clean", theme["text"])
+            assert studio.alias.text() == committed and studio.alias_error_tip.isHidden()
             edit.selectAll()
             QTest.keyClicks(edit, "canceled_name")
             assert studio.active_record["alias"] == committed
-            for control in (studio.copy_alias_button, studio.apply_alias_button, studio.discard_alias_button):
-                assert control.isVisible() and control.accessibleName() and not control.text() and not control.icon().isNull()
-            capture_image(studio, evidence, "windows-compact-alias-draft.png")
+            assert_alias_style(studio, "dirty", theme["warning"])
+            assert studio.apply_alias_button.isEnabled() and studio.discard_alias_button.isEnabled()
+            capture_image(studio, evidence, "windows-inspector-alias-draft.png")
             click(studio.discard_alias_button)
-            assert studio.alias.text() == committed and studio.apply_alias_button.isHidden()
+            assert studio.alias.text() == committed and not studio.apply_alias_button.isEnabled()
+            assert_alias_style(studio, "clean", theme["text"])
             studio.alias.selectAll()
             QTest.keyClicks(studio.alias, "fixture_sample_name")
             assert studio.active_record["alias"] == committed
             click(studio.apply_alias_button)
+            assert_alias_style(studio, "clean", theme["text"])
             assert studio.table.item(studio.table.currentRow(), ALIAS_COLUMN).text() == "fixture_sample_name"
             click(studio.copy_alias_button)
             assert W.QApplication.clipboard().text() == "fixture_sample_name"
@@ -525,7 +596,7 @@ def main():
             assert any(cell["label"] == "Inventory Item 40" for cell in table["cells"]["value"])
             assert table["headers"]["value"] == ["ID", "Name", "Category", "Value"]
             inventory_table = records(studio, "Lists", "table", "Inventory Table")[0]
-            click(studio.view_button)
+            studio.component_view.setCurrentText("Ağaç")
             studio.select_key(key(inventory_table))
             if studio.details.isHidden():
                 click(studio.details_button)
@@ -556,7 +627,19 @@ def main():
             for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
                 target = component(studio, name, role, "Lists")
                 value = target["properties"]["options"]["value"][-1]
-                apply_action(studio, target, "select", value)
+                if role == "list":
+                    studio.select_key(key(target))
+                    assert studio.inspector.currentWidget() is studio.options_page
+                    QTest.keyClicks(studio.option_search, "ornek 64")
+                    assert studio.option_count.text() == "1 / 64 seçenek"
+                    assert not studio.options.item(63).isHidden() and studio.options.item(0).isHidden()
+                    capture_image(studio, evidence, "windows-inspector-option-search.png")
+                    studio.option_search.clear()
+                    assert studio.option_count.text() == "64 seçenek" and not studio.options.item(0).isHidden()
+                    assert_option_popup(studio, evidence)
+                    print("PASS option search and popup · max 10 visible, wheel scroll and last of 64 applied")
+                else:
+                    apply_action(studio, target, "select", value)
                 assert component(studio, name, role, "Lists")["properties"]["selection"]["value"] == [value]
                 apply_action(studio, target, "read")
                 assert "64 seçenek" in studio.action_feedback.text() and value in studio.action_feedback.text()
@@ -658,7 +741,11 @@ def main():
             for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
                 target = component(studio, name, role, "Lists")
                 value = target["properties"]["options"]["value"][-1]
-                apply_action(studio, target, "select", value)
+                if role == "combobox":
+                    studio.select_key(key(target))
+                    assert_option_popup(studio, evidence)
+                else:
+                    apply_action(studio, target, "select", value)
                 assert value in component(studio, name, role, "Lists")["properties"]["selection"]["value"]
                 apply_action(studio, target, "read")
                 assert "64 seçenek" in studio.action_feedback.text() and value in studio.action_feedback.text()
@@ -710,6 +797,8 @@ def main():
             assert list(catalog_file.parent.iterdir()) == [catalog_file]
             exported = load_objects(catalog_file).records
             assert len(exported) == len(studio.catalog.records)
+            lines = catalog_file.read_text(encoding="utf-8").splitlines()
+            assert len([line for line in lines if line.startswith('{u"alias":')]) == len(exported)
             assert {"qt", "swing"} == {row["fixture"] for row in exported}
             assert all(row["observation"].get("provider_properties") for row in exported)
             assert any(row["properties"].get("background_family", {}).get("value") == "Turuncu" for row in exported)
