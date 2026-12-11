@@ -104,6 +104,18 @@ def move_window(session, title, x, y):
             thread_dpi_context(previous)
 
 
+def position_highlight(handle, x, y, width, height):
+    if owner(handle) != os.getpid():
+        raise RuntimeError("Geçersiz Object Studio vurgu penceresi.")
+    previous = thread_dpi_context(ctypes.c_void_p(-4)) if thread_dpi_context is not None else None
+    try:
+        if not user32.SetWindowPos(handle, ctypes.c_void_p(-1), x, y, width, height, 0x210):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        if previous:
+            thread_dpi_context(previous)
+
+
 def close_window(session, title):
     """Request close on a secondary window and wait for the fixture to hide it."""
     if title == session.titles[0]:

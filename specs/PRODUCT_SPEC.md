@@ -15,8 +15,8 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 - Inspector yalnız harness'ın başlattığı Qt ve Swing örneklerinde gözlemlenen bileşen için geçerli işlemleri gösterir. Metin değiştirme, tıklama ve seçenek seçme sonrasında değerler ile açık pencereler yeniden okunur. Ayrıntı sekmeleri bileşenin verisine göre açılır. Pencere ve sekme katalog adları otomatik Python adlarını günceller.
 - Alt durum çubuğu canlı taramada gözlemlenen tekil bileşen sayısını ve işlem sürerken küçük bir ilerleme göstergesini gösterir. Temalı uygulama başlığında küçültme, büyütme/geri yükleme ve kapatma bulunur.
 - Ayarlar desteklenen yazı tipini, ağırlığı ve boyutu saklar. Bileşen ağacı tür sütununu içeriği kadar genişletir. Sağ üstte yalnızca seçili bileşen için kullanılabilir işlemler ikon ve metinle görünür. **Oku** komutunun sonucu sağ panelde gösterilir.
-- Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Proje dışa aktarımı aynı işlemleri çağıran Python 2.7 ve Jython 2.7 uyumlu istemci sunar.
-- Inspector seçimi, çalıştırılabilir bir SikuliX paketine dışa aktarılabilir. Projenin manuel kitaplığı, üretilen bileşen işlevleri ve referans görsel kayıtları ayrı .sikuli paketleri olarak hazırlanır. Dışa aktarma önizleme, diff ve onay üzerinden ilerler. Yeniden dışa aktarma, kullanıcının kitaplık kodunu korur.
+- Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Özel katalog etiketi, erişilebilir kaynak etiketi ve teknik seçiciden ayrı saklanır. Göster, açık örnek pencerede doğrulanan tekil ve görünür bileşeni bir saniye sarı çerçeveyle vurgular.
+- Seçim, pencere veya tüm katalog `<proje>_objects.sikuli/<proje>_objects.py` içinde veri olarak yazılır. Sağlayıcının gözlenen alanları, hiyerarşi yolu ve anlık adres bilgisi ortak kayıtla birlikte korunur. Dışa aktarma önizleme, diff ve onay üzerinden ilerler.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
 - Pick Element: fixture'ın seçili bileşeninin inceleme görünümü; kapsam dışı pencereye geçildiğinde yakalamayı durdur.

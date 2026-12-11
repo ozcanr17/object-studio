@@ -1,0 +1,25 @@
+# Nesne dosyasının alanları
+
+Object Studio seçilen kapsamı `<proje>_objects.sikuli/<proje>_objects.py` dosyasına yazar. Modülde veri olarak `OBJECTS` sözlüğü bulunur. `format`, `schema` ve `components` katalog sözleşmesini oluşturur. Modül UTF-8 ve Python 2.7 uyumludur. Object Studio yeniden açarken veriyi Python kodunu çalıştırmadan ayrıştırır.
+
+| Alan | Anlamı |
+|---|---|
+| `label` | Sağlayıcıdan okunan özgün erişilebilir ad. Boş olabilir. |
+| `display_label` | İsteğe bağlı kullanıcı etiketi. Kaynak uygulama ve seçici kendi adını korur. |
+| `alias`, `description` | Kullanıcının düzenleyebildiği Python adı ve açıklama. |
+| `fixture`, `window`, `tab`, `panel`, `role` | Örnek, pencere ve sekme yolu, gözlenen grup bağlamı ve ortak rol. |
+| `locator` | Aramada kullanılabilecek bileşen kapsamı, rol ve erişilebilir ad. Sağlayıcı bir sentetik anahtar verirse `fixture_key` de bulunur. |
+| `properties` | Ortak değerler ve durumlar. Uygun bileşenlerde seçenekler, seçimler, tablo başlıkları ve hücreleri. |
+| `observation.address` | Son gözleme ait sıfır tabanlı ağaç yolu. UIA için çalışma kimliği, AT-SPI sunarsa nesne yolu da bulunur. |
+| `observation.provider_properties` | Sağlayıcı alanları. UIA özellikleri ve örüntüleri, Java Access Bridge bağlam alanları ve ilişkileri veya AT-SPI nesne bilgileri burada yer alır. |
+| `observation.ancestors`, `observation.caption`, `observation.option_nodes` | Ham hiyerarşi, varsa bileşene bağlanan etiket düğümü ve gözlenen seçenek düğümleri. |
+| `observation.bounds`, `provider_bounds`, `focused`, `child_count` | Görünümde kullanılan ve sağlayıcının bildirdiği sınırlar, odak ve çocuk sayısı. Sınırlar `[x, y, genişlik, yükseklik]` biçimindedir. |
+| `availability`, `ambiguous`, `observed_at`, `source` | Keşif durumu, eşleşme belirsizliği, UTC gözlem zamanı ve kaynak. |
+
+`status` ile `value` birlikte değerlendirilir. `supported` durumunda boş metin, boş liste ve `False` geçerli değerlerdir. `unsupported` sağlayıcının alanı sunmadığını, `unavailable` okumanın tamamlanamadığını ve `unknown` bilginin doğrulanamadığını belirtir. Eski kayıtlarda veya farklı sağlayıcılarda bazı anahtarlar bulunmayabilir.
+
+Ağaç yolu, PID, pencere tutamacı, çalışma kimliği ve koordinatlar anlık teşhis verileridir. Tüketici pencere, sekme, grup ve rolü karşılaştırmalı, eşleşme tekilse kullanmalıdır. Özel etiket kaynak eşleşme kurallarına dahil edilmez.
+
+Windows UI Automation bildirilen özellikleri çalışma anında sorgular. Java Access Bridge ve AT-SPI farklı alan kümeleri sunar. Qt modelinden tamamlanan tablo ve liste değerlerinin kaynağı ayrıdır. Katalog, daha önce taranan gizli ve erişilemeyen kayıtları durumlarıyla saklar. Açılmamış veya erişilebilirlik ağacında temsil edilmeyen bileşenler için gözlem oluşmaz. [UI Automation özellikleri](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-properties-for-clients) · [AT-SPI nesne arayüzü](https://gnome.pages.gitlab.gnome.org/at-spi2-core/devel-docs/doc-org.a11y.atspi.Accessible.html)
+
+Önizleme dosyayı yazmadan kapsamı gösterir. Yeniden kayıtta yönetilen veri bölümü güncellenir ve önceki içerik yedeklenir.

@@ -14,7 +14,7 @@ from PyQt5.QtTest import QTest
 
 from object_studio import capture
 from object_studio.catalog import key
-from object_studio.export import CATALOG, EXAMPLE, PYTHON
+from object_studio.objects import load_objects
 from object_studio.ui import ALIAS_COLUMN, COLUMNS, Studio
 
 
@@ -162,7 +162,7 @@ def main():
         assert studio.windowFlags() & C.Qt.FramelessWindowHint
         assert not studio.mask().isEmpty()
         for control in studio.caption_controls.values():
-            assert control.size() == C.QSize(39, 34) and not control.icon().isNull()
+            assert control.size() == C.QSize(34, 30) and not control.icon().isNull()
         for control in (studio.open_button, studio.theme_button, studio.settings_button):
             assert not control.text() and control.accessibleName() and not control.icon().isNull()
         click(studio.caption_controls["maximize"])
@@ -500,46 +500,35 @@ def main():
             studio.select_key(key(known_list))
             if studio.details.isHidden():
                 click(studio.details_button)
-            studio.inspector.setCurrentWidget(studio.options)
-            studio.options.item(63).setSelected(True)
-            switch_page(studio, studio.export_page)
-            studio.mode.setCurrentIndex(studio.mode.findData("options"))
-            click(studio.preview_button)
+            with patch.object(studio, "prompt_text", return_value=("Envanter kayıtları", True)):
+                click(studio.label_button)
+            listed = records(studio, "Lists", "list", "Inventory List")[0]
+            assert listed["display_label"] == "Envanter kayıtları" and key(listed) == key(known_list)
+            native_click(qt, title, ("Lists", "TabItem"))
+            studio.scan_window()
+            wait_until(lambda: studio.job is None)
+            listed = records(studio, "Lists", "list", "Inventory List")[0]
+            assert listed["display_label"] == "Envanter kayıtları"
+            show_studio(studio)
+            studio.select_key(key(listed))
+            click(studio.reveal_button)
+            wait_until(lambda: studio.highlight.isVisible())
+            assert studio.highlight.timer.interval() == 1000
+            assert studio.highlight.grab().save(str(evidence / "windows-object-highlight.png"))
+            wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
+            show_studio(studio)
+            with patch.object(studio, "prompt_text", return_value=("inventory", True)):
+                click(studio.export_button)
             accept_destination(studio, destination)
-            assert "Örnek 64" in studio.code.toPlainText()
-            assert not (destination / PYTHON).exists()
+            saved = destination / "inventory_objects.sikuli" / "inventory_objects.py"
+            assert not saved.exists() and "Örnek 64" in studio.code.toPlainText()
             with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
-            assert (destination / CATALOG).is_file()
-            assert "Örnek 64" in (destination / PYTHON).read_text(encoding="utf-8")
-            studio.mode.setCurrentIndex(studio.mode.findData("all_options"))
-            click(studio.preview_button)
-            assert "_item_ornek_01" in studio.code.toPlainText() and "_item_ornek_64" in studio.code.toPlainText()
-            switch_page(studio, studio.components_page)
-            studio.select_key(key(records(studio, "General", "textbox", "Name")[0]))
-            click(studio.export_button)
-            assert "fixture_sample_name" in studio.code.toPlainText()
-            switch_page(studio, studio.components_page)
-            extra = records(studio, "General", "button", "Reset")[0]
-            for row in range(studio.table.rowCount()):
-                if studio.record_at(row) is extra:
-                    index = studio.table.model().index(row, 0)
-                    studio.table.selectionModel().select(index, C.QItemSelectionModel.Select | C.QItemSelectionModel.Rows)
-            assert len(studio.selected_records()) == 2
-            click(studio.export_button)
-            assert "qt_settings_window_general_reset_button" in studio.code.toPlainText()
-            studio.mode.setCurrentIndex(studio.mode.findData("window"))
-            click(studio.preview_button)
-            assert "fixture_sample_name" in studio.code.toPlainText() and studio.preview is None
-            click(studio.project_button)
-            accept_destination(studio, destination)
-            assert studio.preview, studio.validation.toPlainText()
-            capture_image(studio, evidence, "windows-table-export.png")
-            with patch.object(studio, "confirm_dialog", return_value=True):
-                click(studio.write_button)
-            assert (destination / EXAMPLE).is_file()
-            assert list((destination / PYTHON.parent).glob("*.bak"))
-            print("PASS EXP-01/02/04 · single, multi, window, selected options and project export through GUI")
+            exported = load_objects(saved).records
+            assert len(exported) == 1 and exported[0]["display_label"] == "Envanter kayıtları"
+            assert len(exported[0]["observation"]["provider_properties"]) >= 30
+            assert exported[0]["observation"]["address"]["tree_path"]
+            print("PASS single objects export · custom label, provider properties, list values and timed highlight")
 
             switch_page(studio, studio.components_page)
             studio.fixture.setCurrentIndex(studio.fixture.findData("swing"))
@@ -634,45 +623,31 @@ def main():
             assert {"qt", "swing"} <= {row["fixture"] for row in studio.items}
             print("PASS WIN-01/02 LAB-03 CAP-05 · real Swing Java Access Bridge with hidden and yet undiscovered states")
 
-            export_targets = {("General", "Name", "textbox"), ("General", "Enabled", "checkbox"),
-                              ("General", "Apply", "button"), ("Lists", "Inventory List", "list"),
-                              ("Lists", "Inventory Option", "combobox"), ("Lists", "Inventory Table", "table")}
-            studio.role.setCurrentIndex(0)
-            studio.search.clear()
-            selection = studio.table.selectionModel()
-            selection.clearSelection()
-            for row in range(studio.table.rowCount()):
-                item = studio.record_at(row)
-                if (item["window"] == "Settings Window" and item["availability"] in ("observed", "hidden")
-                        and (item["tab"], item["label"], item["role"]) in export_targets):
-                    selection.select(studio.table.model().index(row, 0),
-                                     C.QItemSelectionModel.Select | C.QItemSelectionModel.Rows)
-            chosen = studio.selected_records()
-            assert len(chosen) == 2 * len(export_targets), [(item["fixture"], item["label"]) for item in chosen]
-            sikulix_parent = (Path(tempfile.mkdtemp(prefix="inspector-sikulix-", dir=str(evidence)))
-                              if "--sikulix-evidence" in sys.argv else destination)
+            output_parent = (Path(tempfile.mkdtemp(prefix="objects-", dir=str(evidence)))
+                             if "--objects-evidence" in sys.argv else destination)
+            switch_page(studio, studio.export_page)
+            studio.mode.setCurrentIndex(studio.mode.findData("catalog"))
             with patch.object(studio, "prompt_text", return_value=("playground", True)):
-                click(studio.sikulix_button)
-            assert studio.pages.currentWidget() is studio.export_page and studio.export_project_name == "playground", (
-                studio.validation.toPlainText())
+                click(studio.preview_button)
             assert "manual_swing_name" in studio.code.toPlainText()
-            root = sikulix_parent / "playground"
-            assert not root.exists()
-            accept_destination(studio, sikulix_parent)
-            assert studio.preview.root == root
-            assert "playground_image_lib.sikuli" in studio.diff.toPlainText()
-            capture_image(studio, evidence, "windows-sikulix-project.png")
+            accept_destination(studio, output_parent)
+            catalog_file = output_parent / "playground_objects.sikuli" / "playground_objects.py"
+            assert catalog_file.name in studio.diff.toPlainText() and not catalog_file.exists()
+            capture_image(studio, evidence, "windows-objects-export.png")
             with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
-            for name in ("playground", "playground_image_lib", "playground_lib", "playground_lib_gen"):
-                assert (root / (name + ".sikuli") / (name + ".py")).is_file()
-            print("PASS SikuliX export from Inspector · {} selected components · {}".format(len(chosen), root))
+            assert list(catalog_file.parent.iterdir()) == [catalog_file]
+            exported = load_objects(catalog_file).records
+            assert len(exported) == len(studio.catalog.records)
+            assert {"qt", "swing"} == {row["fixture"] for row in exported}
+            assert all(row["observation"].get("provider_properties") for row in exported)
+            print("PASS full objects catalog · {} components · {}".format(len(exported), catalog_file))
 
             offline = Studio(C.QSettings(str(destination / "offline.ini"), C.QSettings.IniFormat))
             try:
                 offline.show()
                 QTest.qWait(100)
-                with patch.object(offline, "open_catalog_path", return_value=str(destination / CATALOG)):
+                with patch.object(offline, "open_catalog_path", return_value=str(catalog_file)):
                     click(offline.open_button)
                 assert offline.session is None and offline.table.rowCount() == len(offline.catalog.records) > 0
                 assert offline.navigation.isVisible() and offline.details.isVisible()

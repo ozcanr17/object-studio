@@ -129,7 +129,7 @@ bileşene tıklayabilirsiniz. Açılmış bir kataloğu incelemek için <b>Katal
 <p>Aramaya bir etiket, Python adı, pencere veya sekme yazın. Tür filtresiyle
 örneğin yalnızca düğmeleri gösterin. Soldan pencereyi ve sekmeyi açıp bileşeni seçin.
 Sağda <b>Python adı</b>, özellikler, seçenekler ve teknik seçici görünür. <b>Tablo Görünümü</b>
-sütunlu listeyi açar. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
+sütunlu listeyi açar. <b>Etiket…</b> ile katalog adı verin. <b>Göster</b> açık örnek penceredeki bileşeni sarı çerçeveyle işaretler. Birden fazla öğe seçmek için Ctrl veya Shift tuşunu kullanın.
 <b>Oku</b> düğmesinin güncel sonucu sağ panelde, bileşen adının altında görünür.</p>
 
 <h3>3. Birden fazla sekmeyi tarayın</h3>
@@ -146,9 +146,9 @@ Seçili hücreyi ya da görüntülenen tabloyu CSV veya JSON olarak panoya kopya
 Tamlık göstergesi, okunabilen hücre sayısını bildirir.</p>
 
 <h3>5. Kataloğu dışa aktarın</h3>
-<p>Satırları seçip <b>Seçilenleri Dışa Aktar</b> ile önizleyin. <b>Klasör Seç</b> ile
-hangi dosyaların değişeceğine bakın, ardından <b>Dosyaları Kaydet</b> ile onaylayın.
-Tüm kataloğu bir örnek projeyle almak için <b>Proje Önizle</b> seçeneğini kullanın.</p>
+<p><b>Dışa Aktar…</b> ile proje adını girin. <b>Klasör Seç</b> ile değişiklikleri inceleyip
+<b>Kaydet</b>’e basın. Tüm kataloğu, pencereyi veya seçili bileşenleri bir nesne dosyasına
+aktarabilirsiniz. <b>Katalog Aç</b> ile dosyayı daha sonra yeniden açabilirsiniz.</p>
 
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+F</b> Ara &nbsp; · &nbsp; <b>Ctrl+R</b> Pencereyi tara &nbsp; · &nbsp;

@@ -8,9 +8,18 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-**Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. Kaydedilmiş bir listeyi doğrudan **Katalog Aç** ile inceleyebilirsiniz. Python adını F2 ile düzenleyin. Dışa aktarmak için **Seçilenleri Dışa Aktar** → **Klasör Seç** → **Dosyaları Kaydet** sırasını izleyin. F1, Türkçe Yardım sayfasını açar.
+Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. **Etiket…** özel katalog adını düzenler. **Göster** açık örnek penceredeki bileşeni bir saniye sarı çerçeveyle işaretler. **Dışa Aktar…** ile proje adını verip **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
 
-## Inspector’dan çalıştırılabilir SikuliX projesi
+## Güncel teslim · Tek nesne veri dosyası
+
+- Kullanıcı arayüzündeki üç kapsam, `<proje>_objects.sikuli/<proje>_objects.py` biçiminde tek bir dosya üretir. Nesne verisi, etiket ve seçici ayrı kalır. UIA sağlayıcı alanları dinamik sorgulanır. Windows Swing bağlam bilgileri ve ilişkileri, Linux AT-SPI nesne öznitelikleri ortak gözlem alanına taşınır. [Alan sözleşmesi](objects_format.md)
+- Windows Qt ve Swing GUI testinde dışa aktarım, çevrimdışı geri açma, özel etiketin yeniden taramada korunması ve sarı çerçevenin bir saniyede kapanması geçti. Ekran görüntüsünde çerçevenin içi şeffaf ve sınırı sarı. Qt Name alanında 55 sağlayıcı girdisinden 25’i değerle okundu. Swing Name için 17 yerel bağlam alanı ölçüldü. Bu sayılar alan ve sağlayıcıya göre değişir. [Masaüstü günlüğü](../.evidence/windows-objects-gui.log) · [Nesne önizlemesi](../.evidence/windows-objects-export.png) · [Sarı çerçeve](../.evidence/windows-object-highlight.png)
+- 80 bileşenli veri dosyası CPython 2.7.18 ve SikuliX’in Jython 2.7 çalıştırıcısında okundu. CPython 3.6.8 ve 3.11’de 11 birim test geçti. [Örnek nesne dosyası](../.evidence/objects-9haq5kiz/playground_objects.sikuli/playground_objects.py) · [Jython günlüğü](../.evidence/windows-objects-jython.log) · [Windows %150 ölçek](../.evidence/windows-objects-scale150.log)
+- WSL Ubuntu’da Linux başlatıcısı çalıştı ve eksik PyQt5’i kurulum bağlantısıyla bildirdi. RHEL 8.10, CentOS ve Linux AT-SPI masaüstü doğrulaması bekliyor. [Linux başlatma günlüğü](../.evidence/linux-objects-launch.log) · [çevrimdışı ortam geliştirici ve AI notları](offline_ai_handoff.md)
+
+## Önceki prototip · Çalıştırılabilir SikuliX projesi
+
+Bu bölüm eski prototipte yapılan testleri kaydeder. Güncel dışa aktarım, yukarıdaki tek nesne dosyasıdır.
 
 - **Bileşenler → SikuliX Projesi…** ile seçimi adlandırın, **Klasör Seç** ile dosya değişikliklerini inceleyin ve **Dosyaları Kaydet** ile yazın. Dört .sikuli paketi, bileşene özel işlemler ve ortak çağrılar hazırlanır. `_lib.py` ilk kayıtta oluşturulur. Tekrar dışa aktarma, kullanıcı kitaplığının baytlarını ve elle eklenen görselleri korur. `_image_lib.py` içindeki anahtarlar opsiyonel PNG referanslarını adlandırır. Çalışan işlemler yerel sentetik Qt/Swing erişilebilirlik seçicilerini kullanır.
 - JDK 11 ile Windows masaüstü testi Inspector’dan 12 gerçek bileşeni seçip paketi kaydetti. İnaktif Swing sekmelerindeki kayıtların işlemleri üretilen betikle ilgili sekme açıldıktan sonra doğrulandı. SikuliX 2.0.5 IDE’de **Çalıştır** ile ve aynı uygulamanın Jython 2.7 komut satırı yoluyla her iki örneğe ait altışar bileşen işlendi. Düzenlenebilir öğeler için metin yazma, silme ve geri yükleme, onay durumunu değiştirme ve kaydırılabilir liste ile açılır listede 64 seçenekten seçim sınandı. [GUI kaydı](../.evidence/windows-direct-sikulix.log) · [Jython kaydı](../.evidence/windows-direct-sikulix-jython.log) · [Oluşturulan örnek paket](../.evidence/inspector-sikulix-iz58eagq/playground/playground.sikuli/playground.py)

@@ -21,12 +21,13 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | MOD-02 | Unicode label ve çok kelimeli seçenekler bozulmaz. |
 | MOD-03 | Bilinmeyen renk/state bilgisi false veya gerçek değer gibi sunulmaz. |
 | MOD-04 | Geçici nesne kimliği kalıcı alias olarak kullanılmaz. |
-| EXP-01 | Tekli, çoklu, pencere ve proje export önizlemesi çalışır. |
-| EXP-02 | Katalog ve Python/Jython uyumlu fixture tanımları beklenen dizine yazılır. |
-| EXP-03 | Geçerli, kararlı, çakışmasız alias; çakışmada export açıkça engellenir. |
+| EXP-01 | Seçim, pencere ve tüm katalog için önizleme çalışır. |
+| EXP-02 | `<proje>_objects.sikuli/<proje>_objects.py`, Python 2.7 uyumlu bir veri modülüdür. |
+| EXP-03 | Eksik alias ve seçici belirsizliği veri modülünde korunur. Aynı ada sahip kayıtlar birbirini silmez. |
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
-| EXP-06 | Inspector seçimi, aynı adlı Python dosyalarını içeren çalıştırılabilir .sikuli paketi ve üç kardeş kitaplık üretir. Qt ve Swing örneklerinde üretilen işlevler Jython 2.7 ile çalışır. Elle düzenlenen kitaplık tekrar dışa aktarmada korunur. |
+| EXP-06 | Söylenen ve gözlenen sağlayıcı alanları, özgün etiket, özel etiket, seçici, yol, adres ve değerler yeniden açılan katalogda korunur. |
+| GUI-04 | Özel etiket yeniden taramada korunur. Göster, açık sentetik penceredeki tekil eşleşmeyi bir saniye sarı çerçeveyle işaretler. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
 | RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
 | RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. Kaydedilmiş katalog örnek uygulama açılmadan tabloda incelenebilir. |
