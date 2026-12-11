@@ -1,0 +1,263 @@
+import sys
+
+from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
+
+
+TABS = ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics")
+OPTIONS = ["Örnek {:02d} · Long multi word inventory option".format(i) for i in range(1, 65)]
+
+
+def tag(widget, title):
+    widget.setAccessibleName(title)
+    return widget
+
+
+class Geometry(W.QWidget):
+    def __init__(self):
+        super().__init__()
+        tag(self, "Geometry canvas")
+        self.setFixedSize(410, 185)
+        self.alternate = False
+
+    def paintEvent(self, event):
+        painter = G.QPainter(self)
+        painter.setRenderHint(G.QPainter.Antialiasing)
+        painter.fillRect(self.rect(), G.QColor("#eef3fa"))
+        painter.setPen(C.Qt.NoPen)
+        painter.setBrush(G.QColor("#ee923e" if self.alternate else "#2c63cf"))
+        painter.drawEllipse(46, 54, 70, 70)
+        painter.setBrush(G.QColor("#219477"))
+        painter.drawRoundedRect(166, 54, 70, 70, 4, 4)
+        painter.setBrush(G.QColor("#b65872"))
+        painter.drawPolygon(G.QPolygon([C.QPoint(322, 49), C.QPoint(282, 124), C.QPoint(362, 124)]))
+
+    def mousePressEvent(self, event):
+        self.alternate = not self.alternate
+        self.update()
+
+    def reset(self):
+        self.alternate = False
+        self.update()
+
+
+class Playground(W.QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Settings Window · Qt")
+        self.resize(638, 535)
+        layout = W.QVBoxLayout(self)
+        title = W.QLabel("Component Playground")
+        title.setStyleSheet("font-size: 22px; font-weight: 600; padding: 6px 2px;")
+        layout.addWidget(title)
+        self.tabs = tag(W.QTabWidget(), "Settings sections")
+        layout.addWidget(self.tabs)
+        self.forms = {}
+        for title in TABS:
+            page = tag(W.QWidget(), title)
+            form = W.QFormLayout(page)
+            form.setContentsMargins(16, 16, 16, 16)
+            form.setFieldGrowthPolicy(W.QFormLayout.ExpandingFieldsGrow)
+            self.forms[title] = form
+            self.tabs.addTab(page, title)
+
+        self.secondary = W.QWidget(self, C.Qt.Window)
+        self.secondary.setWindowTitle("Secondary Window · Qt")
+        self.secondary.resize(380, 145)
+        detail = W.QFormLayout(self.secondary)
+        self.secondary_name = self.field(detail, "Name", W.QLineEdit())
+        self.secondary_status = W.QLabel()
+        self.button(detail, "Apply", lambda: self.secondary_status.setText(self.secondary_name.text()))
+        detail.addRow(self.secondary_status)
+
+        general = self.forms["General"]
+        self.name = self.field(general, "Name", W.QLineEdit())
+        self.description = self.field(general, "Description", W.QTextEdit())
+        self.description.setFixedHeight(70)
+        self.enabled = W.QCheckBox("Enabled")
+        self.standard = W.QRadioButton("Standard")
+        self.extended = W.QRadioButton("Extended")
+        self.toggle = W.QPushButton("Toggle")
+        self.toggle.setCheckable(True)
+        for widget in (self.enabled, self.standard, self.extended, self.toggle):
+            general.addRow(widget)
+        self.status = self.field(general, "Status", W.QLineEdit())
+        self.status.setReadOnly(True)
+        self.button(general, "Apply", lambda: self.status.setText("Applied: " + self.name.text()))
+        self.button(general, "Reset", self.reset)
+        self.button(general, "Open Secondary Window", self.secondary.show)
+
+        appearance = self.forms["Appearance"]
+        self.theme = self.field(appearance, "Theme", W.QComboBox())
+        self.theme.addItems(["Dark Mode", "Light Mode", "System Default"])
+        self.font = self.field(appearance, "Font Size", W.QSpinBox())
+        self.font.setRange(8, 36)
+        self.color = W.QLabel("Foreground sample")
+        appearance.addRow(self.color)
+        self.button(appearance, "Apply", self.apply_appearance)
+
+        lists = self.forms["Lists"]
+        self.option = self.field(lists, "Inventory Option", W.QComboBox())
+        self.option.addItems(OPTIONS)
+        self.option.setMaxVisibleItems(12)
+        self.options = tag(W.QListWidget(), "Inventory List")
+        self.options.addItems(OPTIONS)
+        self.options.setFixedHeight(80)
+        lists.addRow(self.options)
+        self.selection = W.QLabel()
+        self.options.currentTextChanged.connect(self.selection.setText)
+        lists.addRow(self.selection)
+        self.search = self.field(lists, "Search Inventory", W.QLineEdit())
+        self.table = tag(W.QTableWidget(40, 4), "Inventory Table")
+        self.table.setHorizontalHeaderLabels(["ID", "Name", "Category", "Value"])
+        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        for i in range(1, 41):
+            for j, value in enumerate([i, "Inventory Item {}".format(i), "Group {}".format(i % 4 + 1), i * 5]):
+                self.table.setItem(i - 1, j, W.QTableWidgetItem(str(value)))
+        lists.addRow(self.table)
+        self.search.textChanged.connect(self.filter_table)
+
+        validation = self.forms["Validation"]
+        self.number = self.field(validation, "Numeric Value", W.QLineEdit())
+        self.field(validation, "Disabled Field", W.QLineEdit("Disabled example")).setEnabled(False)
+        self.field(validation, "Read-only Field", W.QLineEdit("Read-only example")).setReadOnly(True)
+        self.validity = W.QLabel()
+        validation.addRow(self.validity)
+        self.button(validation, "Apply", self.validate_number)
+        self.button(validation, "Reset", self.reset)
+
+        self.dynamic = None
+        self.tabs.currentChanged.connect(self.tab_changed)
+        graphics = self.forms["Graphics"]
+        self.canvas = Geometry()
+        graphics.addRow(self.canvas)
+        self.button(graphics, "Reset Shapes", self.canvas.reset)
+        self.reset()
+
+    @staticmethod
+    def field(form, label, widget):
+        tag(widget, label)
+        form.addRow(label, widget)
+        return widget
+
+    @staticmethod
+    def button(form, title, action):
+        button = W.QPushButton(title)
+        button.clicked.connect(action)
+        form.addRow(button)
+        return button
+
+    def filter_table(self, query):
+        for index in range(self.table.rowCount()):
+            self.table.setRowHidden(index, query.casefold() not in
+                                    self.table.item(index, 1).text().casefold())
+
+    def validate_number(self):
+        value = self.number.text()
+        valid = 1 <= len(value) <= 9 and all("0" <= character <= "9" for character in value)
+        self.number.setStyleSheet("" if valid else "color:#bc252f; border:2px solid #bc252f;")
+        self.validity.setText("Valid" if valid else "Invalid · enter 1–9 digits")
+
+    def apply_appearance(self):
+        self.color.setStyleSheet("color:#265bbc; font-size:{}pt".format(self.font.value()))
+
+    def tab_changed(self, index):
+        if self.tabs.tabText(index) != "Advanced" or self.dynamic is not None:
+            return
+        form = self.forms["Advanced"]
+        first = tag(W.QGroupBox("Panel A"), "Panel A")
+        second = tag(W.QGroupBox("Panel B"), "Panel B")
+        self.field(W.QFormLayout(first), "Name", W.QLineEdit())
+        self.dynamic = W.QFormLayout(second)
+        form.addRow(first)
+        form.addRow(second)
+        self.toggle_dynamic()
+        self.button(form, "Remove / Recreate", self.toggle_dynamic)
+
+    def toggle_dynamic(self):
+        if self.dynamic.rowCount():
+            self.dynamic.removeRow(0)
+        else:
+            self.field(self.dynamic, "Name", W.QLineEdit())
+
+    def reset(self):
+        self.tabs.setCurrentIndex(0)
+        self.name.setText("Sample")
+        self.description.clear()
+        self.enabled.setChecked(True)
+        self.standard.setChecked(True)
+        self.toggle.setChecked(False)
+        self.status.setText("Ready")
+        self.theme.setCurrentIndex(2)
+        self.font.setValue(12)
+        self.apply_appearance()
+        self.option.setCurrentIndex(0)
+        self.options.setCurrentRow(-1)
+        self.selection.setText("No selection")
+        self.search.clear()
+        self.table.clearSelection()
+        self.number.setText("12")
+        self.validate_number()
+        advanced = self.forms["Advanced"]
+        while advanced.rowCount():
+            advanced.removeRow(0)
+        self.dynamic = None
+        self.secondary_name.setText("Secondary")
+        self.secondary_status.setText("Ready")
+        self.secondary.hide()
+        self.canvas.reset()
+
+
+def self_test(fixture):
+    from PyQt5.QtTest import QTest
+
+    assert fixture.isVisible()
+    fixture.name.clear()
+    QTest.keyClicks(fixture.name, "Edited")
+    fixture.description.setPlainText("Örnek")
+    assert fixture.name.text() == "Edited" and fixture.description.toPlainText() == "Örnek"
+    fixture.description.clear()
+    fixture.enabled.click()
+    fixture.extended.click()
+    fixture.toggle.click()
+    assert not fixture.enabled.isChecked() and not fixture.standard.isChecked() and fixture.toggle.isChecked()
+    fixture.tabs.setCurrentIndex(2)
+    fixture.option.setCurrentIndex(63)
+    fixture.options.setCurrentRow(62)
+    assert fixture.option.currentText() == OPTIONS[63] and fixture.selection.text() == OPTIONS[62]
+    assert fixture.table.rowCount() == 40 and fixture.table.columnCount() == 4
+    fixture.search.setText("Inventory Item 40")
+    assert fixture.table.isRowHidden(0) and not fixture.table.isRowHidden(39)
+    assert fixture.table.item(39, 3).text() == "200"
+    fixture.tabs.setCurrentIndex(3)
+    fixture.number.setText("invalid")
+    fixture.validate_number()
+    assert fixture.validity.text().startswith("Invalid") and "#bc252f" in fixture.number.styleSheet()
+    assert fixture.dynamic is None
+    fixture.tabs.setCurrentIndex(4)
+    assert fixture.dynamic.rowCount() == 1
+    fixture.toggle_dynamic()
+    assert fixture.dynamic.rowCount() == 0
+    fixture.toggle_dynamic()
+    assert fixture.dynamic.rowCount() == 1
+    fixture.secondary.show()
+    assert fixture.secondary.isVisible()
+    fixture.tabs.setCurrentIndex(5)
+    QTest.mouseClick(fixture.canvas, C.Qt.LeftButton)
+    assert fixture.canvas.alternate
+    fixture.reset()
+    assert fixture.dynamic is None and not fixture.secondary.isVisible() and not fixture.canvas.alternate
+    assert fixture.enabled.isChecked() and fixture.standard.isChecked() and not fixture.toggle.isChecked()
+    assert fixture.name.text() == "Sample" and fixture.validity.text() == "Valid"
+    print("PASS Qt fixture oracle: window, text, checkbox, radio, toggle, combo, list, table, validation, lazy, canvas, reset")
+
+
+if __name__ == "__main__":
+    app = W.QApplication(sys.argv)
+    window = Playground()
+    window.show()
+    if "--self-test" in sys.argv:
+        app.processEvents()
+        self_test(window)
+    else:
+        sys.exit(app.exec_())

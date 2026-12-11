@@ -1,0 +1,6 @@
+/.venv/
+/.tools/
+/.evidence/
+/playground/java/build/
+__pycache__/
+*.py[cod]
