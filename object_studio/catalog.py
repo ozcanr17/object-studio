@@ -1,0 +1,157 @@
+import copy
+import datetime
+import json
+import keyword
+import re
+import unicodedata
+from collections import Counter
+
+
+SCHEMA = 1
+COLORS = ("foreground", "background", "border")
+FIXTURE_TABS = {
+    "qt": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
+    "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
+    "gtk": ("General", "Appearance"),
+}
+RESERVED = set(keyword.kwlist) | {
+    "print", "exec", "none", "true", "false", "async", "await",
+    "components", "fixture_catalog", "fixture_example",
+}
+
+
+def property_value(value=None, status="unsupported", source=None):
+    data = {"status": status}
+    if status == "supported":
+        data["value"] = value
+    if source:
+        data["source"] = source
+    return data
+
+
+def snake_case(text):
+    text = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
+    ascii_text = text.encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "_", ascii_text).strip("_")
+
+
+def valid_alias(alias):
+    return alias not in RESERVED and bool(re.fullmatch(r"[a-z_][a-z0-9_]*", alias))
+
+
+def suggestion(window, tab, panel, role, label):
+    if not label.strip():
+        return ""
+    value = snake_case(" ".join(filter(None, (window, tab, panel, label, role))))
+    if not valid_alias(value):
+        value = "component_" + value
+    return value
+
+
+def observed(row, fixture, source):
+    window, tab, panel = row["window"], row.get("tab", ""), row.get("panel", "")
+    label, role = row["label"], row["role"]
+    props = copy.deepcopy(row.get("properties", {}))
+    for key in COLORS:
+        props.setdefault(key, property_value(status="unknown", source="No accessible color value"))
+    for key in ("enabled", "visible", "selected", "value", "read_only", "options", "class",
+                "rows", "columns", "shapes"):
+        props.setdefault(key, property_value())
+    if label == "Geometry canvas":
+        props["shapes"] = property_value(status="unsupported", source="Painted shapes have no accessible nodes")
+    visible = props["visible"]
+    locator = {"fixture": fixture, "window": window, "tab": tab, "panel": panel,
+               "role": role, "accessible_name": label, "ancestor_names": row.get("ancestors", [])}
+    if row.get("fixture_key"):
+        locator["fixture_key"] = row["fixture_key"]
+    return {
+        "source": source, "fixture": fixture, "window": window, "tab": tab, "panel": panel,
+        "role": role, "label": label, "locator": locator, "properties": props,
+        "alias": suggestion(window, tab, panel, role, label), "description": "",
+        "availability": "hidden" if visible.get("value") is False else "observed",
+        "observed_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
+    }
+
+
+def key(record):
+    return json.dumps(record["locator"], sort_keys=True, ensure_ascii=False)
+
+
+class Catalog:
+    def __init__(self, records=()):
+        self.records = list(copy.deepcopy(records))
+
+    @classmethod
+    def load(cls, path):
+        with path.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+        if (not isinstance(data, dict) or data.get("schema") != SCHEMA
+                or data.get("format") != "object-studio-fixtures"):
+            raise ValueError("Unsupported Object Studio catalog format.")
+        records = data.get("components")
+        if not isinstance(records, list):
+            raise ValueError("Catalog components must be a list.")
+        required = {"label", "alias", "description", "window", "tab", "panel",
+                    "role", "fixture", "source", "availability", "observed_at"}
+        for record in records:
+            if (not isinstance(record, dict)
+                    or any(not isinstance(record.get(field), str) for field in required)
+                    or record["fixture"] not in FIXTURE_TABS
+                    or not isinstance(record.get("locator"), dict)
+                    or not isinstance(record.get("properties"), dict)):
+                raise ValueError("Invalid fixture component in catalog.")
+        return cls(records)
+
+    def merge(self, incoming, fixture, window, covered_tabs=None):
+        """Merge complete window/tab snapshots or a partial Pick without erasing prior observations."""
+        seen = Counter(key(record) for record in incoming)
+        previous = {key(record): record for record in self.records if not record.get("ambiguous")}
+        proposed = []
+        changes = []
+        for record in incoming:
+            record = copy.deepcopy(record)
+            identity = key(record)
+            record["ambiguous"] = seen[identity] > 1
+            old = previous.get(identity)
+            if old and not record["ambiguous"]:
+                for field in ("alias", "description"):
+                    record[field] = old[field]
+                comparable = dict(record, observed_at=old["observed_at"])
+                if comparable == old:
+                    record = old
+                else:
+                    changes.append(("Updated", record["label"]))
+            else:
+                changes.append(("Ambiguous" if record["ambiguous"] else "Added", record["label"]))
+            proposed.append(record)
+        for record in self.records:
+            if key(record) in seen:
+                continue
+            if (covered_tabs is not None and record["fixture"] == fixture and
+                    record["window"] == window and record["tab"] in covered_tabs):
+                if record.get("ambiguous"):
+                    continue
+                if record["availability"] != "unavailable":
+                    record = dict(record, availability="unavailable")
+                    changes.append(("Unavailable", record["label"]))
+            proposed.append(record)
+        return Catalog(proposed), changes
+
+    def issues(self, records, option_aliases=()):
+        aliases = Counter(record["alias"] for record in records)
+        aliases.update(option_aliases)
+        problems = []
+        for record in records:
+            alias = record["alias"]
+            name = record["label"] or record["role"]
+            if record.get("ambiguous"):
+                problems.append("{} · locator matches multiple elements".format(name))
+            if not valid_alias(alias):
+                problems.append("{} · enter a valid snake_case alias".format(name))
+        for alias in option_aliases:
+            if not valid_alias(alias):
+                problems.append("{} · invalid option alias".format(alias))
+        for alias, count in sorted(aliases.items()):
+            if alias and count > 1:
+                problems.append("{} · {} aliases collide".format(alias, count))
+        return problems

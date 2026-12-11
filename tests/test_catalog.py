@@ -1,0 +1,118 @@
+import ast
+from pathlib import Path
+import tempfile
+import unittest
+
+from object_studio.catalog import Catalog, key, observed, property_value, suggestion
+from object_studio.export import CATALOG, EXAMPLE, PYTHON, Preview, definitions
+
+
+def record(label="Örnek Tema", tab="Görünüm", window="Settings Window", role="combobox", **extra):
+    row = dict(label=label, tab=tab, window=window, role=role, **extra)
+    return observed(row, "qt", "test · synthetic unit input")
+
+
+class CatalogTests(unittest.TestCase):
+    def test_unicode_readable_alias_separate_from_name_and_locator(self):
+        widget = record("Örnek Çok Kelimeli Seçenek")
+        self.assertEqual(widget["alias"], "settings_window_gorunum_ornek_cok_kelimeli_secenek_combobox")
+        self.assertEqual(widget["label"], widget["locator"]["accessible_name"])
+        self.assertEqual(suggestion("", "", "", "print", ""), "")
+
+    def test_scope_dedup_and_manual_fields(self):
+        general = record("Apply", "General")
+        appearance = record("Apply", "Appearance")
+        second = record("Apply", "", "Secondary Window")
+        first, changes = Catalog().merge([general, appearance], "qt", "Settings Window", {"General"})
+        self.assertEqual(len(changes), 2)
+        first.records[0].update(alias="manual_alias", description="Keep this text")
+        second_pass, changes = first.merge([general], "qt", "Settings Window", {"General"})
+        self.assertFalse(changes)
+        self.assertEqual(second_pass.records[0]["alias"], "manual_alias")
+        self.assertEqual(second_pass.records[0]["description"], "Keep this text")
+        self.assertEqual(second_pass.records[1]["availability"], "observed")
+        next_pass, _ = second_pass.merge([second], "qt", "Secondary Window", {""})
+        self.assertEqual(len(next_pass.records), 3)
+        missing, _ = second_pass.merge([], "qt", "Settings Window", {"General"})
+        self.assertEqual(missing.records[0]["availability"], "unavailable")
+
+    def test_ambiguity_and_alias_collision_block_export(self):
+        first = record()
+        results, _ = Catalog().merge([first, first], "qt", "Settings Window", {"Görünüm"})
+        self.assertEqual(len(results.records), 2)
+        self.assertTrue(all(widget["ambiguous"] for widget in results.records))
+        with self.assertRaisesRegex(ValueError, "locator matches"):
+            definitions(results.records)
+        second = record("Another name")
+        second["alias"] = first["alias"]
+        with self.assertRaisesRegex(ValueError, "aliases collide"):
+            definitions([first, second])
+
+    def test_false_empty_hidden_and_unknown_are_distinct(self):
+        fixture = record(properties={"visible": property_value(False, "supported"),
+                                    "value": property_value("", "supported")})
+        self.assertEqual(fixture["availability"], "hidden")
+        self.assertEqual(fixture["properties"]["value"]["value"], "")
+        self.assertEqual(fixture["properties"]["border"]["status"], "unknown")
+        self.assertEqual(fixture["properties"]["selected"]["status"], "unsupported")
+        self.assertEqual(fixture["properties"]["visible"]["value"], False)
+
+
+class ExportTests(unittest.TestCase):
+    def test_preview_round_trip_determinism_and_python_27_grammar(self):
+        widget = record()
+        options = [(widget, ["Koyu Mod", "Örnek Uzun Kelimeli Seçenek"])]
+        files = definitions([widget], options, project=True)
+        self.assertEqual(files, definitions([widget], options, project=True))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            preview = Preview(root, files)
+            self.assertFalse((root / PYTHON).exists())
+            self.assertIn("+fixture_catalog", preview.diff())
+            self.assertEqual(preview.write(), [])
+            self.assertTrue((root / EXAMPLE).is_file())
+            self.assertEqual(key(Catalog.load(root / CATALOG).records[0]), key(widget))
+            self.assertIn("Örnek Uzun Kelimeli Seçenek", (root / PYTHON).read_text(encoding="utf-8"))
+            ast.parse((root / PYTHON).read_text(encoding="utf-8"))
+            self.assertEqual(Preview(root, files).write(), [])
+
+    def test_manual_code_newlines_backup_and_conflict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = record()
+            Preview(root, definitions([original])).write()
+            path = root / PYTHON
+            manual = b"\r\n# Keep manual code byte for byte\r\nlocal_setting = True\r\n"
+            before = path.read_bytes().replace(b"\n", b"\r\n") + manual
+            path.write_bytes(before)
+            new = record("Yeni Seçim")
+            preview = Preview(root, definitions([new]))
+            self.assertIn("Yeni", preview.diff())
+            backups = preview.write()
+            self.assertTrue(path.read_bytes().endswith(manual))
+            self.assertTrue(any(backup.read_bytes() == before for backup in backups))
+            stale = Preview(root, definitions([original]))
+            concurrent = path.read_bytes() + b"# concurrent edit\n"
+            path.write_bytes(concurrent)
+            with self.assertRaisesRegex(ValueError, "changed since preview"):
+                stale.write()
+            self.assertEqual(path.read_bytes(), concurrent)
+
+    def test_unmanaged_python_and_simultaneous_export_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = definitions([record()])
+            preview = Preview(root, files)
+            lock = root / ".object-studio-export.lock"
+            lock.touch()
+            with self.assertRaisesRegex(ValueError, "already in progress"):
+                preview.write()
+            lock.unlink()
+            (root / PYTHON.parent).mkdir()
+            (root / PYTHON).write_text("def manual(): pass")
+            with self.assertRaisesRegex(ValueError, "generated section"):
+                Preview(root, files)
+
+
+if __name__ == "__main__":
+    unittest.main()
