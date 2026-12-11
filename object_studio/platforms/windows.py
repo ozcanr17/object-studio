@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -24,6 +25,13 @@ user32.GetAsyncKeyState.restype = ctypes.c_short
 user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
 user32.IsIconic.argtypes = (wintypes.HWND,)
 user32.ShowWindowAsync.argtypes = (wintypes.HWND, ctypes.c_int)
+user32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_int, ctypes.c_int, wintypes.UINT)
+user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+thread_dpi_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
+if thread_dpi_context is not None:
+    thread_dpi_context.argtypes = (ctypes.c_void_p,)
+    thread_dpi_context.restype = ctypes.c_void_p
 
 
 def owner(handle):
@@ -74,6 +82,41 @@ def show_window(session, title):
             user32.ShowWindowAsync(handle, 9)
         return bool(user32.SetForegroundWindow(handle))
     return False
+
+
+def fixture_handle(session, title):
+    handle = windows(session).get(title)
+    if not handle or owner(handle) != session.pid:
+        raise RuntimeError("Fixture window is closed, unavailable or ambiguous.")
+    return handle
+
+
+def move_window(session, title, x, y):
+    """Move only a verified harness-owned top-level window in desktop coordinates."""
+    handle = fixture_handle(session, title)
+    previous = thread_dpi_context(ctypes.c_void_p(-4)) if thread_dpi_context is not None else None
+    try:
+        # SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+        if not user32.SetWindowPos(handle, None, x, y, 0, 0, 0x15):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        if previous:
+            thread_dpi_context(previous)
+
+
+def close_window(session, title):
+    """Request close on a secondary window and wait for the fixture to hide it."""
+    if title == session.titles[0]:
+        raise ValueError("Use the fixture session to close its primary window.")
+    handle = fixture_handle(session, title)
+    if not user32.PostMessageW(handle, 0x0010, 0, 0):  # WM_CLOSE
+        raise ctypes.WinError(ctypes.get_last_error())
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if title not in windows(session):
+            return
+        time.sleep(0.025)
+    raise TimeoutError("The fixture did not close its secondary window.")
 
 
 def scan_process(args, request, cancelled):

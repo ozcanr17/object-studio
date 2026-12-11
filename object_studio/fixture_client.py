@@ -68,37 +68,57 @@ class Fixture(object):
     def open_tab(self, path):
         self._request("tab", path=path)
 
-    def read(self, component):
-        return self._request("read", component)
+    def operate(self, component, operation, value="", region=None, timeout=None):
+        """Use an exported fixture locator, with a pre-action bounds and time guard."""
+        if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value"):
+            raise ValueError("Unsupported fixture component operation.")
+        if operation == "value" and not isinstance(value, string_types):
+            value = str(value)
+        return self._request(operation, component, value=value, region=region, timeout=timeout)
 
-    def read_property(self, component, name):
-        prop = self.read(component)["properties"].get(name, {})
+    def window_region(self, window, timeout=None):
+        return tuple(self._request("window_region", window=window, timeout=timeout))
+
+    def component_region(self, component, timeout=None):
+        return tuple(self._request("component_region", component, timeout=timeout))
+
+    def move_window(self, window, x, y):
+        self._request("move_window", window=window, x=x, y=y)
+
+    def close_window(self, window):
+        self._request("close_window", window=window)
+
+    def read(self, component, region=None, timeout=None):
+        return self.operate(component, "read", region=region, timeout=timeout)
+
+    def read_property(self, component, name, region=None, timeout=None):
+        prop = self.read(component, region, timeout)["properties"].get(name, {})
         if prop.get("status") != "supported":
             raise ValueError("Fixture property unavailable: " + name)
         return prop["value"]
 
-    def cell(self, component, row, column):
-        for cell in self.read_property(component, "cells"):
+    def cell(self, component, row, column, region=None, timeout=None):
+        for cell in self.read_property(component, "cells", region, timeout):
             if (cell["row"], cell["column"]) == (row, column):
                 return cell["label"]
         raise ValueError("Fixture cell unavailable (coordinates are zero-based).")
 
-    def set_text(self, component, text):
-        self._request("text", component, value=text)
+    def set_text(self, component, text, region=None, timeout=None):
+        self.operate(component, "text", text, region, timeout)
 
-    def clear(self, component):
-        self._request("clear", component)
+    def clear(self, component, region=None, timeout=None):
+        self.operate(component, "clear", region=region, timeout=timeout)
 
-    def click(self, component):
-        self._request("click", component)
+    def click(self, component, region=None, timeout=None):
+        self.operate(component, "click", region=region, timeout=timeout)
 
-    def select(self, component, option):
-        self._request("select", component, value=option)
+    def select(self, component, option, region=None, timeout=None):
+        self.operate(component, "select", option, region, timeout)
 
-    def set_checked(self, component, checked):
+    def set_checked(self, component, checked, region=None, timeout=None):
         if not isinstance(checked, bool):
             raise ValueError("Use True or False for checked.")
-        self._request("check" if checked else "uncheck", component)
+        self.operate(component, "check" if checked else "uncheck", region=region, timeout=timeout)
 
-    def set_value(self, component, value):
-        self._request("value", component, value=value if isinstance(value, string_types) else str(value))
+    def set_value(self, component, value, region=None, timeout=None):
+        self.operate(component, "value", value, region, timeout)

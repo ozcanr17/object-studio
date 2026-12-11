@@ -118,7 +118,14 @@ class FixtureSession:
 
 def available_actions(session, record):
     if (not session or not session.action_path or not record or record["fixture"] != session.kind
-            or session.process.poll() is not None or record.get("ambiguous")
+            or session.process.poll() is not None):
+        return ()
+    return record_actions(record)
+
+
+def record_actions(record):
+    """Return the operations evidenced by a captured Qt or Swing record."""
+    if (record["fixture"] not in ("qt", "swing") or record.get("ambiguous")
             or record["availability"] != "observed"):
         return ()
     props = record["properties"]

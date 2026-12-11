@@ -17,13 +17,29 @@ def component(session, name, role, tab="General", window="Settings Window"):
     return rows[0]
 
 
+def rejected(operation, message):
+    try:
+        operation()
+    except RuntimeError as error:
+        assert message in str(error), str(error)
+    else:
+        raise AssertionError("Expected the fixture runner to reject the operation.")
+
+
 def exercise(kind):
     with Fixture(CHECKOUT, kind) as session:
         name = component(session, "Name", "textbox")
         status = component(session, "Status", "textbox")
         apply = component(session, "Apply", "button")
         enabled = component(session, "Enabled", "checkbox")
-        session.set_text(name, u"Örnek İğne")
+        target_bounds = session.component_region(name, timeout=8)
+        session.set_text(name, u"Örnek İğne", region=target_bounds, timeout=8)
+        assert session.read_property(name, "value", region=target_bounds) == u"Örnek İğne"
+        x, y, width, height = target_bounds
+        rejected(lambda: session.set_text(name, "out-of-region", region=(x + width, y, 1, 1)),
+                 "outside the supplied screen region")
+        rejected(lambda: session.read(name, timeout=0.000000001), "lookup timed out")
+        rejected(lambda: session.window_region("Other Window"), "must belong to the launched fixture")
         assert session.read_property(name, "value") == u"Örnek İğne"
         session.click(apply)
         assert session.read_property(status, "value") == u"Applied: Örnek İğne"
@@ -39,6 +55,14 @@ def exercise(kind):
         assert session.read_property(component(session, "Toggle", "checkbox" if kind == "qt" else "toggle"), "selected") is True
         session.click(component(session, "Open Secondary Window", "button"))
         assert session.read_property(component(session, "Name", "textbox", "", "Secondary Window"), "value") == "Secondary"
+        if os.name == "nt" or os.path.isdir(os.path.join(CHECKOUT, ".venv", "Scripts")):
+            x, y, width, height = session.window_region("Secondary Window")
+            session.move_window("Secondary Window", x + 35, y + 24)
+            moved_x, moved_y, moved_width, moved_height = session.window_region("Secondary Window")
+            assert moved_x > x and moved_y > y and (moved_width, moved_height) == (width, height)
+            session.close_window("Secondary Window")
+            rejected(lambda: session.window_region("Secondary Window"), "Fixture window is closed")
+            assert session.window_region("Settings Window")[2] > 0
         session.open_tab("Appearance")
         number = component(session, "Font Size", "spinbox", "Appearance")
         session.set_value(number, 18)
@@ -57,7 +81,7 @@ def exercise(kind):
         assert session.cell(table, 39, 3) == "200"
         session.open_tab(u"Advanced › Defaults")
         assert session.read_property(component(session, "Mode", "textbox", u"Advanced › Defaults"), "value") == "Defaults"
-    print("PASS " + kind + " · write, read, clear, button, checkbox, radio, toggle, secondary, number, date, combo, list, cell, nested tab")
+    print("PASS " + kind + " · write, read, clear, button, checkbox, radio, toggle, secondary, number, date, combo, list, cell, nested tab, region guard, lookup timeout and window bounds")
 
 
 if __name__ == "__main__":
