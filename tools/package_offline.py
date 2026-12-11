@@ -1,0 +1,146 @@
+"""Assemble local platform archives from prepared redistributable dependencies."""
+
+from hashlib import sha256
+from io import BytesIO
+from pathlib import Path, PurePosixPath
+import stat
+import re
+import subprocess
+import tarfile
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / ".tools"
+OUTPUT = ROOT / ".evidence" / "offline-packages"
+NAME = "Object-Studio"
+
+
+def deliverable_files():
+    raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=str(ROOT))
+    return [path for path in (ROOT / name for name in raw.decode("utf-8").split("\0") if name)
+            if path.is_file()]
+
+
+def wheels(platform):
+    sources = sorted((TOOLS / "offline-wheels" / platform).glob("*.whl"))
+    if len(sources) != 3:
+        raise RuntimeError("Prepare the three pinned {} wheels first.".format(platform))
+    for source in sources:
+        with zipfile.ZipFile(str(source)) as wheel:
+            for member in wheel.namelist():
+                if not member.endswith("/") and ".data/" not in member:
+                    yield ".runtime/qt/" + member, wheel.read(member)
+
+
+def write_windows(path, shared):
+    python = TOOLS / "python311" / "tools"
+    java, = sorted((TOOLS / "java11").glob("jdk-11*/"))
+    with zipfile.ZipFile(str(path), "w", zipfile.ZIP_DEFLATED, compresslevel=4) as output:
+        for source, name in shared:
+            output.write(str(source), NAME + "/" + name)
+        for root, name in ((python, "python"), (java, "java")):
+            for source in sorted(root.rglob("*")):
+                parts = source.relative_to(root).parts
+                if (source.is_file() and "__pycache__" not in parts and "site-packages" not in parts):
+                    output.write(str(source), NAME + "/.runtime/" + name + "/" + source.relative_to(root).as_posix())
+        for name, payload in wheels("windows"):
+            output.writestr(NAME + "/" + name, payload)
+
+
+def linux_runtime(output, archive, name):
+    with tarfile.open(str(archive), "r:gz") as runtime:
+        for item in runtime:
+            original = PurePosixPath(item.name)
+            handle = runtime.extractfile(item) if item.isfile() else None
+            # Upstream archives have a single top-level directory.
+            prefix = NAME + "/.runtime/" + name
+            item.name = str(PurePosixPath(prefix, *original.parts[1:]))
+            if item.islnk():
+                item.linkname = str(PurePosixPath(prefix, *PurePosixPath(item.linkname).parts[1:]))
+            output.addfile(item, handle)
+            if handle:
+                handle.close()
+
+
+def write_linux(path, shared):
+    with tarfile.open(str(path), "w:gz", compresslevel=4) as output:
+        for source, name in shared:
+            item = output.gettarinfo(str(source), NAME + "/" + name)
+            if name.endswith(".sh"):
+                item.mode |= stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+            with source.open("rb") as handle:
+                output.addfile(item, handle)
+        for name in ("python", "jre"):
+            upstream = TOOLS / "offline-runtime" / ("linux-" + name + ".tar.gz")
+            linux_runtime(output, upstream, "python" if name == "python" else "java")
+        for name, payload in wheels("linux"):
+            item = tarfile.TarInfo(NAME + "/" + name)
+            item.size = len(payload)
+            output.addfile(item, BytesIO(payload))
+        add_x11_libraries(output)
+
+
+def add_x11_libraries(output):
+    rpms = sorted((TOOLS / "offline-runtime" / "x11").glob("*.rpm"))
+    if len(rpms) != 8:
+        raise RuntimeError("Prepare the eight AlmaLinux 8 XCB and xkbcommon RPMs first.")
+    xcb_extensions = ("libxcb-shape.", "libxcb-xinerama.", "libxcb-xkb.")
+    for rpm in rpms:
+        output.add(str(rpm), NAME + "/requirements/linux-x11/" + rpm.name)
+        listing = subprocess.check_output(["tar", "-tvf", str(rpm)]).decode("utf-8", "replace")
+        for line in listing.splitlines():
+            match = re.search(r"(\./usr/lib64/\S+?\.so\.\S+?)(?: -> (\S+))?$", line)
+            if not match or line[0] not in "-l":
+                continue
+            member, target = match.groups()
+            filename = PurePosixPath(member).name
+            if rpm.name.startswith("libxcb-") and not filename.startswith(xcb_extensions):
+                continue
+            item = tarfile.TarInfo(NAME + "/.runtime/x11/" + filename)
+            if target:
+                item.type = tarfile.SYMTYPE
+                item.linkname = target
+                output.addfile(item)
+            else:
+                payload = subprocess.check_output(["tar", "-xOf", str(rpm), member])
+                item.size = len(payload)
+                item.mode = 0o755
+                output.addfile(item, BytesIO(payload))
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sample", type=Path)
+    args = parser.parse_args()
+    sample = args.sample
+    if sample.name != "playground_objects.py" or not sample.is_file():
+        parser.error("Provide a verified playground_objects.py fixture export.")
+    shared = [(path, path.relative_to(ROOT).as_posix()) for path in deliverable_files()]
+    shared += [(sample, "examples/playground_objects.sikuli/playground_objects.py"),
+               (ROOT / "playground/java/build/playground.jar", "playground/java/build/playground.jar")]
+    OUTPUT.mkdir(exist_ok=True, parents=True)
+    artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),
+                 (OUTPUT / "Object-Studio-Linux-x64.tar.gz", write_linux))
+    for path, writer in artifacts:
+        temporary = path.with_name(path.name + ".tmp")
+        try:
+            writer(temporary, shared)
+            temporary.replace(path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+        print(path)
+    lines = []
+    for path, _ in artifacts:
+        digest = sha256()
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(block)
+        lines.append("{}  {}".format(digest.hexdigest(), path.name))
+    (OUTPUT / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="ascii")
+
+
+if __name__ == "__main__":
+    main()

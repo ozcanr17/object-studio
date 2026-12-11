@@ -17,15 +17,15 @@ Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `.
 
 ## Geliştirme sırası
 
-1. `main.py` PyQt5 arayüzünü başlatır. `object_studio/ui.py` Inspector, özel etiket, sarı çerçeve, önizleme ve kayıt akışını yönetir.
-2. `object_studio/capture.py` harness örneklerini başlatır, platform sonucunu ortak kayda dönüştürür ve etiket ilişkilerini kurar. `object_studio/platforms/` sağlayıcı alanlarını okur. `catalog.py` kalıcı seçiciyi ve kullanıcı etiketini ayrı tutar.
+1. `main.py` PyQt5 arayüzünü başlatır. `object_studio/ui.py` Inspector, otomatik etiket, sarı çerçeve, önizleme ve kayıt akışını yönetir.
+2. `object_studio/capture.py` harness örneklerini başlatır, platform sonucunu ortak kayda dönüştürür ve etiket ilişkilerini kurar. `object_studio/platforms/` sağlayıcı alanlarını okur. `catalog.py` seçici ile sağlayıcı gözlemini ayrı tutar.
 3. `object_studio/objects.py` veri modülünü yazar ve geri okur. `object_studio/export.py` önizleme, çakışma denetimi, yedek ve atomik yazımı sağlar. Yeni bir alan için önce sentetik fixture’da sağlayıcının gerçekten ne verdiğini ölçün. Değeri, durumu ve kaynağı `observation.provider_properties` içinde taşıyın.
-4. Tüketicinin beklediği alanları ve türleri onaylı sentetik örnekle belgeleyin. Ayrı eşleme modülünü `OBJECTS["components"]` üzerinde doğrulayın. Özel ad, kimlik, grup veya yol varsa sağlayıcıdaki karşılığını belirleyin. Geçici adresi kalıcı kimliğe çevirmeyin. Kullanıcı etiketi ve tüketiciye ait eşleme tablosu ayrıdır.
+4. Tüketicinin beklediği alanları ve türleri onaylı sentetik örnekle belgeleyin. Ayrı eşleme modülünü `OBJECTS["components"]` üzerinde doğrulayın. Özel ad, kimlik, grup veya yol varsa sağlayıcıdaki karşılığını belirleyin. Geçici adresi kalıcı kimliğe çevirmeyin. `identity_candidates` alanında görülen adayların yeniden başlatmalarda kararlı olup olmadığını sentetik örneklerde ölçün.
 5. Her değişikliği normal uygulama akışıyla, harness’ın başlattığı sentetik pencerelerde test edin. Unit, masaüstü ve yeniden içe alma sonuçlarını [handoff.md](handoff.md) dosyasına tarih, platform, komut ve kanıtla ekleyin. RHEL ve CentOS sonuçlarını ayrı kaydedin.
 
 ## İlk doğrulama
 
-Qt örneğini açıp tarayın. Swing için JDK 11 ile Windows’ta `playground/java/build.ps1`, Linux’ta `bash playground/java/build.sh` kullanın. Linux bağımlılık envanteri için `bash tools/check_environment.sh` çalıştırın. Canlı taramada sekmeleri gezin ve kataloğu kaydedin. Kataloğu yeniden açıp özel etiketi, sağlayıcı alanlarını ve bileşen durumunu kontrol edin.
+Qt örneğini açıp tarayın. Swing için JDK 11 ile Windows’ta `playground/java/build.ps1`, Linux’ta `bash playground/java/build.sh` kullanın. Linux bağımlılık envanteri için `bash tools/check_environment.sh` çalıştırın. Canlı taramada sekmeleri gezin ve kataloğu kaydedin. Kataloğu yeniden açıp etiket ilişkisini, sağlayıcı alanlarını ve bileşen durumunu kontrol edin.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -33,3 +33,9 @@ Qt örneğini açıp tarayın. Swing için JDK 11 ile Windows’ta `playground/j
 ```
 
 Hedef ortamın paketleri ve özel kontrol sağlayıcıları ayrı doğrulama gerektirir. Yerel laboratuvar yalnız proje sahibi sentetik pencereleri gözlemler.
+
+## Renk ve işlem doğrulaması
+
+Renk, sağlayıcı veya örnek açık bir değer bildirdiğinde kaynak etiketiyle saklanır. Ön plan, arka plan ve kenarlık ayrı gözlemlerdir. Aynı metin birden fazla renkte kalabilir. Durum anlamını ancak sentetik örneğin davranış sözleşmesi doğruluyorsa eşleyin.
+
+Bir alanı düzenledikten sonra uygulanan değeri bağımsız bir okuma ile karşılaştırın. Sentetik General örneğinde taslak Name kutusunda, uygulanan değer ayrı ve salt okunur Status alanında yer alır. Farklı bir taslak yazın, Apply öncesinde eski onayın veya doğrulanmamış durumun kaldığını kontrol edin, sonra Apply sonrasında bağımsız değeri okuyun. Aynı değeri yeniden yazmak yeni bir uygulama olayını kanıtlamaz. Böyle bir ayrım gerekiyorsa sentetik örnekte artan bir onay sayacı veya yeni durum bildirimi ekleyip onu test edin.

@@ -13,15 +13,15 @@ Proje klasöründe `start.bat` dosyasına çift tıklayın. PowerShell’de kar�
 Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. İsteğe bağlı Swing fixture’ını yeniden derlemek için JDK 11 ile `playground/java/build.ps1` veya `playground/java/build.sh` çalıştırılır.
 
 1. **Qt örnek uygulaması** için **Örneği Aç** ve ardından **Tara** düğmesine basın. Önceden kaydedilmiş bir liste için doğrudan **Katalog Aç** kullanılabilir.
-2. Sol ağaçta pencere ve sekmelerden bir bileşen seçin. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Tablo Görünümü** sütunlu bileşen listesini gösterir. **Etiket…** ile katalogda görünen özel adı düzenleyin. **Göster** açık örnek penceredeki bileşeni bir saniye sarı çerçeveyle işaretler. F2 Python adını düzenler.
-3. **Tıklayarak Seç** ile örnek pencereden tek bir bileşeni bulun. **Canlı Tarama** için ekrandaki açık örnek pencereye tıklayın. Sekmeleri, iç içe sekmeleri ve ana örnek pencereden açtığınız ikincil pencereleri gezin. Alt durum çubuğu bulunan tekil bileşen sayısını gösterir. Ardından **Taramayı Durdur** ve **Listeye Ekle** seçeneklerini kullanın.
+2. Sol ağaçta pencere ve sekmelerden bir bileşen seçin. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Tablo Görünümü** sütunlu bileşen listesini gösterir. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlediğiniz süre boyunca sarı çerçeveyle işaretler. F2 Python adını düzenler.
+3. **Tıklayarak Seç** ile örnek pencereden tek bir bileşeni bulun. **Canlı Tarama** için ekrandaki açık örnek pencereye tıklayın. Sekmeleri, iç içe sekmeleri ve ana örnek pencereden açtığınız ikincil pencereleri gezin. Bileşenler tarama sırasında listeye eklenir. Alt durum çubuğunda sayacı izleyin ve işiniz bitince **Taramayı Durdur**’a basın.
 4. **Dışa Aktar…** ile proje adını girin. Bir seçim varsa o bileşenler önizlenir. Tüm nesneler için **Dışa Aktar** sekmesinde **Tüm katalog** kapsamını seçin. **Klasör Seç** ile konumu ve değişiklikleri inceleyip **Kaydet**’e basın.
 
 Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
 
 Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlemleri gösterir. **Oku** düğmesi metni, işaret veya seçim durumunu, liste kapsamını ya da tablo boyutunu sağ panelde gösterir. Listeler mevcut seçenekleri okumayı ve seçmeyi destekler. Pencere veya sekmeye sağ tıklayıp **Yeniden Adlandır** ile katalog adını düzenleyebilirsiniz.
 
-**Ayarlar** menüsünden yazı tipini, ağırlığını ve boyutunu seçebilirsiniz. Windows’ta varsayılan Segoe UI, Segoe UI bulunmadığında Noto Sans kullanılır.
+**Ayarlar** menüsünden yazı tipini, ağırlığını ve boyutunu seçebilirsiniz. Varsayılan Noto Sans 12 pt. Vurgu süresi başlangıçta bir saniye.
 
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
@@ -29,7 +29,7 @@ Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama
 
 Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Dosya, Python 2.7 ve Jython 2.7 uyumlu bir `OBJECTS` veri sözlüğü içerir. Her kayıtta kaynak ve özel etiket, teknik seçici, varsa sağlayıcı kimlikleri ve geçici adresler, hiyerarşi, geometrik sınırlar ve okunan özellikler bulunur. Tam alan listesi sağlayıcıya ve bileşene göre değişir. **Katalog Aç** ile dosyayı yeniden inceleyebilirsiniz.
 
-[Alan sözleşmesi](docs/objects_format.md) · [Çevrimdışı geliştirici ve AI notları](docs/offline_ai_handoff.md)
+[Çevrimdışı paketler](docs/offline_packages.md) · [Alan sözleşmesi](docs/objects_format.md) · [Çevrimdışı geliştirici ve AI notları](docs/offline_ai_handoff.md)
 
 ## Linux’ta açın
 

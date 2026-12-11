@@ -8,9 +8,17 @@
 .\.venv\Scripts\python.exe -m tests.windows_gui
 ```
 
-Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Tara** ile bileşen ağacını doldurun. Solda bir bileşen seçerek sağda özellikleri ve veriyi görün. **Etiket…** özel katalog adını düzenler. **Göster** açık örnek penceredeki bileşeni bir saniye sarı çerçeveyle işaretler. **Dışa Aktar…** ile proje adını verip **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
+Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. **Örneği Aç** → **Canlı Tarama** ile pencereyi seçin veya **Tıklayarak Seç** ile bir bileşen alın. **Tara** anlık görüntü alır. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlenen süreyle sarı çerçeveyle işaretler. **Dışa Aktar…** → **Klasör Seç** → **Kaydet** ile nesne dosyasını yazın. F1, Yardım’ı açar.
 
-## Güncel teslim · Tek nesne veri dosyası
+## Güncel teslim · Canlı liste ve doğrulama
+
+- Qt ve Swing renk örnekleri aynı erişilebilir adı koruyarak beş ön plan ve arka plan çifti arasında geçiş yapar. Inspector **Özellikler** sekmesinde kaynak, hex değer ve renk örneği görünür. Renk şeması kendi başına etkinlik veya Apply kanıtı sayılmaz.
+- Sentetik Qt/Swing General sekmesindeki Name alanı, aynı penceredeki salt okunur Status bilgisinden doğrulanır. `confirmed`, bildirilen son uygulanmış değerin düzenleyicideki değerle eşleştiğini gösterir. `pending` farklı taslak, `unconfirmed` ilk onay öncesi anlamına gelir. Bu kanıtı sağlayan bir okuma yoksa doğrulama bilinmiyor olarak ele alınır.
+- Seçici ve nesne çıktısı dinamik sağlayıcı alanlarıyla birlikte `identity_candidates` listesini taşır. Sayaçlar yalnız bir pencere görüntüsüne aittir. Resmî erişilebilirlik ilişkisine öncelik verilir. Aynı kapsayıcıdaki bitişik etiket ve alan ancak karşılıklı tekilse bağlanır.
+- Canlı tarama güncellemeleri doğrudan listeye girer. Esc, örnek pencere odaktayken tıklama bekleyişini iptal eder. Noto Sans 12 pt ve bir saniye vurgu yeni ayarların varsayılanlarıdır. Windows Qt ve Swing testlerinden çıkan 84 kayıt CPython 2.7’de de okundu. Python 3.6 ve 3.11’de 12 birim test geçti. [Windows GUI günlüğü](../.evidence/windows-session-live.log) · [DPI günlüğü](../.evidence/windows-session-scale150.log)
+- Windows ve Linux x64 arşivleri yerel çalışma ortamı, başlatıcı, 84 bileşenli örnek veri ve AI notu içerir. Windows arşivindeki başlatıcı gerçek masaüstünde açıldı. Oradaki Python ile Qt ve Swing öz testleri geçti. Linux arşivi Ubuntu WSL X11 oturumunda açıldı ve paketteki kataloğu okudu. PyAT-SPI ve hedef RHEL/CentOS canlı keşfi bu oturumda doğrulanmadı. [Paket içeriği](offline_packages.md) · [Linux başlatma günlüğü](../.evidence/linux-offline-package.log)
+
+## Önceki teslim · Tek nesne veri dosyası
 
 - Kullanıcı arayüzündeki üç kapsam, `<proje>_objects.sikuli/<proje>_objects.py` biçiminde tek bir dosya üretir. Nesne verisi, etiket ve seçici ayrı kalır. UIA sağlayıcı alanları dinamik sorgulanır. Windows Swing bağlam bilgileri ve ilişkileri, Linux AT-SPI nesne öznitelikleri ortak gözlem alanına taşınır. [Alan sözleşmesi](objects_format.md)
 - Windows Qt ve Swing GUI testinde dışa aktarım, çevrimdışı geri açma, özel etiketin yeniden taramada korunması ve sarı çerçevenin bir saniyede kapanması geçti. Ekran görüntüsünde çerçevenin içi şeffaf ve sınırı sarı. Qt Name alanında 55 sağlayıcı girdisinden 25’i değerle okundu. Swing Name için 17 yerel bağlam alanı ölçüldü. Bu sayılar alan ve sağlayıcıya göre değişir. [Masaüstü günlüğü](../.evidence/windows-objects-gui.log) · [Nesne önizlemesi](../.evidence/windows-objects-export.png) · [Sarı çerçeve](../.evidence/windows-object-highlight.png)

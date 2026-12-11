@@ -4,6 +4,17 @@ cd "$(dirname "$0")"
 if [ -n "${OBJECT_STUDIO_PYTHON:-}" ]; then
     exec "$OBJECT_STUDIO_PYTHON" main.py "$@"
 fi
+if [ -x .runtime/python/bin/python3 ]; then
+    studio_root="$(pwd -P)"
+    if [ -z "${JAVA_HOME:-}" ] && [ -x .runtime/java/bin/java ]; then
+        export JAVA_HOME="$studio_root/.runtime/java"
+    fi
+    export PYTHONPATH="$studio_root/.runtime/qt${PYTHONPATH:+:$PYTHONPATH}"
+    if [ -d .runtime/x11 ]; then
+        export LD_LIBRARY_PATH="$studio_root/.runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+    exec .runtime/python/bin/python3 main.py "$@"
+fi
 if [ -x .venv/bin/python ]; then
     exec .venv/bin/python main.py "$@"
 fi

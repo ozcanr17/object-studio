@@ -1,5 +1,11 @@
 @echo off
 setlocal
+if exist "%~dp0.runtime\python\python.exe" (
+    set "PYTHONPATH=%~dp0.runtime\qt"
+    if exist "%~dp0.runtime\java\bin\java.exe" set "JAVA_HOME=%~dp0.runtime\java"
+    "%~dp0.runtime\python\python.exe" "%~dp0main.py" %*
+    goto finish
+)
 if exist "%~dp0.venv\Scripts\python.exe" (
     "%~dp0.venv\Scripts\python.exe" "%~dp0main.py" %*
     goto finish
