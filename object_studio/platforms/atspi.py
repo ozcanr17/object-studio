@@ -50,6 +50,24 @@ def snapshot(session, title, cancelled):
     def supported(value):
         return property_value(value, "supported", SOURCE)
 
+    def native_properties(node, states):
+        fields = {"description": lambda: node.description, "child_count": lambda: node.childCount,
+                  "index_in_parent": lambda: node.getIndexInParent(), "role": node.getRoleName,
+                  "localized_role": lambda: node.getLocalizedRoleName(),
+                  "attributes": lambda: node.getAttributes(), "interfaces": lambda: node.get_interfaces(),
+                  "accessible_id": lambda: node.get_accessible_id(),
+                  "locale": lambda: node.get_object_locale(), "object_path": lambda: node.path,
+                  "states": lambda: sorted(int(state) for state in states.getStates())}
+        result = {}
+        for name, query in fields.items():
+            try:
+                result[name] = supported(query())
+            except (AttributeError, NotImplementedError):
+                result[name] = property_value(status="unsupported", source=SOURCE)
+            except Exception:
+                result[name] = property_value(status="unavailable", source=SOURCE)
+        return result
+
     def visit(node, parent=-1, depth=0):
         if cancelled.is_set():
             raise InterruptedError("Capture canceled.")
@@ -106,7 +124,8 @@ def snapshot(session, title, cancelled):
             pass
         index = len(rows)
         rows.append(dict(parent=parent, depth=depth, role=role, label=node.name or "", rect=rect,
-                         props=props, focused=states.contains(pyatspi.STATE_FOCUSED)))
+                         props=props, focused=states.contains(pyatspi.STATE_FOCUSED),
+                         native_properties=native_properties(node, states)))
         for child in node:
             if child is None:
                 raise RuntimeError("An AT-SPI child became unavailable.")

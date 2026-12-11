@@ -170,27 +170,28 @@ class Bridge:
                 try:
                     info = Context()
                     if self.dll.getAccessibleContextInfo(self.vm, cell.context, C.byref(info)):
-                        cells.append(dict(label=info.name, row=row, column=column, role="cell"))
+                        cells.append(dict(label=info.name, row=row, column=column, role="cell",
+                                          index=cell.index, row_extent=cell.row_extent, column_extent=cell.column_extent,
+                                          selected=bool(cell.selected), description=info.description))
                 finally:
                     self.dll.releaseJavaObject(self.vm, cell.context)
         return cells
 
-    def label_targets(self, context):
+    def relations(self, context):
         relations = RelationSetInfo()
-        targets = []
+        result = {}
         if self.dll.getAccessibleRelationSet(self.vm, context, C.byref(relations)):
             for relation in relations.relations[:relations.count]:
                 for target in relation.targets[:relation.count]:
                     if not target:
                         continue
                     try:
-                        if relation.key == "labelFor":
-                            info = Context()
-                            if self.dll.getAccessibleContextInfo(self.vm, target, C.byref(info)):
-                                targets.append(signature(info))
+                        info = Context()
+                        if self.dll.getAccessibleContextInfo(self.vm, target, C.byref(info)):
+                            result.setdefault(relation.key, []).append(signature(info))
                     finally:
                         self.dll.releaseJavaObject(self.vm, target)
-        return targets
+        return result
 
     def walk(self, context, parent=-1, depth=0):
         try:
@@ -203,10 +204,15 @@ class Bridge:
             props = self.properties(context, info, states)
             rect = [info.x, info.y, info.width, info.height] if info.width > 0 and info.height > 0 else None
             index = len(self.rows)
+            native = {field: value(getattr(info, field)) for field, _ in Context._fields_}
+            native["states_en"] = value(sorted(states - {""}))
+            relations = self.relations(context)
+            if relations:
+                native["relations"] = value(relations)
             self.rows.append(dict(parent=parent, depth=depth, role=info.role_en, label=info.name,
                                   rect=rect, focused="focused" in states, props=props, child_count=info.count,
                                   native_signature=signature(info),
-                                  relation_targets=self.label_targets(context) if info.role_en == "label" else [],
+                                  relation_targets=relations.get("labelFor", []), native_properties=native,
                                   fixture_data=info.description if info.description.startswith("os-headers:") else ""))
             if props.get("cells") and "cell_access" not in props:
                 return

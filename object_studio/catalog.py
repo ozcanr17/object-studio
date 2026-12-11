@@ -67,6 +67,7 @@ def observed(row, fixture, source):
     return {
         "source": source, "fixture": fixture, "window": window, "tab": tab, "panel": panel,
         "role": role, "label": label, "locator": locator, "properties": props,
+        "observation": copy.deepcopy(row.get("observation", {})),
         "tab_order": row.get("tab_order", []), "layout_order": row.get("layout_order", []),
         "alias": suggestion(fixture + " " + window, tab, panel, role, label), "description": "",
         "availability": "hidden" if visible.get("value") is False else "observed",
@@ -102,7 +103,10 @@ class Catalog:
     @classmethod
     def load(cls, path):
         with path.open(encoding="utf-8") as handle:
-            data = json.load(handle)
+            return cls.from_document(json.load(handle))
+
+    @classmethod
+    def from_document(cls, data):
         if (not isinstance(data, dict) or data.get("schema") != SCHEMA
                 or data.get("format") != "object-studio-fixtures"):
             raise ValueError("Unsupported Object Studio catalog format.")
@@ -121,6 +125,8 @@ class Catalog:
             names = record.get("scope_names", {})
             if not isinstance(names, dict) or any(not isinstance(value, str) for value in names.values()):
                 raise ValueError("Invalid fixture component in catalog.")
+            if not isinstance(record.get("display_label", ""), str) or not isinstance(record.get("observation", {}), dict):
+                raise ValueError("Invalid fixture observation in catalog.")
         return cls(records)
 
     def rename_scope(self, fixture, window, prefix, new_name):
@@ -177,6 +183,8 @@ class Catalog:
             if old and not record["ambiguous"]:
                 for field in ("alias", "description"):
                     record[field] = old[field]
+                if "display_label" in old:
+                    record["display_label"] = old["display_label"]
                 previous_options = old["properties"].get("options", {}).get("value", [])
                 new_options = record["properties"].get("options", {}).get("value", [])
                 exact = record["properties"].get("options_coverage", {}).get("value") == "complete"

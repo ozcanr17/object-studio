@@ -324,6 +324,7 @@ def pair_labels(raw, observations, source):
             continue
         index, caption, field = group[0]
         field["properties"]["caption"] = property_value(caption["label"], "supported", source)
+        field["caption_index"] = index
         cap, rect = caption.get("rect"), field.get("rect")
         if cap and rect:
             x, y = min(cap[0], rect[0]), min(cap[1], rect[1])
@@ -349,6 +350,19 @@ def collection_bounds(raw, index):
     return bounds
 
 
+def node_observation(raw, index, paths):
+    row = raw[index]
+    address = {"tree_path": list(paths[index])}
+    if row.get("runtime_id"):
+        address["runtime_id"] = row["runtime_id"]
+    properties = row.get("native_properties", {})
+    object_path = properties.get("object_path", {})
+    if object_path.get("status") == "supported" and object_path.get("value"):
+        address["object_path"] = object_path["value"]
+    return {"address": address, "native_role": row["role"], "label": row["label"],
+            "provider_bounds": row.get("rect"), "provider_properties": properties}
+
+
 def normalize(raw, fixture, window, source):
     tabs = FIXTURE_TABS[fixture]
     positions = tab_positions(raw)
@@ -362,9 +376,15 @@ def normalize(raw, fixture, window, source):
     scope = {}
     observations = []
     choices_by_id, table_cells, option_totals = {}, {}, {}
+    collection_nodes = {}
+    sibling_counts = Counter()
+    paths = {}
     pending_scalars = {}
     coverage = {""}
     for index, row in enumerate(raw):
+        parent = row["parent"]
+        paths[index] = paths[parent] + (sibling_counts[parent],) if parent >= 0 else ()
+        sibling_counts[parent] += 1
         native_role = row["role"].lower()
         role = ROLES.get(native_role, native_role.replace(" ", "_"))
         label, props = row["label"], dict(row["props"])
@@ -406,6 +426,7 @@ def normalize(raw, fixture, window, source):
         if ((role in ("listitem", "menuitem") or (role == "label" and "Java" in source)) and
                 list_id is not None and not ignored):
             choices_by_id[list_id].append((label, props.get("visible", {}).get("value")))
+            collection_nodes.setdefault(list_id, []).append(node_observation(raw, index, paths))
         if role in ("combobox", "list"):
             if list_id is None:
                 list_id = index
@@ -478,6 +499,21 @@ def normalize(raw, fixture, window, source):
         duplicates = [label for label, count in Counter(props.get("options", {}).get("value", [])).items() if count > 1]
         if duplicates:
             props["ambiguous_options"] = property_value(sorted(duplicates), "supported", source)
+        observation = node_observation(raw, index, paths)
+        parents = []
+        parent = raw[index]["parent"]
+        while parent >= 0:
+            node = raw[parent]
+            parents.append({"path": list(paths[parent]), "role": node["role"], "label": node["label"]})
+            parent = node["parent"]
+        observation.update(ancestors=list(reversed(parents)), bounds=item.get("rect"),
+                           focused=raw[index].get("focused"), child_count=raw[index].get("child_count",
+                                                                                       sibling_counts[index]))
+        if "caption_index" in item:
+            observation["caption"] = node_observation(raw, item["caption_index"], paths)
+        if index in collection_nodes:
+            observation["option_nodes"] = collection_nodes[index]
+        item["observation"] = observation
         results.append((observed(item, fixture, source), item.get("rect"), item["depth"]))
     return results, coverage
 
