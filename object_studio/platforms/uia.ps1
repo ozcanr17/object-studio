@@ -1,7 +1,6 @@
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.Encoding]::UTF8
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 
 function Value($value) { @{status='supported'; value=$value; source='Windows UI Automation'} }
 function Failure { @{status='unavailable'; source='Windows UI Automation'} }
@@ -46,11 +45,20 @@ function NativeProperties($node) {
         $name = $id.ProgrammaticName
         if ($properties.ContainsKey($name)) { continue }
         try {
-            $item = $node.GetCurrentPropertyValue($id, $true)
+            if ($name.StartsWith('AutomationElementIdentifiers.')) {
+                $item = $node.GetCachedPropertyValue($id, $true)
+            } else {
+                $item = $node.GetCurrentPropertyValue($id, $true)
+            }
             if ([object]::ReferenceEquals($item, [Windows.Automation.AutomationElement]::NotSupported)) {
                 $properties[$name] = @{status='unsupported'; source='Windows UI Automation'}
             } else {
-                $properties[$name] = Value (NativeValue $item)
+                # Primitive UIA fields and runtime IDs already have their JSON type.
+                if ($item -isnot [string] -and $item -isnot [bool] -and
+                    $item -isnot [int] -and $item -isnot [int[]]) {
+                    $item = NativeValue $item
+                }
+                $properties[$name] = @{status='supported'; value=$item; source='Windows UI Automation'}
             }
         } catch {
             $properties[$name] = Failure
@@ -62,15 +70,18 @@ function NativeProperties($node) {
 
 function Visit($node, [int]$parent, [int]$depth) {
     if ($depth -gt 32 -or $rows.Count -ge 6000) { throw 'Accessibility tree exceeded the scan limit.' }
-    $current = $node.Current
+    # Check ownership before asking for the full set of properties.
+    if ($node.Current.ProcessId -ne $request.pid) { return }
+    $node = $node.GetUpdatedCache($cache)
+    $current = $node.Cached
     if ($current.ProcessId -ne $request.pid) { return }
     $role = $current.ControlType.ProgrammaticName.Replace('ControlType.', '')
     $props = @{
-        enabled=(Value ($node.GetCurrentPropertyValue([Windows.Automation.AutomationElement]::IsEnabledProperty, $true)))
+        enabled=(Value ($node.GetCachedPropertyValue([Windows.Automation.AutomationElement]::IsEnabledProperty, $true)))
         class=(Value $current.ClassName)
     }
     if ($props.enabled.value -isnot [bool]) { $props.enabled = Failure }
-    $offscreen = $node.GetCurrentPropertyValue([Windows.Automation.AutomationElement]::IsOffscreenProperty, $true)
+    $offscreen = $node.GetCachedPropertyValue([Windows.Automation.AutomationElement]::IsOffscreenProperty, $true)
     if ($offscreen -is [bool]) { $props.visible = Value (-not $offscreen) }
     else { $props.visible = Failure }
     $field = Pattern $node ([Windows.Automation.ValuePattern]::Pattern)
@@ -159,20 +170,29 @@ function Visit($node, [int]$parent, [int]$depth) {
     }
 }
 
-try {
-    $request = [Console]::ReadLine() | ConvertFrom-Json
+function Snapshot($request) {
     $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]([long]$request.hwnd))
     if ($root.Current.ProcessId -ne $request.pid) { throw 'The fixture process no longer owns this window.' }
+    $rows = New-Object 'System.Collections.Generic.List[object]'
+    Visit $root -1 0
+    [Console]::WriteLine((ConvertTo-Json -InputObject $rows.ToArray() -Depth 10 -Compress))
+}
+
+try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    # Reuse only the query definition. Each walk reads new elements and properties.
     $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+    $cache = New-Object Windows.Automation.CacheRequest
     $baseProperties = @([Windows.Automation.AutomationElement].GetFields() | ForEach-Object {
         if ($_.IsStatic -and $_.FieldType -eq [Windows.Automation.AutomationProperty]) {
             $_.GetValue($null)
         }
     })
-    $rows = New-Object 'System.Collections.Generic.List[object]'
-    Visit $root -1 0
-    [Console]::WriteLine((ConvertTo-Json -InputObject $rows.ToArray() -Depth 10 -Compress))
+    foreach ($id in $baseProperties) { $cache.Add($id) }
+    while ($null -ne ($line = [Console]::ReadLine())) {
+        Snapshot ($line | ConvertFrom-Json)
+    }
 } catch {
-    [Console]::Error.WriteLine($_.Exception.Message)
+    [Console]::WriteLine((ConvertTo-Json -InputObject @{error=$_.Exception.Message} -Compress))
     exit 1
 }

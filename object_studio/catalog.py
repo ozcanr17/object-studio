@@ -59,7 +59,8 @@ def suggestion(window, tab, panel, role, label):
     if not label.strip():
         return ""
     token = {"radio": "radio_button", "toggle": "switch_button", "tabitem": "tab"}.get(role, role)
-    type_first = ("combobox", "comboboxlist", "list", "table", "label", "tabitem", "slider", "date", "canvas")
+    type_first = ("combobox", "comboboxlist", "list", "table", "tree", "group", "label",
+                  "tabitem", "slider", "date", "canvas")
     name = (token, label) if role in type_first else (label, token)
     value = snake_case(" ".join(filter(None, (window, tab, panel) + name)))
     if not valid_alias(value):
@@ -135,6 +136,11 @@ def key(record):
     return json.dumps(record["locator"], sort_keys=True, ensure_ascii=False)
 
 
+def is_qt_tab_scroll(fixture, role, label, parent_role):
+    return (fixture == "qt" and role == "button" and label.casefold() in ("scroll left", "scroll right")
+            and parent_role.lower() in ("tab", "page tab list"))
+
+
 def display_role(record):
     role = record["role"]
     variant = record["properties"].get("control_variant", {})
@@ -175,8 +181,9 @@ def default_alias(record):
     tab = display_tab(record)
     if record["role"] == "tabitem" and tab:
         tab, _, label = tab.rpartition(" › ")
+    panel = "" if record["role"] == "group" and record["panel"] == record["label"] else record["panel"]
     return suggestion(window, tab,
-                      record["panel"], display_role(record), label)
+                      panel, display_role(record), label)
 
 
 def generated_aliases(record):
@@ -188,7 +195,7 @@ def generated_aliases(record):
     if role == "window":
         for title in (record["label"], scope_title(record) + " " + record["fixture"]):
             result.add(snake_case(title))
-    if label and role in ("combobox", "list", "table", "label", "radio", "toggle", "slider", "date", "canvas"):
+    if label and role in ("combobox", "list", "table", "tree", "label", "radio", "toggle", "slider", "date", "canvas"):
         result.add(snake_case(" ".join((prefix, label, role))))
         if role == "combobox":
             result.add(snake_case(" ".join((prefix, role, label))))
@@ -297,7 +304,18 @@ class Catalog:
             if not isinstance(record.get("display_label", ""), str) or not isinstance(record.get("observation", {}), dict):
                 raise ValueError("Invalid fixture observation in catalog.")
             describe_colors(record["properties"])
-        return cls(records)
+        restored = []
+        for record in records:
+            ancestors = record.get("observation", {}).get("ancestors", [])
+            parent = ancestors[-1] if isinstance(ancestors, list) and ancestors else {}
+            parent_role = parent.get("role", "") if isinstance(parent, dict) else ""
+            if isinstance(parent_role, str) and is_qt_tab_scroll(record["fixture"], record["role"],
+                                                                record["label"], parent_role):
+                continue
+            if record["role"] == "tree" and record["alias"] in generated_aliases(record):
+                record = dict(record, alias=default_alias(record))
+            restored.append(record)
+        return cls(restored)
 
     def rename_scope(self, fixture, window, prefix, new_name):
         new_name = new_name.strip()

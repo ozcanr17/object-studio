@@ -417,6 +417,8 @@ class ObjectExportTests(unittest.TestCase):
                   "qt_settings_window_appearance_preview_scale_slider"),
                  ("date", "Appearance", "Delivery Date", "qt_settings_window_appearance_date_delivery_date",
                   "qt_settings_window_appearance_delivery_date_date"),
+                 ("tree", "Advanced › Defaults", "Deployment Tree", "qt_settings_window_advanced_defaults_tree_deployment_tree",
+                  "qt_settings_window_advanced_defaults_deployment_tree_tree"),
                  ("canvas", "Graphics", "Geometry canvas", "qt_settings_window_graphics_canvas_geometry_canvas",
                   "qt_settings_window_graphics_geometry_canvas_canvas"))
         for role, tab, label, expected, old in cases:
@@ -424,6 +426,9 @@ class ObjectExportTests(unittest.TestCase):
             self.assertEqual(item["alias"], expected)
             catalog, _ = Catalog([dict(item, alias=old)]).merge([item], "qt", "Settings Window")
             self.assertEqual(catalog.records[0]["alias"], expected)
+        group = observed(dict(window="Settings Window", tab="Advanced", role="group", label="Panel A",
+                              panel="Panel A"), "qt", "test")
+        self.assertEqual(group["alias"], "qt_settings_window_advanced_group_panel_a")
 
     def test_expected_value_uses_observed_type(self):
         item = sample()

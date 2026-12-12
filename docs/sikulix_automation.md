@@ -23,6 +23,7 @@ Dışa aktarılan `<proje>_objects.sikuli/<proje>_objects.py` modülü nesne ver
 | Uygulanmış değeri doğrula | `verify_applied(obj, seconds=5)` örneğin onayladığı güncel taslağı bekler. Önce örnekte kendi Apply düğmesine tıklayın, ardından dönen değeri testin beklediği sabitle karşılaştırın. |
 | Güncel seçimi veya tablo satırını kontrol et | `expect(obj, "selection", [u"Tools"], seconds=5)` seçili değerleri karşılaştırır. `expect(table, "table_row", {"ID": "3", "Quantity": "15"}, seconds=5)` bütün sütunları aynı görünür satırda arar. Sonuç `matched`, `expected` ve `observed` alanlarını verir. |
 | Ağaç dalını aç, kapat veya seç | `expand(tree, path)`, `collapse(tree, path)` ve `select(tree, path)`. Örneğin `u"Node A \u203a Computer 02 \u203a Inventory App"`. Dal işlemlerine çocukları olan düğümü verin. `get(tree, "expanded")` açık dal yollarını döndürür. |
+| Grup bölgesini ölç | `component_region(group)` güncel `(x, y, genişlik, yükseklik)` değerini döndürür. `get(group, "region")` aynı ölçümü sağlayıcı kaynağı üzerinden verir. Bu bölgeyi `read(child, region=region)` ile grubun içindeki bir nesneyi doğrulamak için kullanın. |
 
 **Seç** örneğin seçim modelini günceller ve liste öğesini görünür alana kaydırır. `get(obj, "selection")` ile sonucu okuyun. Örneklerde **Ctrl+C** seçilen liste öğesini panoya alır. `copy(obj)` tek seçili öğeyi doğrudan betiğe döndürür. `table_row` filtreden elenen satırları ve gizli sütunları dışarıda bırakır. Sadece kaydırma alanının dışında kalan satırlar tabloya dahil kalır. Sütun adları görünür ve tekil olmalıdır. Boş metni sınamak için sütunu beklenen boş metinle gönderin.
 
@@ -78,3 +79,13 @@ with Fixture(checkout, "qt") as session:
 | SikuliX 2.0.5 istemcisi | SikuliX/Jython, Java 11 ve yukarıdaki Python 3 çalışma ortamı. Varsayılan seçim için Linux’ta `start.sh` koşucu tarafından çağrılır. Özel yorumlayıcı yolu gerekiyorsa `OBJECT_STUDIO_PYTHON` verin. |
 
 Linux’ta önce testin koşacağı kullanıcıyla grafik terminalinde `bash setup-linux.sh --check` çalıştırın. X11 üzerinde `su` sonrası varsayılan istemci yolu `start.sh` üzerinden ayrı oturumu hazırlar. Python yolunu elle verdiğinizde koşucu doğrudan çağrılır ve gerekli grafik oturumu test sürecinin ortamından gelmelidir. Doğrulanmış sentetik örneği ve katalog dosyasını aynı sürümden alın. RPM kurulumunu yerel onaylı kaynakla hazırlayın. [Linux kurulumu ve teşhis](offline_setup.md) · [EL8 paket envanteri](../requirements/linux-rhel8-rpm.txt)
+
+### Koleksiyon senaryosunu çalıştırın
+
+Örnekte liste öğesi güncel seçeneklerden aranır, seçilir ve betiğe kopyalanır. Tablo testi, iki sütunun aynı satırda eşleştiğini ve farklı satırlardaki değerlerin yanlışlıkla kabul edilmediğini doğrular. Sonra grup bölgesi alınır ve ağaçtaki uygulama tam yoluyla seçilir. Her adımın süresi betik çıktısına yazılır. [SikuliX örneği](../examples/collections_demo.sikuli/collections_demo.py)
+
+Linux projesindeki `.tools` klasörüne SikuliX 2.0.5 IDE JAR’ını `sikulixide-2.0.5-win.jar`, uyumlu OpenCV 4.3.0-3 JAR’ını `opencv-4.3.0-3.jar` adıyla koyun. Testin çalışacağı grafik oturumundan aşağıdaki komutu çalıştırın. [SikuliX 2.0.5](https://github.com/RaiMan/SikuliX1/releases/tag/v2.0.5) · [OpenCV 4.3.0-3 Maven Central](https://repo.maven.apache.org/maven2/org/openpnp/opencv/4.3.0-3/)
+
+```bash
+bash tools/sikulix.sh
+```

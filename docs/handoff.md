@@ -22,6 +22,24 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 
 ## Doğrulama
 
+### Ağaç, grup ve tarama süresi
+
+- **Deployment Tree** ayrıntılarda tüm dalları açık bir ağaç olarak gösterilir. Örnek uygulamadaki açma ve kapatma işlemi ayrı kalır. Qt otomatik adı `qt_settings_window_advanced_defaults_tree_deployment_tree` biçimindedir. Eski otomatik adlar katalog açıldığında güncellenir. El ile verilmiş adlar korunur.
+- CentOS AT-SPI kaydı, Qt’nin iç ve dış sekme çubuklarında `Scroll Left` ve `Scroll Right` öğelerini görünmez ve ekranda sınırı olmadan bildirdi. Yalnızca Qt sekme çubuğu altındaki bu iki iç öğe katalogdan çıkarılır. [Ham CentOS kaydı](../.evidence/tree-groups/centos-chrome.log)
+- Qt Panel A/B ve JavaFX Deployment Controls grup kaydı, seçim, `group_<ad>` takma adı, güncel bölge ve alt nesne kapsamı sağlar. Seçici kimliği ile ekran sınırı ayrı alanlardır. Windows’ta Qt ve JavaFX gerçek pencereleriyle ağaç seçimi, grup bölgesi ve tablo kontrolleri geçti. Nesne ağacında seçili ve seçilmemiş aynı yazının görünür başlangıç pikseli eşitlendi. [Windows masaüstü](../.evidence/tree-groups/windows-smoke.log) · [Qt ağaç görünümü](../.evidence/tree-groups/qt-target-tree.png)
+- Windows UIA her taramada yeni veri çeker ve aynı örnek oturumu boyunca yardımcı işlemi yeniden kullanır. CentOS AT-SPI, içeriği tam okunan tablo hücrelerini ikinci kez dolaşmaz. Eksik tablo için erişilebilirlik ağacı dolaşılır.
+
+| Qt Lists · Beş ölçümün medyanı | Windows önce → sonra | CentOS root önce → sonra |
+| --- | --- | --- |
+| Pencere taraması | 1,87 → 0,57 sn | 1,56 → 0,85 sn |
+| Liste oku | 1,88 → 0,84 sn | 1,57 → 0,84 sn |
+| Listeden seç | 1,98 → 0,88 sn | 1,41 → 0,92 sn |
+| Tablo oku | 2,02 → 0,83 sn | 1,05 → 0,76 sn |
+
+Süreler aynı Qt sekmesindeki beş çağrının medyanıdır. Uygulama başlangıcı ve sekme değiştirme ölçüme dahil değildir. [Windows önce](../.evidence/tree-groups/windows-before.log) · [Windows sonra](../.evidence/tree-groups/windows-after.log) · [CentOS önce](../.evidence/tree-groups/centos-before.log) · [CentOS sonra](../.evidence/tree-groups/centos-after.log)
+
+SikuliX 2.0.5/Jython, Windows ve CentOS X11 UID 0 üzerinde Qt ve JavaFX için liste araması, seçim, betiğe kopyalama, aynı satırdaki birden fazla sütunun eşleşmesi, farklı satırların reddi, grup bölgesi ve ağaç seçimini doğruladı. Negatif kontrollerin bekleme süreleri dahil CentOS koşumu 25,36 saniye sürdü. Windows’ta SikuliX fare denetimi, CentOS kapanışında JavaFX D-Bus bağlantısı uyarı verdi. Betik iki platformda da 0 çıkış koduyla tamamlandı. [Windows SikuliX](../.evidence/tree-groups/windows-sikulix.log) · [CentOS SikuliX](../.evidence/collection-centos/sikulix.log) · [Yeniden çalıştırma](sikulix_automation.md#koleksiyon-senaryosunu-çalıştırın)
+
 ### Koleksiyon kontrolleri ve Linux başlatma
 
 - Tablo kontrolünde işaretlenen sütunlar aynı satırda eşleşir. Örnekler gizli sütunları ve filtreden elenen satırları gözlemden çıkarır. Kaydırma alanının dışındaki satırlar veri kapsamında kalır. Zaman aşımında son okunabilen en yakın satır gösterilir. Liste, açılır liste ve ağaç kontrolleri seçenekleri önce yeniden okur.

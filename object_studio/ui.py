@@ -92,7 +92,8 @@ def stylesheet(theme):
         QLineEdit#alias[editState="dirty"] {{ color:{warning}; }}
         QTreeWidget#navigation {{ background:{surface}; border:1px solid transparent; }}
         QTreeWidget#navigation:focus {{ border-color:{border}; }}
-        QTreeWidget#navigation::item {{ min-height:{tree_height}px; padding:1px 3px; }}
+        QTreeWidget#navigation::item {{ min-height:{tree_height}px; padding:1px 3px; border:0; background:transparent; }}
+        QTreeWidget#navigation::item:selected {{ background:{selection}; color:{text}; }}
         QToolButton#inspectorAction {{ border:1px solid {border}; border-radius:5px; padding:2px 5px;
                                        min-height:{button_height}px; }}
         QComboBox QAbstractItemView, QMenu {{ background:{surface}; border:1px solid {border}; selection-background-color:{hover}; }}
@@ -246,6 +247,14 @@ class DataItem(W.QTableWidgetItem):
             return [(0, int(part)) if part.isdecimal() else (1, part.casefold())
                     for part in re.split(r"([0-9]+)", text)]
         return parts(self.text()) < parts(other.text())
+
+
+class NavigationDelegate(W.QStyledItemDelegate):
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if index.column() == 0 and option.state & W.QStyle.State_Selected and option.font.weight() < G.QFont.DemiBold:
+            option.font.setWeight(G.QFont.DemiBold)
+            option.fontMetrics = G.QFontMetrics(option.font)
 
 
 class CaptionBar(W.QWidget):
@@ -768,6 +777,7 @@ class Studio(W.QMainWindow):
         browse.addLayout(type_row)
 
         self.navigation = W.QTreeWidget(objectName="navigation")
+        self.navigation.setItemDelegate(NavigationDelegate(self.navigation))
         self.navigation.setAccessibleName(tr_text("Pencere, sekme ve nesne ağacı"))
         self.navigation.setHeaderLabels([tr_text("Nesne"), tr_text("Tür")])
         self.navigation.header().hide()
@@ -1011,6 +1021,14 @@ class Studio(W.QMainWindow):
         self.options.itemSelectionChanged.connect(self.update_option_button)
         options_layout.addWidget(self.options, 1)
         self.inspector.addTab(self.options_page, tr_text("Seçenekler"))
+        self.target_tree = W.QTreeWidget()
+        self.target_tree.setHeaderHidden(True)
+        self.target_tree.setAccessibleName(tr_text("Örnek uygulamanın ağacı"))
+        self.target_tree.setUniformRowHeights(True)
+        self.target_tree.setItemsExpandable(False)
+        self.target_tree.setExpandsOnDoubleClick(False)
+        self.target_tree.itemActivated.connect(lambda item: self.apply_tree_action("select"))
+        self.inspector.addTab(self.target_tree, tr_text("Ağaç"))
         self.data_page = W.QWidget()
         data_layout = W.QVBoxLayout(self.data_page)
         data_layout.setContentsMargins(4, 5, 4, 4)
@@ -1807,7 +1825,7 @@ class Studio(W.QMainWindow):
                 self.rebuild()
                 if job.action:
                     action = job.action[1]
-                    if action != "navigate":
+                    if action != "navigate" and (not self.active_record or key(self.active_record) != key(job.action[0])):
                         self.select_key(key(job.action[0]))
                     if action == "highlight":
                         self.active_title = snapshots[0][0]
@@ -2080,7 +2098,8 @@ class Studio(W.QMainWindow):
                     node.setFont(0, font)
                     groups[path] = node
                 parent = groups[path]
-            if record["role"] == "window" or (record["role"] == "tabitem" and record["tab"]):
+            if (record["role"] == "window" or (record["role"] == "tabitem" and record["tab"])
+                    or (record["role"] == "group" and record["panel"])):
                 parent.setFlags(parent.flags() | C.Qt.ItemIsSelectable)
                 parent.setData(0, C.Qt.UserRole, index)
                 parent.setToolTip(0, "{}\n{}".format(self.component_name(record), record["alias"]))
@@ -2368,6 +2387,7 @@ class Studio(W.QMainWindow):
         previous = self.active_record
         previous_identity = self.alias_draft_key()
         self.active_record = record
+        is_tree = bool(record and record["role"] == "tree")
         changed = self.alias_draft_key() != previous_identity
         if changed:
             self.clear_alias_error()
@@ -2478,7 +2498,7 @@ class Studio(W.QMainWindow):
                 tr_text("Tam liste") if coverage == "complete" else tr_text("Kapsam doğrulanamadı"),
                 tr_text(SOURCES.get(source, source))))))
             selected_item = None
-            for title in props.get("options", {}).get("value", []):
+            for title in (() if is_tree else props.get("options", {}).get("value", [])):
                 item = W.QListWidgetItem(title)
                 if title in selected_values:
                     font = item.font()
@@ -2496,13 +2516,18 @@ class Studio(W.QMainWindow):
             if selected_item is not None:
                 self.options.scrollToItem(selected_item)
         self.filter_options(self.option_search.text())
-        self.populate_cells(record["properties"] if record else {})
+        self.populate_cells(record["properties"] if record and not is_tree else {})
         self.inspector.setTabVisible(self.inspector.indexOf(self.options_page), bool(self.options.count()))
+        self.populate_target_tree(record if is_tree else None)
+        has_tree = self.target_tree.topLevelItemCount() > 0
+        self.inspector.setTabVisible(self.inspector.indexOf(self.target_tree), has_tree)
         if changed:
             if self.value_check is None:
                 self.clear_action_feedback()
             if record and record["role"] == "window":
                 self.inspector.setCurrentWidget(self.properties)
+            elif has_tree:
+                self.inspector.setCurrentWidget(self.target_tree)
             elif self.cells.rowCount():
                 self.inspector.setCurrentWidget(self.data_page)
             elif self.options.count():
@@ -2513,6 +2538,38 @@ class Studio(W.QMainWindow):
             self.configure_actions(record)
         self.action_header.arrange()
         self.controls()
+
+    def populate_target_tree(self, record):
+        tree = self.target_tree
+        current = tree.currentItem()
+        current_path = current.data(0, C.Qt.UserRole) if current else None
+        tree.clear()
+        if record is None:
+            return
+        props = record["properties"]
+        selected = props.get("selection", {}).get("value", [])
+        choices = props.get("options", {}).get("value", [])
+        counts = Counter(choices)
+        items = {"": tree.invisibleRootItem()}
+        for path in choices:
+            prefix = ""
+            for part in path.split(" › "):
+                branch = prefix + " › " + part if prefix else part
+                if branch not in items:
+                    item = W.QTreeWidgetItem(items[prefix], [part])
+                    item.setToolTip(0, branch)
+                    if branch in selected:
+                        font = item.font(0)
+                        font.setBold(True)
+                        item.setFont(0, font)
+                    if counts[branch] == 1:
+                        item.setData(0, C.Qt.UserRole, branch)
+                    items[branch] = item
+                prefix = branch
+        tree.expandAll()
+        preferred = current_path if current_path in items else next(iter(selected), None)
+        if preferred in items:
+            tree.setCurrentItem(items[preferred])
 
     def copy_options(self):
         items = (self.options.item(index) for index in range(self.options.count()))
@@ -2552,7 +2609,8 @@ class Studio(W.QMainWindow):
         actions = self.record_actions(record)
         for action, tool in self.action_tools.items():
             tool.setVisible(action in actions)
-        self.edit_action = next((action for action in ("text", "select", "value") if action in actions), "")
+        self.edit_action = next((action for action in ("text", "select", "value") if action in actions
+                                and not (record["role"] == "tree" and action == "select")), "")
         action = self.edit_action
         self.action_panel.setVisible(bool(action))
         self.action_text.setVisible(action in ("text", "value"))
@@ -2577,13 +2635,8 @@ class Studio(W.QMainWindow):
                 self.start_action(self.active_record, "read", "", check_prompt=True)
             else:
                 self.prompt_value_check(self.active_record)
-        elif action in ("expand", "collapse") and self.active_record:
-            path = self.action_choice.currentText()
-            if not any(option.startswith(path + " › ")
-                       for option in self.active_record["properties"]["options"]["value"]):
-                self.show_action_feedback(tr_text("Çocukları olan bir dal seçin."), warning=True)
-                return
-            self.start_action(self.active_record, action, path)
+        elif action in ("select", "expand", "collapse") and self.active_record and self.active_record["role"] == "tree":
+            self.apply_tree_action(action)
         elif action in ("text", "value"):
             self.cancel_value_check(announce=False)
             self.action_panel.show()
@@ -2610,6 +2663,21 @@ class Studio(W.QMainWindow):
     def apply_list_option(self):
         if self.apply_option_button.isEnabled():
             self.start_action(self.active_record, "select", self.options.currentItem().text())
+
+    def apply_tree_action(self, action):
+        record = self.active_record
+        if not record or record["role"] != "tree" or action not in self.record_actions(record):
+            return
+        self.inspector.setCurrentWidget(self.target_tree)
+        item = self.target_tree.currentItem()
+        path = item.data(0, C.Qt.UserRole) if item else None
+        if not path:
+            self.target_tree.setFocus()
+            self.show_action_feedback(tr_text("Ağaçta tekil bir düğüm seçin."), warning=True)
+        elif action != "select" and not item.childCount():
+            self.show_action_feedback(tr_text("Çocukları olan bir dal seçin."), warning=True)
+        else:
+            self.start_action(record, action, path)
 
     def run_component_action(self):
         record = self.active_record
@@ -2819,6 +2887,8 @@ class Studio(W.QMainWindow):
             if all(value is not None for value in bounds):
                 return tr_text("Pencere · ({}, {}) · {} × {}").format(*bounds)
             return props.get("window_title", {}).get("value", record["label"])
+        if role == "group" and props.get("region", {}).get("status") == "supported":
+            return tr_text("Grup bölgesi · ({}, {}) · {} × {}").format(*props["region"]["value"])
         if role == "tabitem" and props.get("selected", {}).get("status") == "supported":
             state = tr_text("Açık sekme") if props["selected"]["value"] else tr_text("Sekme")
             return state if summary else tr_text("Okundu · ") + state

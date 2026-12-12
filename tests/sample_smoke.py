@@ -331,6 +331,29 @@ def check(studio, kind, evidence):
     assert "Node A › Computer 02" not in value(get("Deployment Tree", "tree"), "expanded")
     act(tree, "expand", "Node A › Computer 02")
     assert "Node A › Computer 02" in value(get("Deployment Tree", "tree"), "expanded")
+    if kind == "qt":
+        assert tree["alias"] == "qt_settings_window_advanced_defaults_tree_deployment_tree"
+    group = get("Panel A" if kind == "qt" else "Deployment Controls", "group")
+    assert "_group_" in group["alias"] and min(value(group, "region")[2:]) > 0
+    studio.run_scan(title)
+    wait_for(lambda: studio.job is None)
+    assert not any(row["label"] in ("Scroll Left", "Scroll Right") for row in studio.catalog.records)
+    studio.select_key(capture.key(group))
+    assert studio.navigation.currentItem().text(1) == "group"
+    assert studio.action_tools["read"].isVisible()
+    studio.select_key(capture.key(tree))
+    assert studio.inspector.currentWidget() is studio.target_tree
+    assert not studio.inspector.isTabVisible(studio.inspector.indexOf(studio.data_page))
+    head = studio.target_tree.topLevelItem(0)
+    assert head.text(0) == "Node A" and head.isExpanded()
+    assert all(head.child(i).isExpanded() for i in range(head.childCount()))
+    studio.target_tree.setCurrentItem(head.child(0).child(0))
+    studio.action_tools["select"].click()
+    wait_for(lambda: studio.job is None)
+    assert value(get("Deployment Tree", "tree"), "selection") == ["Node A › Computer 01 › Inventory App"]
+    if evidence:
+        studio.grab().save(str(evidence / (kind + "-target-tree.png")))
+    print("PASS {}: hierarchical Inspector, group region, and tab chrome excluded".format(kind), flush=True)
     mode = get("Mode", "textbox")
     tabs = [row for row, _, _ in capture.scan(session, title, cancelled)[0] if row["role"] == "tabitem"]
     defaults, = [row for row in tabs if row["tab"] == "Advanced › Defaults"]

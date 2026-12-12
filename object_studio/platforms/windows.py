@@ -4,8 +4,10 @@ from ctypes import wintypes
 import json
 import os
 from pathlib import Path
+from queue import Empty, Queue
 import subprocess
 import sys
+from threading import Lock, Thread
 import time
 
 
@@ -162,20 +164,96 @@ def scan_process(args, request, cancelled):
     return rows
 
 
-def snapshot(session, title, cancelled):
-    handle = windows(session).get(title)
-    if not handle or owner(handle) != session.pid:
-        raise RuntimeError("Fixture window is closed, unavailable or ambiguous.")
-    request = {"pid": session.pid, "hwnd": handle}
-    if session.kind in ("swing", "awt"):
-        request["dll"] = str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))
-        args = [sys._base_executable, "-m", "object_studio.platforms.jab"]
-        source = "real · Windows Java Access Bridge"
-    else:
+class UIAReader:
+    """One serialized, cancellable UIA helper per fixture. Never reuse a snapshot."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.process = None
+        self.closed = False
+
+    def _start(self):
         command = Path(__file__).with_name("uia.ps1").read_text(encoding="utf-8")
         encoded = base64.b64encode(command.encode("utf-16le")).decode("ascii")
         system_root = os.environ.get("SystemRoot", r"C:\Windows")
         host = Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe"
         args = [str(host), "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
-        source = "real · Windows UI Automation"
-    return scan_process(args, request, cancelled), source
+        self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+        self.responses = Queue()
+        self.reader = Thread(target=self._read_lines, daemon=True)
+        self.reader.start()
+
+    def _read_lines(self):
+        try:
+            for line in self.process.stdout:
+                self.responses.put(line)
+        finally:
+            self.responses.put(b"")
+
+    def _stop(self):
+        if self.process is not None:
+            if self.process.poll() is None:
+                self.process.kill()
+            self.process.wait()
+            self.reader.join()
+            self.process.stdout.close()
+            self.process.stdin.close()
+            self.process = None
+
+    def close(self):
+        self.closed = True
+        with self.lock:
+            self._stop()
+
+    def snapshot(self, session, title, cancelled):
+        deadline = time.monotonic() + 16
+
+        def check():
+            if self.closed or cancelled.is_set():
+                raise InterruptedError("Capture canceled.")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Accessibility scan timed out.")
+
+        while not self.lock.acquire(timeout=0.05):
+            check()
+        try:
+            check()
+            request = {"pid": session.pid, "hwnd": fixture_handle(session, title)}
+            if self.process is None or self.process.poll() is not None:
+                self._stop()
+                self._start()
+            self.process.stdin.write((json.dumps(request) + "\n").encode("ascii"))
+            self.process.stdin.flush()
+            while True:
+                check()
+                try:
+                    response = self.responses.get(timeout=0.05)
+                    break
+                except Empty:
+                    continue
+            check()
+            if not response:
+                raise RuntimeError("UI Automation helper exited before returning a snapshot.")
+            rows = json.loads(response.decode("utf-8-sig"))
+            if isinstance(rows, dict) and "error" in rows:
+                raise RuntimeError(rows["error"])
+            if not isinstance(rows, list) or len(rows) < 2:
+                raise RuntimeError("The backend did not expose a fixture accessibility tree.")
+            return rows
+        except BaseException:
+            # A late reply after cancellation must never satisfy the next request.
+            self._stop()
+            raise
+        finally:
+            self.lock.release()
+
+
+def snapshot(session, title, cancelled):
+    if session.kind in ("swing", "awt"):
+        request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
+                   "dll": str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))}
+        args = [sys._base_executable, "-m", "object_studio.platforms.jab"]
+        return scan_process(args, request, cancelled), "real · Windows Java Access Bridge"
+    reader = vars(session).setdefault("uia_reader", UIAReader())
+    return reader.snapshot(session, title, cancelled), "real · Windows UI Automation"

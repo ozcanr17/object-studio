@@ -50,9 +50,9 @@ def snapshot(session, title, cancelled):
     def supported(value):
         return property_value(value, "supported", SOURCE)
 
-    def native_properties(node, states):
+    def native_properties(node, states, role):
         fields = {"description": lambda: node.description, "child_count": lambda: node.childCount,
-                  "index_in_parent": lambda: node.getIndexInParent(), "role": node.getRoleName,
+                  "index_in_parent": lambda: node.getIndexInParent(), "role": lambda: role,
                   "localized_role": lambda: node.getLocalizedRoleName(),
                   "attributes": lambda: node.getAttributes(), "interfaces": lambda: node.get_interfaces(),
                   "accessible_id": lambda: node.get_accessible_id(),
@@ -85,7 +85,7 @@ def snapshot(session, title, cancelled):
         states = node.getState()
         if states.contains(pyatspi.STATE_DEFUNCT):
             raise RuntimeError("An AT-SPI node disappeared during scan. Scan again.")
-        role = node.getRoleName()
+        role = native_role = node.getRoleName()
         showing = states.contains(pyatspi.STATE_SHOWING) and (
             parent < 0 or rows[parent]["props"]["visible"]["value"] is True)
         props = {"visible": supported(showing), "enabled": supported(states.contains(pyatspi.STATE_ENABLED))}
@@ -117,14 +117,15 @@ def snapshot(session, title, cancelled):
                 pass
         try:
             table = node.queryTable()
-            props["rows"] = supported(table.nRows)
-            props["columns"] = supported(table.nColumns)
-            total = table.nRows * table.nColumns
+            row_count, column_count = table.nRows, table.nColumns
+            props["rows"] = supported(row_count)
+            props["columns"] = supported(column_count)
+            total = row_count * column_count
             cells = []
             for offset in range(min(total, 500)):
                 if cancelled.is_set():
                     raise InterruptedError("Capture canceled.")
-                row, column = divmod(offset, table.nColumns)
+                row, column = divmod(offset, column_count)
                 cell = table.getAccessibleAt(row, column)
                 if cell is not None and cell.get_process_id() == session.pid:
                     cells.append(dict(label=cell.name, row=row, column=column, role="cell"))
@@ -141,13 +142,20 @@ def snapshot(session, title, cancelled):
         except NotImplementedError:
             pass
         index = len(rows)
-        native = native_properties(node, states)
+        native = native_properties(node, states, native_role)
         address = native["object_path"].get("value")
         rows.append(dict(parent=parent, depth=depth, role=role, label=node.name or "", rect=rect,
                          props=props, focused=states.contains(pyatspi.STATE_FOCUSED),
                          native_signature=(address,) if address else None,
                          relation_targets=label_targets(node) if role == "label" else [],
                          native_properties=native))
+        # As on Windows, a complete table already contains every cell used by
+        # the catalog. Keep the provider count without visiting them twice.
+        if role == "table" and "cells" in props and "cell_access" not in props:
+            count = native["child_count"].get("value")
+            if type(count) is int and count >= 0:
+                rows[index]["child_count"] = count
+                return
         for child in node:
             if child is None:
                 raise RuntimeError("An AT-SPI child became unavailable.")

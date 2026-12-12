@@ -278,7 +278,12 @@ public class FxPlayground extends Application {
                 }
                 TreeView<String> tree = add("Advanced › Defaults", "tree", "Deployment Tree", new TreeView<>(root));
                 tree.setPrefHeight(210);
-                form.add(tree, 0, 1, 2, 1);
+                String groupName = "Deployment Controls";
+                TitledPane group = add("Advanced › Defaults", "group", groupName, new TitledPane(groupName, tree));
+                group.setCollapsible(false);
+                group.getProperties().put("fixture_panel", groupName);
+                tree.getProperties().put("fixture_panel", groupName);
+                form.add(group, 0, 1, 2, 1);
             }
             nested.getTabs().add(tab(page, form));
         }
@@ -463,6 +468,8 @@ public class FxPlayground extends Application {
             row.put("tab", entry.tab);
             row.put("role", entry.role);
             row.put("label", entry.label);
+            Object panel = entry.control.getProperties().get("fixture_panel");
+            if (panel != null) row.put("panel", panel);
             row.put("fields", state(entry));
             records.add(row);
         }
@@ -501,8 +508,8 @@ public class FxPlayground extends Application {
                     .toArray(String[]::new);
             String token = fields[6];
             if (!token.matches("[a-f0-9]{32}")) return;
-            boolean done = TITLE.equals(fields[0]) && fields[1].isEmpty()
-                    && execute(fields[2], fields[3], fields[4], fields[5], fields.length == 8 ? fields[7] : null);
+            boolean done = TITLE.equals(fields[0])
+                    && execute(fields[1], fields[2], fields[3], fields[4], fields[5], fields.length == 8 ? fields[7] : null);
             publish();
             write(actions.resolveSibling(token + ".reply"), done ? "ok" : "rejected");
         } catch (IOException | IllegalArgumentException ignored) {
@@ -511,13 +518,13 @@ public class FxPlayground extends Application {
     }
 
     @SuppressWarnings("unchecked")
-    private boolean execute(String label, String role, String action, String value, String tab) {
+    private boolean execute(String panel, String label, String role, String action, String value, String tab) {
         if ("reveal".equals(action)) outline.setVisible(false);
         if ("reveal".equals(action) && "window".equals(role) && TITLE.equals(label)) {
-            return showOutline(stage.getScene().getRoot(), value);
+            return panel.isEmpty() && showOutline(stage.getScene().getRoot(), value);
         }
         if (("navigate".equals(action) || "reveal".equals(action)) && "tabitem".equals(role)) {
-            if (tab != null && !tab.equals(label)) return false;
+            if (!panel.isEmpty() || (tab != null && !tab.equals(label))) return false;
             String[] path = label.split(" \u203a ");
             if (path.length == 2 && (!"Advanced".equals(path[0]) || !selectTab(nested, path[1]))) return false;
             if (path.length > 2 || !selectTab(tabs, path[0])) return false;
@@ -533,7 +540,8 @@ public class FxPlayground extends Application {
         String activeTab = currentTab();
         if (tab != null && !tab.equals(activeTab)) return false;
         for (Entry candidate : controls) {
-            if (candidate.role.equals(role) && candidate.label.equals(label) && candidate.tab.equals(activeTab)) {
+            if (candidate.role.equals(role) && candidate.label.equals(label) && candidate.tab.equals(activeTab)
+                    && panel.equals(candidate.control.getProperties().getOrDefault("fixture_panel", ""))) {
                 if (entry != null) return false;
                 entry = candidate;
             }

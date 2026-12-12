@@ -3,6 +3,10 @@
 ENGLISH = {
     "Dalı Aç": "Expand Branch",
     "Dalı Kapat": "Collapse Branch",
+    "Örnek uygulamanın ağacı": "Sample application's tree",
+    "Ağaçta tekil bir düğüm seçin.": "Choose a unique node in the tree.",
+    "Grup bölgesi": "Group region",
+    "Grup bölgesi · ({}, {}) · {} × {}": "Group region · ({}, {}) · {} × {}",
     "Açık dallar": "Expanded branches",
     "Görünen tablo kapsamı": "Visible table coverage",
     "Seçim yok": "No selection",

@@ -296,6 +296,7 @@ class Playground(W.QWidget):
             kind = {"textbox": (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit), "button": W.QAbstractButton,
                     "checkbox": W.QAbstractButton, "radio": W.QRadioButton, "toggle": W.QAbstractButton,
                     "combobox": W.QComboBox, "list": W.QListWidget, "table": W.QTableWidget, "tree": W.QTreeWidget,
+                    "group": W.QGroupBox,
                     "slider": W.QSlider, "spinbox": W.QSpinBox, "date": W.QDateEdit,
                     "label": W.QLabel, "canvas": Geometry}.get(role)
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
@@ -316,7 +317,7 @@ class Playground(W.QWidget):
                     or role == "toggle" and not widget.isCheckable()
                     or role == "textbox" and isinstance(widget.parentWidget(), W.QAbstractSpinBox)):
                 continue
-            parent = widget.parentWidget()
+            parent = widget if role == "group" else widget.parentWidget()
             while panel and parent is not None and parent.accessibleName() != panel:
                 parent = parent.parentWidget()
             if not panel or parent is not None:
@@ -594,6 +595,8 @@ class Playground(W.QWidget):
         form = self.forms["Advanced"]
         first = tag(W.QGroupBox("Panel A"), "Panel A")
         second = tag(W.QGroupBox("Panel B"), "Panel B")
+        for group in (first, second):
+            group.setAccessibleDescription("os-group")
         self.field(W.QFormLayout(first), "Name", W.QLineEdit())
         self.dynamic = W.QFormLayout(second)
         form.addRow(first)

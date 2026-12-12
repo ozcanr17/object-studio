@@ -79,7 +79,7 @@ FIELDS = {
     "background": "Arka plan rengi", "border": "Kenarlık",
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
     "selected": "Seçili", "selection": "Seçim", "read_only": "Salt okunur", "rows": "Satır sayısı",
-    "expanded": "Açık dallar", "table_visible": "Görünen tablo kapsamı",
+    "expanded": "Açık dallar", "table_visible": "Görünen tablo kapsamı", "region": "Grup bölgesi",
     "columns": "Sütun sayısı",
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",
@@ -213,6 +213,8 @@ EXPORT_FIELD_TIPS = {
                     "Provider object path at capture time. Use it for session diagnostics."),
     "bounds": ("Nesnenin gözlem anındaki ekran konumu ve boyutu.",
                "Screen position and size of the object at capture time."),
+    "region": ("Grubun son gözlenen ekran bölgesi. Test sırasında güncel bölgeyi yeniden okuyun.",
+               "Last observed screen region of the group. Read the current region again during the test."),
     "provider_bounds": ("Sağlayıcının bildirdiği konum ve boyut. Gözlenen sınırlarla karşılaştırılabilir.",
                         "Position and size reported by the provider. Compare with the observed bounds."),
     "ancestor_names": ("Üst kapsayıcıların adları. Seçicinin hiyerarşik kapsamını açıklar.",
@@ -419,8 +421,10 @@ bulduğunuz öğeye çift tıklayın veya <b>Seçimi Uygula</b>’ya basın. <b>
 <b>Git</b>’e basın. Hücre değerini veya tablo verisini CSV ve JSON olarak panoya
 kopyalayabilirsiniz. <b>Kontrol</b> ile karşılaştıracağınız görünür sütunları
 işaretleyin. Değerler aynı satırda eşleşmelidir. İç içe ağaç için <b>Advanced → Defaults</b>
-içindeki <b>Deployment Tree</b> nesnesinde tam düğüm yolunu seçin. <b>Dalı Aç</b> ve
-<b>Dalı Kapat</b> çocukları olan düğümlerde çalışır.</p>
+içindeki <b>Deployment Tree</b> nesnesini seçin. Ayrıntılardaki <b>Ağaç</b> sekmesi tüm
+dalları açık gösterir. Bir düğümü örnekte seçmek için çift tıklayın veya <b>Seç</b>’e
+basın. <b>Dalı Aç</b> ve <b>Dalı Kapat</b> örnekteki ilgili dalı değiştirir.
+Nesne ağacında <b>group</b> kaydını seçerek grubun ekran bölgesini okuyabilirsiniz.</p>
 
 <h3>6. Kataloğu kaydedin ve yeniden açın</h3>
 <p>Alt çubuktaki <b>uyarı sayısına</b> tıklayın. Tür seçerek sonuçları daraltın.
@@ -519,8 +523,11 @@ Temporary warnings clear after five seconds. The Activity tab keeps the details.
 rows. <b>Check</b> refreshes the available options. In <b>Table Data</b>, click a column heading to sort locally or
 enter the original one-based row and column and click <b>Go</b>. Copy individual cells or
 the displayed table as CSV or JSON. To verify a row, choose visible columns and enter the expected
-values. All values must match the same row. In <b>Advanced → Defaults</b>, choose a full path
-in <b>Deployment Tree</b> to select a node or expand or collapse a branch.</p>
+values. All values must match the same row. Select <b>Deployment Tree</b> under
+<b>Advanced → Defaults</b> to see all branches in the Inspector's <b>Tree</b> tab.
+Double-click a node or use <b>Select</b> to select it in the sample. The branch actions
+expand or collapse that branch in the sample. Select a <b>group</b> record in the
+object tree to read its screen region.</p>
 <h3>6. Export and reopen a catalog</h3>
 <p>Click the <b>warning count</b> at the bottom and filter by warning type.
 Use <b>Go to Object</b> to inspect a record. For duplicate names, type a new name and press Enter.

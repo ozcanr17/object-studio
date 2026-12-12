@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 
-from .catalog import FIXTURE_TABS, generic_label, key, observed, property_value
+from .catalog import FIXTURE_TABS, generic_label, is_qt_tab_scroll, key, observed, property_value
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -159,6 +159,9 @@ class FixtureSession:
             raise RuntimeError("The selected fixture exited. Launch a new session.")
 
     def close(self):
+        uia_reader = getattr(self, "uia_reader", None)
+        if uia_reader is not None:
+            uia_reader.close()
         if self.process.poll() is None:
             self.process.terminate()
             try:
@@ -191,7 +194,7 @@ def record_actions(record, with_tab_navigation=False):
     props = record["properties"]
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in ("value", "selected", "selection", "options", "cells",
-                                             "rendered_colors", "window_title")) else ()
+                                             "rendered_colors", "window_title", "region")) else ()
     if record["fixture"] == "javafx" and record["source"] != FX_SOURCE:
         # A read takes another provider snapshot and never needs a clickable point.
         return readable if record["availability"] == "observed" else ()
@@ -235,7 +238,7 @@ def check_fields(record):
     fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
     if props.get("apply_confirmation") and record["role"] == "textbox":
         fields.append("applied_value")
-    if table_columns(props):
+    if record["role"] == "table" and table_columns(props):
         fields.append("table_row")
     return fields
 
@@ -809,6 +812,7 @@ def normalize(raw, fixture, window, source):
         marked_path = tuple(marker[len("os-tab-scope:"):].split(" › ")) if marker.startswith("os-tab-scope:") else ()
         marked_page = (fixture in ("qt", "javafx") and marked_path and marked_path[0] in tabs
                        and (not label or marked_path[-1] == label))
+        parent_path = path
         if marked_page:
             path = marked_path
         elif role == "tabitem" and label:
@@ -827,7 +831,11 @@ def normalize(raw, fixture, window, source):
         tab_panel = marked_page or role in TAB_CONTAINERS
         if tab and visible and (selected_tab or tab_panel):
             coverage.add(tab)
-        if label in ("Panel A", "Panel B", "Details"):
+        named_group = bool(label and not marked_page and (marker == "os-group" or
+                           (role == "group" and path == parent_path and index not in qt_tabs)))
+        if named_group:
+            role = "group"
+        if named_group or label in ("Panel A", "Panel B", "Details"):
             panel = label
         if ((role in ("listitem", "menuitem") or (role == "label" and "Java" in source)) and
                 list_id is not None and not ignored):
@@ -853,9 +861,12 @@ def normalize(raw, fixture, window, source):
         scope[index] = (path, panel, ancestors + ([label] if label and role in
                                                   ("table", "list", "combobox") else []), list_id, table_id,
                         descendant_ignored)
-        if index == 0 or ignored or (native_role in CHROME and role != "canvas"):
+        if index == 0 or ignored or (native_role in CHROME and role not in ("canvas", "group")):
             continue
-        if (marked_page or role in ("window", "frame", "tab", "group", "panel") or
+        if parent >= 0 and is_qt_tab_scroll(fixture, role, label, raw[parent]["role"]):
+            continue
+        if (marked_page or role in ("window", "frame", "tab", "panel") or
+                (role == "group" and not named_group) or
                 (role == "tabitem" and not label) or
                 (role == "custom" and not label) or (list_id != index and list_id is not None) or
                 (table_id != index and table_id is not None)):
@@ -906,6 +917,12 @@ def normalize(raw, fixture, window, source):
                                          else property_value(status="unknown", source="Accumulated accessibility observations"))
         if table_cells.get(index) and "cells" not in props:
             props["cells"] = property_value(table_cells[index], "supported", source)
+        if item["role"] == "tree":
+            # Some providers expose a table interface for hierarchical views.
+            for field in ("rows", "columns", "cells", "headers", "cell_access", "table_visible"):
+                props.pop(field, None)
+        if item["role"] == "group" and item.get("rect") and props.get("visible", {}).get("value") is True:
+            props["region"] = property_value(item["rect"], "supported", source)
         if item["role"] == "label" and item["label"].strip() and props.get("value", {}).get("status") != "supported":
             props["value"] = property_value(item["label"], "supported", "Accessible label")
         apply_collection_data(item, fixture)
@@ -1087,6 +1104,8 @@ def scan_javafx_model(session, title, cancelled):
             continue
         parts = row["tab"].split(" › ")
         control_bounds = fields.pop("bounds", None)
+        if row["role"] == "group" and control_bounds is not None:
+            fields["region"] = control_bounds
         order = [FIXTURE_TABS["javafx"].index(parts[0])] + [siblings[part] for part in parts[1:]]
         record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
                                observation={"bounds": control_bounds},
