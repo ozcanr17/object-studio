@@ -1,8 +1,14 @@
 """Presentation labels, error messages and the two offline help pages."""
 
 import re
+import unicodedata
 
 from .i18n import language, translate
+
+
+def search_text(text):
+    value = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
+    return "".join(character for character in value if not unicodedata.combining(character))
 
 
 ROLES = {
@@ -89,12 +95,161 @@ ERRORS = {
         "Mevcut Python dosyasında Object Studio’nun oluşturduğu bölüm veya bölüm işaretleri eksik.",
     "Use an export destination without redirected files.": "Yönlendirilmiş dosya içermeyen bir kayıt klasörü seçin.",
     "An export is already in progress in this directory.": "Bu klasörde başka bir dışa aktarma işlemi sürüyor.",
+    "Select at least one available export field.": "Dışa aktarmak için en az bir kullanılabilir alan seçin.",
+    "This file contains selected fields. Open a full Objects catalog instead.":
+        "Dosya seçili alanları içeriyor. Katalog açmak için tüm alanlarla oluşturulan bir nesne dosyası seçin.",
 }
 ALIAS_ERRORS = {
     "locator matches multiple elements": "seçici birden fazla bileşenle eşleşiyor",
     "enter a valid snake_case alias": "küçük harf, rakam ve alt çizgiyle geçerli bir Python adı yazın",
     "invalid option alias": "seçeneğin Python adı geçersiz",
 }
+
+EXPORT_FIELD_NAMES = {
+    "alias": "Python adı", "label": "Etiket", "display_label": "Katalog etiketi",
+    "fixture": "Örnek uygulama", "description": "Katalog açıklaması", "window": "Pencere",
+    "tab": "Sekme", "panel": "Grup", "role": "Tür", "source": "Kaynak", "observed_at": "Gözlem zamanı",
+    "ambiguous": "Eşleşme belirsizliği", "identity_candidates": "Kimlik adayları",
+    "accessible_name": "Erişilebilir ad", "ancestor_names": "Üst öğelerin adları", "fixture_key": "Örnek anahtarı",
+    "bounds": "Ekran sınırları", "provider_bounds": "Sağlayıcı sınırları", "runtime_id": "Oturum kimliği",
+    "tree_path": "Ağaç yolu", "ancestors": "Üst bileşenler", "child_count": "Alt öğe sayısı", "focused": "Odak",
+    "options": "Seçenekler", "cells": "Tablo hücreleri", "headers": "Sütun başlıkları",
+    "visible_options": "Görünen seçenekler", "ambiguous_options": "Yinelenen seçenekler",
+    "caption": "İlişkili etiket", "tab_order": "Sekme sırası", "layout_order": "Ekran sırası",
+}
+EXPORT_FIELD_TIPS = {
+    "alias": ("Kodda bileşeni adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
+              "Names the component in code. It is separate from the accessibility locator."),
+    "label": ("Kaynağın bildirdiği özgün etiket. Bileşeni okuyarak tanımaya yarar.",
+              "Original label supplied by the source. Use it to recognize the component."),
+    "display_label": ("Katalogda gösterilen etiket. Eski kataloglardan gelebilir.",
+                      "Display label carried by some older catalogs."),
+    "description": ("Katalogda eklenen kullanıcı notu.", "User-authored note in the catalog."),
+    "fixture": ("Bileşenin geldiği örnek ve araç takımı. Aynı ada sahip kayıtları ayırmaya yardım eder.",
+                "Identifies the sample and toolkit. It helps distinguish records with the same name."),
+    "window": ("Bileşenin ait olduğu pencere. Seçici kapsamını daraltır.",
+               "Window that owns the component. It narrows the locator's scope."),
+    "tab": ("Bileşenin görüldüğü sekme yolu. İç içe sekmeler sırasıyla gösterilir.",
+            "Path of the tab where the component was observed, including nested tabs."),
+    "panel": ("Bileşenin ait olduğu grup veya panel. Benzer etiketleri ayırmaya yarar.",
+              "Group or panel containing the component. It helps distinguish similar labels."),
+    "role": ("Bileşenin işlevsel türü. Hangi davranışların beklenebileceğini anlamaya yarar.",
+             "Functional control type. It helps identify which behaviors to expect."),
+    "source": ("Verinin nereden okunduğunu gösterir.", "Identifies the source that supplied the data."),
+    "observed_at": ("Kaydın gözlem zamanı. Eski bir gözlemi ayırt etmeye yarar.",
+                    "Time of observation. It helps distinguish an older reading."),
+    "availability": ("Kaydın gözlem durumunu bildirir. Örneğin gözlemlendi, gizli veya erişilemedi.",
+                     "Observation status of the record, such as observed, hidden or unavailable."),
+    "ambiguous": ("Seçicinin birden fazla öğeye işaret edip etmediğini gösterir.",
+                  "Indicates whether the locator may match multiple elements."),
+    "identity_candidates": ("Gözlemdeki kimlik adayları ve eşleşme sayıları. Seçiciyi değerlendirmek için kullanılır.",
+                            "Candidate identifiers and match counts at capture time. Use them to assess the locator."),
+    "accessible_name": ("Sağlayıcının bileşen için verdiği erişilebilir ad. Seçici girdisi olarak kullanılabilir.",
+                        "Provider-assigned accessible name. It can be an input to locator matching."),
+    "fixture_key": ("Sentetik örneğin bildirdiği teknik anahtar. Tekil eşleşme kontrolüne yardımcı olur.",
+                    "Technical key published by the sample. It helps verify a unique match."),
+    "tree_path": ("Anlık erişilebilirlik ağacındaki sıra yolu. Yeni oturumlarda değişebilir.",
+                  "Index path in the captured accessibility tree. It can change in a new session."),
+    "runtime_id": ("Sağlayıcının çalışma oturumuna ait geçici kimlik. Kalıcı seçici olarak kullanılmaz.",
+                   "Temporary provider identifier for the runtime session. Use it for diagnostics."),
+    "object_path": ("Sağlayıcının anlık nesne yolu. Oturum teşhisinde kullanılır.",
+                    "Provider object path at capture time. Use it for session diagnostics."),
+    "bounds": ("Bileşenin gözlem anındaki ekran konumu ve boyutu.",
+               "Screen position and size of the component at capture time."),
+    "provider_bounds": ("Sağlayıcının bildirdiği konum ve boyut. Gözlenen sınırlarla karşılaştırılabilir.",
+                        "Position and size reported by the provider. Compare with the observed bounds."),
+    "ancestor_names": ("Üst kapsayıcıların adları. Seçicinin hiyerarşik kapsamını açıklar.",
+                       "Names of parent containers. They describe the locator's hierarchical scope."),
+    "ancestors": ("Gözlem anında erişilebilirlik ağacında bulunan üst bileşenler.",
+                  "Parent components in the accessibility tree at capture time."),
+    "child_count": ("Sağlayıcının bildirdiği doğrudan alt öğe sayısı.",
+                    "Number of immediate child elements reported by the provider."),
+    "focused": ("Gözlem sırasında bileşende odak olup olmadığını bildirir.",
+                "Shows whether the component had focus at capture time."),
+    "class": ("Sağlayıcının bildirdiği denetim sınıfı. Bileşenin uygulamasını ayırt etmeye yarar.",
+              "Control class reported by the provider. It helps identify the implementation."),
+    "value": ("Gözlemlenen alan değeri. Metin, sayı veya sağlayıcıya özgü veri olabilir.",
+              "Observed field value. It can be text, a number or provider-specific data."),
+    "enabled": ("Bileşenin gözlem sırasında etkin olup olmadığı.", "Whether the component was enabled at capture time."),
+    "visible": ("Sağlayıcının bildirdiği görünürlük. Gözlem kapsamını değerlendirmeye yarar.",
+                "Visibility reported by the provider. Use it to assess observation coverage."),
+    "read_only": ("Sağlayıcının alanı salt okunur olarak bildirip bildirmediği.",
+                  "Whether the provider reports the field as read-only."),
+    "selected": ("Bir seçim öğesinin veya onay kutusunun gözlemlenen durumu.",
+                 "Observed state of a selectable element or checkbox."),
+    "selection": ("Liste veya açılır listede gözlemlenen seçili seçenekler.",
+                  "Observed selected options in a list or combo box."),
+    "options": ("Sağlayıcıdan okunan liste seçenekleri. Kapsam bilgisi ayrı alandadır.",
+                "List options read from the provider. Coverage is recorded separately."),
+    "visible_options": ("Tarama sırasında görünür listede gözlemlenen seçenekler.",
+                        "Options observed in the visible list at capture time."),
+    "ambiguous_options": ("Aynı adla birden fazla kez gözlemlenen seçenek etiketleri.",
+                          "Option labels observed more than once under the same name."),
+    "options_coverage": ("Okunan seçeneklerin tüm listeyi kapsayıp kapsamadığı.",
+                         "Whether the captured options cover the full list."),
+    "cells": ("Okunabilen tablo hücreleri, kaynak satır ve sütun konumlarıyla birlikte.",
+              "Readable table cells with their source row and column positions."),
+    "headers": ("Tabloda okunan sütun başlıkları.", "Column headings captured from the table."),
+    "rows": ("Tabloda bildirilen satır sayısı.", "Number of rows reported for the table."),
+    "columns": ("Tabloda bildirilen sütun sayısı.", "Number of columns reported for the table."),
+    "foreground": ("Okunabilen yazı veya ön plan renk kodu.", "Readable text or foreground color code."),
+    "background": ("Okunabilen arka plan renk kodu.", "Readable background color code."),
+    "border": ("Okunabilen kenarlık renk kodu.", "Readable border color code."),
+    "foreground_family": ("Ön plan renginin yaklaşık renk ailesi.", "Approximate foreground color family."),
+    "background_family": ("Arka plan renginin yaklaşık renk ailesi.", "Approximate background color family."),
+    "rendered_colors": ("Sentetik çizim yüzeyindeki dört noktadan ölçülen renkler.",
+                        "Colors measured at four points on the synthetic canvas."),
+    "caption": ("Bileşenle ilişkilendirilen etiket. Alanın ne anlama geldiğini açıklamaya yarar.",
+                "Label associated with the component. It helps explain the field's purpose."),
+    "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
+                       "How the relationship between the label and the control was established."),
+    "apply_confirmation": ("Düzenlenen değerin örnek tarafından uygulandığına dair gözlem durumu.",
+                           "Observed confirmation that the sample applied an edited value."),
+    "applied_value": ("Örneğin uyguladığını ayrı bir kaynaktan doğruladığı son değer.",
+                      "Last value the sample independently confirmed was applied."),
+    "shapes": ("Çizim alanında ayrı erişilebilir şekillerin bulunup bulunmadığını gösterir.",
+              "Indicates whether individual shapes are exposed as accessible elements."),
+    "tab_order": ("Gözlemdeki sekme sırası. Liste sunumunu düzenler.", "Observed tab order used to arrange listings."),
+    "layout_order": ("Gözlemdeki göreli ekran sırası. Bileşenleri sıralamak için kullanılır.",
+                     "Relative screen order at capture time. It is used to order components."),
+    "automationid": ("UI Automation sağlayıcısının bildirdiği otomasyon kimliği. Kapsamda tekilliği kontrol edilmelidir.",
+                     "Automation identifier reported by UI Automation. Verify uniqueness within the scope."),
+    "boundingrectangle": ("Sağlayıcının bildirdiği ekran sınırları.", "Screen bounds reported by the provider."),
+    "controltype": ("Sağlayıcının bildirdiği denetim türü.", "Provider-reported control type."),
+    "isoffscreen": ("Sağlayıcının denetimi ekranda görünmüyor olarak işaretleyip işaretlemediği.",
+                    "Whether the provider marks the control as off-screen."),
+    "name": ("Sağlayıcının bildirdiği erişilebilir ad. Ekrandaki metinden farklı olabilir.",
+             "Provider-reported accessible name. It may differ from screen text."),
+    "labeledby": ("Sağlayıcının bildirdiği ilişkili etiket başvurusu.",
+                  "Provider-reported reference to the associated label."),
+    "processid": ("Gözlem anındaki sağlayıcı süreç kimliği. Oturum teşhisinde kullanılır.",
+                  "Provider process ID at capture time. It is used for session diagnostics."),
+    "nativewindowhandle": ("Gözlem anındaki geçici yerel pencere tutamacı.",
+                           "Temporary native window handle at capture time."),
+}
+
+
+def export_field_text(path):
+    raw = path[-1]
+    native = "provider_properties" in path[:-1]
+    token = raw.rsplit(".", 1)[-1] if native else raw
+    if native and token.endswith("Property"):
+        token = token[:-len("Property")]
+    name = token if native else translate(EXPORT_FIELD_NAMES.get(raw, FIELDS.get(raw, raw)))
+    lookup = {"isreadonly": "read_only", "isenabled": "enabled", "isselected": "selected",
+              "runtimeid": "runtime_id", "classname": "class", "haskeyboardfocus": "focused"}
+    key = lookup.get(token.lower(), token.lower()) if native else raw
+    tips = EXPORT_FIELD_TIPS.get(key)
+    if tips:
+        return name, tips[int(language() == "en")]
+    if native and token.startswith("Is") and token.endswith("PatternAvailable"):
+        pattern = token[2:-len("PatternAvailable")]
+        return name, translate("Sağlayıcının {} işlem örüntüsünü sunup sunmadığını bildirir.").format(pattern)
+    if native:
+        return name, translate("Sağlayıcının bildirdiği ham {} alanı. İçerik ve destek sağlayıcıya bağlıdır.").format(raw)
+    if path[0] == "scope_names":
+        return name, translate("Pencere veya sekme için katalogda kullanılan özel görünen ad.")
+    return name, translate("Kayda eklenen {} alanı. Anahtar yolu, verinin kayıttaki yerini gösterir.").format(raw)
 
 
 def error_text(message):
@@ -189,6 +344,9 @@ kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.
 dosyasını oluşturur. Her bileşen bir Python değişkenine tek satırda atanır. <tt>OBJECTS</tt>
 bu değişkenleri bir katalogda toplar. <b>Katalog Aç</b> (Ctrl+O) ile daha sonra örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
+<p>Belirli alanlara ihtiyacınız varsa <b>Alanları seç → Alanları Düzenle…</b> ile listeyi
+açın. Alanları arayın, kutuları işaretleyin ve üzerine gelerek açıklamalarını okuyun.
+Object Studio’da tekrar açacağınız kataloglar için <b>Tüm alanlar</b>’ı seçin.</p>
 
 <h3>7. Değişikliği bir referansla karşılaştırın</h3>
 <p><b>İşlem Geçmişi → Karşılaştırma</b> altında <b>Referans Al</b>’ı kullanın veya
@@ -260,6 +418,9 @@ the displayed table as CSV or JSON.</p>
 A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
 Each component is assigned to a Python variable. <tt>OBJECTS</tt> indexes those variables.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
+<p>For a smaller data module, choose <b>Select fields → Edit Fields…</b> and mark the
+fields you need. Search by name or key path and hover over a field to read its purpose.
+Use <b>All fields</b> for catalogs you intend to reopen in Object Studio.</p>
 <h3>7. Compare against a reference</h3>
 <p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
 saved catalog with <b>Open Reference…</b>. Change the sample, capture its new state and

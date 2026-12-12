@@ -7,9 +7,11 @@ import re
 
 from .catalog import Catalog, SCHEMA, valid_alias
 from .export import python_literal
+from .export_fields import field_inventory, project_record
 
 
 ROW_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role")
+SELECTION_FORMAT = "object-studio-field-selection"
 # These Unicode characters also create line breaks in editors and str.splitlines().
 LINE_BREAK_ESCAPES = {ord(char): "\\u{:04x}".format(ord(char)) for char in "\x85\u2028\u2029"}
 
@@ -29,13 +31,17 @@ def row_literal(row):
     return ("{" + literal + "}").translate(LINE_BREAK_ESCAPES)
 
 
-def objects_file(name, records):
+def objects_file(name, records, fields=None):
     stem = project_name(name) + "_objects"
     if not records:
         raise ValueError("Önce örnek penceresini tarayın veya kayıtlı bir katalog açın.")
     rows = sorted(records, key=lambda row: (
         row["fixture"], row["window"], row.get("tab_order", []), row["tab"],
         row.get("layout_order", []), row["label"], row["alias"]))
+    if fields is not None:
+        fields = sorted(set(fields) & field_inventory(records).keys())
+        if not fields:
+            raise ValueError("Select at least one available export field.")
     lines = [
         "# Object Studio fixture observations. This module contains data only.",
         "# locator is a candidate selector. Read availability and ambiguous before matching.",
@@ -45,11 +51,15 @@ def objects_file(name, records):
         "# OBJECTS indexes the component variables below for catalog readers.",
         "",
     ]
-    counts = Counter(row["alias"] for row in rows)
+    if fields is not None:
+        lines[1:4] = ["# Selective export. Only selected_fields are included.",
+                      "# Unavailable keys on individual components are omitted without defaults."]
+    use_alias = fields is None or ("alias",) in fields
+    counts = Counter(row["alias"] for row in rows) if use_alias else Counter()
     names = []
     fallback = 0
     for row in rows:
-        identifier = row["alias"]
+        identifier = row["alias"] if use_alias else ""
         if not valid_alias(identifier) or counts[identifier] != 1:
             while True:
                 fallback += 1
@@ -57,8 +67,14 @@ def objects_file(name, records):
                 if identifier not in counts:
                     break
         names.append(identifier)
-        lines.append("{} = {}".format(identifier, row_literal(row)))
-    lines.extend(("", "OBJECTS = {{u'format': u'object-studio-fixtures', u'schema': {}, u'components': [".format(SCHEMA)))
+        payload = row if fields is None else project_record(row, fields)
+        lines.append("{} = {}".format(identifier, row_literal(payload)))
+    document = "u'format': u{!r}, u'schema': {}, ".format(
+        "object-studio-fixtures" if fields is None else SELECTION_FORMAT, SCHEMA)
+    if fields is not None:
+        document += "u'selected_fields': {}, ".format(
+            python_literal([list(path) for path in fields]).translate(LINE_BREAK_ESCAPES))
+    lines.extend(("", "OBJECTS = {" + document + "u'components': ["))
     lines.extend("    {},".format(identifier) for identifier in names)
     lines.extend(("]}", ""))
     return {Path(stem + ".sikuli") / (stem + ".py"): "\n".join(lines).encode("utf-8")}
@@ -86,6 +102,8 @@ def load_objects(path):
                 document[name] = [component_literal(entry, assignments, definition.lineno) for entry in value.elts]
             else:
                 document[name] = ast.literal_eval(value)
+        if document.get("format") == SELECTION_FORMAT:
+            raise ValueError("This file contains selected fields. Open a full Objects catalog instead.")
         return Catalog.from_document(document)
     except (SyntaxError, TypeError) as error:
         raise ValueError("OBJECTS dosyası geçerli bir veri kataloğu içermiyor.") from error

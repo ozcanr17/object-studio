@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import sys
 from threading import Event
-import unicodedata
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
@@ -16,10 +15,12 @@ from . import capture
 from .catalog import COLORS, Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
 from .comparison import compare
 from .export import Preview
+from .export_fields import field_inventory
+from .field_picker import FieldPicker
 from .i18n import set_language, translate as tr_text
 from .objects import load_objects, objects_file, project_name
 from .typography import Typography
-from .ui_text import CHANGES, FIELDS, ROLES, SOURCES, STATES, error_text, help_html
+from .ui_text import CHANGES, FIELDS, ROLES, SOURCES, STATES, error_text, help_html, search_text
 
 
 DARK = {
@@ -197,11 +198,6 @@ def property_text(cell):
 
 
 APPLY_STATES = {"confirmed": "Doğrulandı", "pending": "Değişiklik bekliyor", "unconfirmed": "Henüz doğrulanmadı"}
-
-
-def search_text(text):
-    value = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
-    return "".join(character for character in value if not unicodedata.combining(character))
 
 
 def summary_alias(alias):
@@ -484,6 +480,7 @@ class Studio(W.QMainWindow):
         self.source = "Örnek uygulama kapalı"
         self.preview = None
         self.export_files = None
+        self.export_field_selection = None
         self.code_payload = ""
         self.items = []
         self.open_tabs = {}
@@ -932,8 +929,16 @@ class Studio(W.QMainWindow):
         self.mode.setAccessibleName(tr_text("Dışa aktarma kapsamı"))
         self.mode.setToolTip(tr_text("Veri dosyasına hangi bileşenlerin ekleneceğini belirleyin."))
         scope_label.setBuddy(self.mode)
+        fields_label = W.QLabel(tr_text("Alan kapsamı"))
+        self.field_mode = W.QComboBox()
+        self.field_mode.addItem(tr_text("Tüm alanlar"), "all")
+        self.field_mode.addItem(tr_text("Alanları seç"), "selected")
+        self.field_mode.setAccessibleName(fields_label.text())
+        fields_label.setBuddy(self.field_mode)
+        self.edit_fields_button = button(tr_text("Alanları Düzenle…"),
+                                         lambda: self.choose_export_fields(self.export_records(self.mode.currentData())))
         self.preview_button = button(tr_text("Önizle…"), self.prepare_export, tr_text("Proje adını verip nesne verilerini önizleyin."))
-        for widget in (scope_label, self.mode, self.preview_button):
+        for widget in (scope_label, self.mode, fields_label, self.field_mode, self.edit_fields_button, self.preview_button):
             top.addWidget(widget)
         top.addStretch()
         layout.addLayout(top)
@@ -958,6 +963,7 @@ class Studio(W.QMainWindow):
             bottom.addWidget(widget)
         layout.addLayout(bottom)
         self.mode.currentIndexChanged.connect(self.clear_export)
+        self.field_mode.currentIndexChanged.connect(self.clear_export)
         return frame
 
     def build_history(self):
@@ -1327,6 +1333,7 @@ class Studio(W.QMainWindow):
         log, warnings = self.log.toPlainText(), self.validation.toPlainText()
         output, diff = self.output.currentIndex(), self.diff.toPlainText()
         mode = self.mode.currentData()
+        field_mode = self.field_mode.currentData()
         self.clear_alias_error()
         old_shell = self.takeCentralWidget()
         old_shell.hide()
@@ -1335,7 +1342,7 @@ class Studio(W.QMainWindow):
         self.apply_language()
         self.build_workspace()
         old_shell.deleteLater()
-        for widget, value in ((self.fixture, fixture), (self.mode, mode)):
+        for widget, value in ((self.fixture, fixture), (self.mode, mode), (self.field_mode, field_mode)):
             blocked = widget.blockSignals(True)
             widget.setCurrentIndex(widget.findData(value))
             widget.blockSignals(blocked)
@@ -1449,6 +1456,12 @@ class Studio(W.QMainWindow):
             tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and not busy and bool(self.catalog.records))
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
+        self.field_mode.setEnabled(editing and not busy)
+        self.edit_fields_button.setVisible(self.field_mode.currentData() == "selected")
+        can_edit_fields = editing and not busy and bool(self.export_records(self.mode.currentData()))
+        self.edit_fields_button.setEnabled(can_edit_fields)
+        self.edit_fields_button.setToolTip("" if can_edit_fields else
+                                          tr_text("Alanları seçmek için kapsamda en az bir bileşen olmalı."))
         self.open_button.setEnabled(editing and not busy)
         self.copy_button.setEnabled(editing and bool(self.code_payload))
         self.destination_button.setEnabled(editing and self.export_files is not None)
@@ -2476,8 +2489,38 @@ class Studio(W.QMainWindow):
         self.code_payload = ""
         self.code.clear()
         self.diff.clear()
-        self.export_note.setText(tr_text("Önizlemeden sonra kayıt klasörünü seçebilirsiniz."))
+        self.export_note.setText(
+            tr_text("Alan seçimi bir veri modülü üretir. Kataloğu yeniden açabilmek için Tüm alanlar seçeneğini kullanın.")
+            if self.field_mode.currentData() == "selected" else
+            tr_text("Önizlemeden sonra kayıt klasörünü seçebilirsiniz."))
         self.controls()
+
+    def choose_export_fields(self, records, inventory=None):
+        if not records:
+            return False
+        inventory = field_inventory(records) if inventory is None else inventory
+        dialog = StudioDialog(self, tr_text("Dışa aktarılacak alanlar"))
+        screen = self.windowHandle().screen() if self.windowHandle() else W.QApplication.primaryScreen()
+        available = screen.availableGeometry()
+        dialog.resize(min(750, available.width() - 40), min(545, available.height() - 44))
+        picker = FieldPicker(inventory, self.export_field_selection, len(records))
+        dialog.content.addWidget(picker, 1)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        apply = buttons.button(W.QDialogButtonBox.Ok)
+        apply.setText(tr_text("Uygula"))
+        apply.setObjectName("primary")
+        apply.setEnabled(bool(picker.selection()))
+        buttons.button(W.QDialogButtonBox.Cancel).setText(tr_text("İptal"))
+        picker.selection_changed.connect(apply.setEnabled)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        dialog.content.addWidget(buttons)
+        picker.query.setFocus()
+        if dialog.exec_() != W.QDialog.Accepted:
+            return False
+        self.export_field_selection = picker.selection()
+        self.clear_export()
+        return True
 
     def prepare_export(self, checked=False, mode_override=None):
         if self.job or self.pick_armed or self.live:
@@ -2488,12 +2531,19 @@ class Studio(W.QMainWindow):
         if not records:
             self.notify(tr_text("Bu kapsamda dışa aktarılacak bileşen bulunamadı."))
             return
+        fields = None
+        if self.field_mode.currentData() == "selected":
+            available = field_inventory(records).keys()
+            if not (set(self.export_field_selection or ()) & available):
+                if not self.choose_export_fields(records):
+                    return
+            fields = self.export_field_selection & available
         value, accepted = self.prompt_text(tr_text("Nesne dosyası"), tr_text("Proje adı"), self.settings.value("objects_project", "playground"))
         if not accepted:
             return
         try:
             name = project_name(value)
-            files = objects_file(name, records)
+            files = objects_file(name, records, fields)
         except (ValueError, OSError) as error:
             self.report(str(error))
             return
@@ -2505,7 +2555,10 @@ class Studio(W.QMainWindow):
         self.code.setPlainText(self.code_payload)
         self.export_files = files
         self.output.setCurrentWidget(self.code)
-        self.export_note.setText(tr_text("{} bileşen · {}").format(len(records), relative.as_posix()))
+        summary = tr_text("{} bileşen · {}").format(len(records), relative.as_posix())
+        if fields is not None:
+            summary += "  |  " + tr_text("Seçili alan çıktısı · {} alan").format(len(fields))
+        self.export_note.setText(summary)
         self.notify(tr_text("Nesne dosyası önizlemeye hazır."))
         self.controls()
 

@@ -4,6 +4,7 @@ from ctypes import wintypes
 import json
 import os
 from pathlib import Path
+import runpy
 import sys
 import tempfile
 from threading import Event
@@ -15,6 +16,7 @@ from PyQt5.QtTest import QTest
 
 from object_studio import capture
 from object_studio.catalog import key
+from object_studio.field_picker import FieldPicker
 from object_studio.objects import load_objects
 from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
 
@@ -179,6 +181,69 @@ def assert_option_popup(studio, evidence):
 def assert_alias_style(studio, state, color):
     assert studio.alias.property("editState") == state
     assert studio.alias.palette().color(G.QPalette.Text).name() == color
+
+
+def use_field_dialog(studio, interact):
+    errors = []
+
+    def interact_with_dialog():
+        dialog = W.QApplication.activeModalWidget()
+        try:
+            interact(dialog, dialog.findChild(FieldPicker))
+        except Exception as error:
+            errors.append(error)
+            if dialog:
+                dialog.reject()
+
+    C.QTimer.singleShot(100, interact_with_dialog)
+    click(studio.edit_fields_button)
+    if errors:
+        raise errors[0]
+
+
+def check_export_fields(studio, destination, listed, evidence):
+    provider = "AutomationElementIdentifiers.AutomationIdProperty"
+    paths = {("label",), ("properties", "options"), ("observation", "provider_properties", provider)}
+    studio.field_mode.setCurrentIndex(studio.field_mode.findData("selected"))
+
+    def choose(dialog, picker):
+        rows = {path: row for path, row, _ in picker.entries}
+        assert len(rows) >= 30 and picker.selection() == set(rows)
+        assert "özgün etiket" in rows[("label",)].toolTip(0)
+        assert "otomasyon kimliği" in rows[("observation", "provider_properties", provider)].toolTip(0)
+        click(picker.uncheck_visible)
+        apply = dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Ok)
+        assert not apply.isEnabled()
+        picker.query.setText("automationid")
+        assert not rows[("observation", "provider_properties", provider)].isHidden()
+        assert rows[("label",)].isHidden()
+        picker.query.clear()
+        for path in sorted(paths):
+            picker.tree.setCurrentItem(rows[path])
+            QTest.keyClick(picker.tree, C.Qt.Key_Space)
+        assert picker.selection() == paths and apply.isEnabled()
+        assert dialog.grab().save(str(evidence / "windows-export-field-picker.png"))
+        click(apply)
+
+    use_field_dialog(studio, choose)
+    assert studio.export_field_selection == paths
+    with patch.object(studio, "prompt_text", return_value=("inventory_fields", True)):
+        click(studio.preview_button)
+    assert "object-studio-field-selection" in studio.code_payload
+    assert "component_001 = " in studio.code_payload and listed["alias"] not in studio.code_payload
+    accept_destination(studio, destination)
+    with patch.object(studio, "confirm_dialog", return_value=True):
+        click(studio.write_button)
+    saved = destination / "inventory_fields_objects.sikuli" / "inventory_fields_objects.py"
+    document = runpy.run_path(str(saved))["OBJECTS"]
+    assert {tuple(path) for path in document["selected_fields"]} == paths
+    record, = document["components"]
+    assert record == {"label": "Inventory List", "properties": {"options": listed["properties"]["options"]},
+                      "observation": {"provider_properties": {
+                          provider: listed["observation"]["provider_properties"][provider]}}}
+    studio.field_mode.setCurrentIndex(studio.field_mode.findData("all"))
+    assert studio.export_files is None
+    print("PASS selective objects export · nested provider field, keyboard checks, search and exact payload")
 
 
 def main():
@@ -728,6 +793,7 @@ def main():
             assert len(exported[0]["observation"]["provider_properties"]) >= 30
             assert exported[0]["observation"]["address"]["tree_path"]
             print("PASS single objects export · identity candidates, provider properties, list values and timed highlight")
+            check_export_fields(studio, destination, listed, evidence)
 
             switch_page(studio, studio.components_page)
             studio.fixture.setCurrentIndex(studio.fixture.findData("swing"))
@@ -893,6 +959,18 @@ def main():
                 assert offline.history.tabText(2) == "Comparison"
                 assert offline.comparison["reference"]["file"] == catalog_file.name
                 capture_image(offline, evidence, "windows-inspector-english.png")
+                switch_page(offline, offline.export_page)
+                offline.field_mode.setCurrentIndex(offline.field_mode.findData("selected"))
+
+                def review_english_fields(dialog, picker):
+                    rows = {path: row for path, row, search_key in picker.entries}
+                    assert "Original label" in rows[("label",)].toolTip(0)
+                    assert picker.tree.headerItem().text(1) == "Key path"
+                    assert dialog.grab().save(str(evidence / "windows-export-field-picker-en.png"))
+                    dialog.reject()
+
+                use_field_dialog(offline, review_english_fields)
+                assert offline.export_field_selection is None
                 offline.switch_language("tr")
                 assert offline.pages.tabText(0) == "Bileşenler"
                 assert offline.active_record["label"] == component_label

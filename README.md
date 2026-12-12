@@ -37,6 +37,8 @@ Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, 
 
 Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen ayrı bir `python_adi = {...}` satırıdır ve dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, Python adı, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir. Alanların kapsamı sağlayıcıya ve bileşene bağlıdır.
 
+**Dışa Aktar → Alan kapsamı** menüsünde **Tüm alanlar** varsayılandır ve yeniden açılabilen bir katalog üretir. **Alanları seç → Alanları Düzenle…** ile yalnız kullanacağınız alanları işaretleyebilirsiniz. Kaydırılabilir listede anahtar yoluna veya açıklamaya göre arayın. **Görünenleri İşaretle** ve **Görünenleri Kaldır** aramayla eşleşen satırlara uygulanır. Bir alanın üzerine gelerek Türkçe veya İngilizce açıklamasını okuyun. Seçili alan dosyası, özgün sözlük yapısında yalnız seçilen alanları taşıyan bir Python veri modülüdür.
+
 [Çevrimdışı paketler](docs/offline_packages.md) · [Alan sözleşmesi](docs/objects_format.md) · [Çevrimdışı geliştirici ve AI notları](docs/offline_ai_handoff.md)
 
 ## Inspector işlemleri nasıl çalışır?

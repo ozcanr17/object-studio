@@ -4,6 +4,8 @@ Object Studio seçilen kapsamı `<proje>_objects.sikuli/<proje>_objects.py` dosy
 
 Her bileşen, sol kenardan başlayan tek bir `python_adi = {...}` atamasıdır. Python adı geçersiz, boş veya yinelenmişse atama `component_001` gibi ayrı bir değişken kullanır. Özgün `alias` ve eşleşme durumu kaydın içinde durur. `OBJECTS["components"]` bu değişkenleri dosya sonunda sırayla listeler. İç içe sağlayıcı alanları, liste seçenekleri ve tablo hücreleri birer bileşen kaydına aittir. Satır sonları kaçışla korunur. Katalog açma yordamı yalnızca tekil, önceden tanımlı literal atamaları çözer. Eski literal `OBJECTS` listeleri ve JSON katalogları da açılır.
 
+**Alanları seç** çıktısında `format` değeri `object-studio-field-selection` olur. Örneğin `selected_fields=[["label"], ["properties", "options"]]` kapsamındaki kayıt `{"label": ..., "properties": {"options": ...}}` biçimindedir. Yol bölümleri ayrı saklanır. Bu sayede nokta içeren sağlayıcı anahtarlarının özgün adları korunur. Alan bir bileşende yoksa sözlüğe eklenmez. Seçilen özelliklerde bildirilen `status`, `source` ve varsa `value` birlikte korunur. Python adı seçilmezse değişkenler `component_001` gibi sıralı adlar alır. Bu dosya veri tüketicileri içindir. Object Studio’da katalog olarak geri açılacak dosya için **Tüm alanlar** kullanılır.
+
 | Alan | Anlamı |
 |---|---|
 | `label` | Sağlayıcıdan okunan özgün erişilebilir ad. Boş olabilir. |

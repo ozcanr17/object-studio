@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import runpy
 import tempfile
 import unittest
 
@@ -7,6 +8,7 @@ from object_studio.catalog import Catalog, key, observed, property_value
 from object_studio.capture import normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
+from object_studio.export_fields import field_inventory
 from object_studio.objects import load_objects, objects_file
 
 
@@ -21,6 +23,42 @@ def sample():
 
 
 class ObjectExportTests(unittest.TestCase):
+    def test_selective_objects_keep_property_cells_and_exclude_unselected_data(self):
+        first, second = sample(), sample()
+        first["alias"] = "original_name"
+        first["properties"]["selected"] = property_value(False, "supported", "Example")
+        first["observation"]["caption"] = {"provider_properties": {"UIA.Foo": {"status": "unsupported"}}}
+        second["alias"] = "other_name"
+        del second["properties"]["selected"]
+        second["observation"].pop("caption", None)
+        selected = {("label",), ("properties", "selected"),
+                    ("observation", "caption", "provider_properties", "UIA.Foo")}
+        inventory = field_inventory([first, second])
+        self.assertEqual(inventory[("label",)], 2)
+        self.assertEqual(inventory[("properties", "selected")], 1)
+        self.assertEqual(inventory[("observation", "caption", "provider_properties", "UIA.Foo")], 1)
+        self.assertNotIn(("properties", "selected", "status"), inventory)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = objects_file("test", [first, second], selected)
+            Preview(root, files).write()
+            path = root / next(iter(files))
+            self.assertNotIn("original_name", path.read_text(encoding="utf-8"))
+            module = runpy.run_path(str(path))
+            document = module["OBJECTS"]
+            self.assertEqual(document["format"], "object-studio-field-selection")
+            self.assertEqual(document["selected_fields"], [list(path) for path in sorted(selected)])
+            self.assertEqual(document["components"], [{
+                "label": "",
+                "properties": {"selected": {"status": "supported", "source": "Example", "value": False}},
+                "observation": {"caption": {"provider_properties": {"UIA.Foo": {"status": "unsupported"}}}},
+            }, {"label": ""}])
+            self.assertIs(document["components"][0], module["component_001"])
+            with self.assertRaisesRegex(ValueError, "selected fields"):
+                load_objects(path)
+            with self.assertRaisesRegex(ValueError, "at least one"):
+                objects_file("test", [first], {("missing",)})
+
     def test_color_families_preserve_raw_observation(self):
         cases = {"#16734e": "Yeşil", "#a52336": "Kırmızı", "#ffa347": "Turuncu",
                  "#f3d24a": "Sarı", "#808080": "Gri", "#0c0b0a": "Siyah", "#fafafa": "Beyaz",
