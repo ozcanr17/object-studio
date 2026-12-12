@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the target Linux desktop. The default mode only diagnoses.
+# Run from the target Linux desktop. Prefer local sources for missing RPMs.
 set -euo pipefail
 caller=$PWD
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
@@ -18,26 +18,30 @@ status() {
 
 usage() {
     cat <<'EOF'
-Object Studio · Linux çevrimdışı hazırlık
+Object Studio · Linux hazırlık
 
-  bash setup-linux.sh                        Sistem ve erişilebilirlik teşhisi
+  bash setup-linux.sh                        Yerel kaynakları dene, gerekirse çevrimiçi arama için sor
+  bash setup-linux.sh --check                Ağ ve kurulum kullanmadan teşhis al
   bash setup-linux.sh --launch               Uygun Python ile Object Studio'yu aç
   bash setup-linux.sh --rpm-dir /yol/rpmler   Onaylı yerel RPM'leri kur ve tekrar denetle
   bash setup-linux.sh --online              Eksik EL8 RPM'lerini etkin DNF depolarından kur
   bash setup-linux.sh --centos-vault        CentOS Linux 8 için resmî 8.5.2111 arşivini kullan
 
-Kurulum için yalnızca hedef dağıtım ve mimariye uygun RPM'leri ve
-bağımlılıklarını içeren bir klasör verin. DNF işlem özeti gösterip onay ister.
+Yerel RPM ve bağımlılıkları rpm-offline/ altına koyabilir veya --rpm-dir
+ile seçebilirsiniz. Yum/DNF işlem özeti gösterip onay ister. Paketler
+RPM'nin tanımladığı sistem konumlarına kurulur.
 GTK ve Java erişilebilirlik köprüsü için docs/offline_setup.md dosyasına bakın.
 EOF
 }
 
 launch=0
+check_only=0
 rpm_dir=
 online=
 case "${1:-}" in
     '') ;;
     --help|-h) usage; exit 0 ;;
+    --check) [[ $# == 1 ]] || { usage; exit 64; }; check_only=1 ;;
     --launch) [[ $# == 1 ]] || { usage; exit 64; }; launch=1 ;;
     --rpm-dir) [[ $# == 2 && -n "$2" ]] || { usage; exit 64; }; rpm_dir=$2 ;;
     --online|--centos-vault) [[ $# == 1 ]] || { usage; exit 64; }; online=$1 ;;
@@ -79,9 +83,81 @@ fi
 
 privilege=()
 if (( EUID != 0 )); then privilege=(sudo); fi
+manager=
+if command -v yum >/dev/null; then
+    manager=yum
+elif command -v dnf >/dev/null; then
+    manager=dnf
+fi
+
+install_local() {
+    local directory=$1
+    shift
+    [[ "$directory" == /* ]] || directory="$caller/$directory"
+    directory=$(cd -- "$directory" && pwd -P) || return 1
+    local -a rpms
+    shopt -s nullglob
+    rpms=("$directory"/*.rpm)
+    shopt -u nullglob
+    if (( ${#rpms[@]} == 0 )); then
+        status "$yellow" 'RPM YOK' "$directory"
+        return 1
+    fi
+    if (( $# )); then
+        section "Yerel RPM ön kontrolü · ${#rpms[@]} RPM"
+    else
+        section "Yerel kurulum · ${#rpms[@]} RPM"
+    fi
+    "${privilege[@]}" "$manager" --cacheonly --noplugins --disablerepo='*' \
+        --setopt=localpkg_gpgcheck=1 --setopt=assumeyes=False "$@" install "${rpms[@]}"
+}
+
+if [[ -n "$rpm_dir" ]]; then
+    [[ -n "$manager" && -t 0 ]] || { status "$red" 'DURDU' 'Yum/DNF ve etkileşimli terminal gerekli.'; exit 1; }
+    if ! install_local "$rpm_dir"; then
+        status "$red" 'DURDU' 'Yerel işlem tamamlanmadı. Yum/DNF çıktısını kontrol edin.'
+        exit 1
+    fi
+elif (( ! check_only && ! launch && ${#missing[@]} > 0 )) && [[ -z "$online" && -n "$manager" ]]; then
+    section '3 · Yerel kaynaklar'
+    if [[ ! -t 0 ]]; then
+        status "$yellow" 'ATLANDI' 'Kurulum onayları için grafik masaüstünde bir terminal kullanın.'
+    elif compgen -G 'rpm-offline/*.rpm' >/dev/null &&
+        install_local "$root/rpm-offline" --downloadonly --assumeyes; then
+        if ! install_local "$root/rpm-offline"; then
+            status "$red" 'DURDU' 'Yerel işlem tamamlanmadı. RPM setini ve Yum/DNF çıktısını kontrol edin.'
+            exit 1
+        fi
+    else
+        status "$blue" 'DENETİM' 'Yum/DNF sistem önbelleğinden paketler ve bağımlılıklar aranıyor.'
+        if "${privilege[@]}" "$manager" --cacheonly --noplugins --downloadonly --assumeyes \
+            install "${missing[@]}" >/dev/null 2>&1; then
+            status "$green" 'YEREL HAZIR' 'Kurulum özeti ve onay için paket yöneticisi açılıyor.'
+            if ! "${privilege[@]}" "$manager" --cacheonly --noplugins --setopt=assumeyes=False install "${missing[@]}"; then
+                status "$red" 'DURDU' 'Yerel işlem iptal edildi veya tamamlanamadı.'
+                exit 1
+            fi
+        else
+            status "$yellow" 'YEREL EKSİK' 'Yerel RPM klasörü ve önbellek kurulum için yeterli değil.'
+            probe=https://cdn.redhat.com/
+            if [[ "$ID" == centos && "$NAME" == 'CentOS Linux' ]]; then
+                probe=https://vault.centos.org/
+            fi
+            if command -v curl >/dev/null &&
+                curl --silent --head --connect-timeout 3 --max-time 5 --output /dev/null "$probe"; then
+                status "$green" 'AĞ VAR' "HTTPS yanıtı alındı · $probe"
+                read -r -p 'Eksik paketler çevrimiçi depolarda aransın ve kurulum onaya sunulsun mu? [e/H] ' consent || consent=
+                if [[ "$consent" == [eE] || "$consent" == [eE][vV][eE][tT] ]]; then online=--online; fi
+            else
+                status "$yellow" 'BELİRSİZ' 'İnternet erişimi doğrulanamadı. Yerel RPM kullanın veya erişilebilir kurum deposu için --online seçin.'
+            fi
+        fi
+    fi
+fi
+
 if [[ -n "$online" ]]; then
-    if [[ "${VERSION_ID%%.*}" != 8 || $(uname -m) != x86_64 ]] || ! command -v dnf >/dev/null || ! command -v rpm >/dev/null; then
-        status "$red" 'DURDU' 'Çevrimiçi kurulum için x86_64 EL8, DNF ve RPM gerekli.'
+    if [[ "${VERSION_ID%%.*}" != 8 || $(uname -m) != x86_64 || -z "$manager" ]] || ! command -v rpm >/dev/null; then
+        status "$red" 'DURDU' 'Çevrimiçi kurulum için x86_64 EL8, Yum/DNF ve RPM gerekli.'
         exit 1
     fi
     dnf_args=(--setopt=timeout=15 --setopt=retries=1)
@@ -103,7 +179,7 @@ if [[ -n "$online" ]]; then
         status "$green" 'HAZIR' 'Gerekli RPM’ler kurulu. Python ve oturum doğrulamasına geçiliyor.'
     else
         status "$blue" 'ARANIYOR' "${missing[*]}"
-        if ! available=$(dnf "${dnf_args[@]}" --refresh -q repoquery --available --qf '%{name}' "${missing[@]}"); then
+        if ! available=$("$manager" "${dnf_args[@]}" --refresh -q repoquery --available --qf '%{name}' "${missing[@]}"); then
             status "$red" 'DEPO HATASI' 'Depo metaverisi okunamadı. Yukarıdaki DNF çıktısını kontrol edin.'
             if [[ "$ID" == centos && "$NAME" == 'CentOS Linux' && "$online" == --online ]]; then
                 printf '%s\n' 'CentOS Linux 8 için bash setup-linux.sh --centos-vault seçeneğini deneyin.'
@@ -127,32 +203,11 @@ if [[ -n "$online" ]]; then
         fi
         [[ -t 0 ]] || { status "$red" 'DURDU' 'DNF onayı için etkileşimli terminal gerekli.'; exit 1; }
         status "$blue" 'KURULUM' 'DNF önce işlem özetini gösterir ve onay ister. Kurulum sırasını bağımlılıklar belirler.'
-        if ! "${privilege[@]}" dnf "${dnf_args[@]}" --setopt=assumeyes=False install "${missing[@]}"; then
+        if ! "${privilege[@]}" "$manager" "${dnf_args[@]}" --setopt=assumeyes=False install "${missing[@]}"; then
             status "$red" 'DURDU' 'İşlem iptal edildi veya DNF kurulumu tamamlayamadı.'
             exit 1
         fi
         status "$green" 'TAMAMLANDI' 'Python içe aktarımları ve grafik oturumu şimdi doğrulanıyor.'
-    fi
-elif [[ -n "$rpm_dir" ]]; then
-    command -v dnf >/dev/null || { printf '%s\n' 'Yerel kurulum için DNF gerekli.' >&2; exit 1; }
-    [[ "$rpm_dir" == /* ]] || rpm_dir="$caller/$rpm_dir"
-    rpm_dir=$(cd -- "$rpm_dir" && pwd -P) || exit 1
-    shopt -s nullglob
-    rpms=("$rpm_dir"/*.rpm)
-    shopt -u nullglob
-    if (( ${#rpms[@]} == 0 )); then
-        printf 'Bu klasörde RPM yok: %s\n' "$rpm_dir" >&2
-        exit 1
-    fi
-    if [[ ! -t 0 ]]; then
-        printf '%s\n' 'DNF onayı için kurulumu etkileşimli bir terminalden başlatın.' >&2
-        exit 1
-    fi
-    section "3 · Yerel kurulum · ${#rpms[@]} RPM"
-    if ! "${privilege[@]}" dnf --noplugins --disablerepo='*' \
-        --setopt=localpkg_gpgcheck=1 install "${rpms[@]}"; then
-        printf '%s\n' 'Kurulum tamamlanmadı. DNF çıktısındaki bağımlılık, imza veya dağıtım uyumu hatasını kontrol edin.' >&2
-        exit 1
     fi
 fi
 
@@ -208,7 +263,8 @@ if command -v gdbus >/dev/null; then
         status "$green" 'OK' 'Oturum D-Bus üzerinden AT-SPI veri yolu yanıt verdi.'
     else
         status "$red" 'YANIT YOK' "$result"
-        printf '%s\n' 'Masaüstünden çıkıp tekrar giriş yapın ve grafik oturumundaki terminalde betiği yeniden çalıştırın.'
+        printf '%s\n' 'Grafik oturumunu açan kullanıcıyla, sudo veya su kullanmadan, masaüstündeki terminalde tekrar deneyin.'
+        printf '%s\n' 'Gerekirse masaüstünden çıkıp tekrar giriş yapın.'
         printf '%s\n' 'Sürerse oturum günlüğünü inceleyin: journalctl --user -b | grep -Ei "at-spi|a11y|dbus"'
         session_ok=0
     fi

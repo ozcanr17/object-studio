@@ -42,9 +42,9 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
-CentOS Linux 8 test VM’si için `setup-linux.sh --online` etkin depolardan, `--centos-vault` resmî CentOS Linux 8.5 arşivinden eksik RPM’leri arar. WSL’de taklit DNF ve oturum servisleriyle başarılı depo araması, eksik paket, depo hatası, imza doğrulama seçenekleri ve AT-SPI zaman aşımı akışları sınandı. Gerçek DNF kurulumu ve canlı tarama hedef VM’de doğrulanmalıdır.
+CentOS Linux 8 test VM’sinde kullanıcının paylaştığı işlem kaydı, çevrimiçi RPM kurulumunun tamamlandığını ve Python 3.6.8’in PyQt5, gi ve PyAT-SPI modüllerini yüklediğini gösteriyor. Aynı oturumda AT-SPI zaman aşımına uğradı. Canlı keşfi grafik oturumunu açan kullanıcıyla ayrıca doğrulayın. Hazırlık betiği artık yerel kaynakla başlar ve çevrimiçi depo aramasına geçmeden önce onay ister. `--check` ağ ve kurulum kullanmaz.
 
-Linux canlı tarama teşhisi için `bash setup-linux.sh` kullanın. Betik paket ve sistem Python ortamlarını ayrı inceler, AT-SPI oturum veri yolunu sorgular ve uygun yorumlayıcıyla `--launch` seçeneğini sunar. `--rpm-dir` ile onaylı yerel RPM’ler kurulabilir. Ubuntu WSL’de Bash sözdizimi, eksik modül uyarısı, erişilebilirlik veri yolu teşhisi ve arşivden çalışma kontrol edildi. RHEL/CentOS üzerinde gerçek RPM kurulumu ve canlı keşif doğrulaması bekliyor. [Linux hazırlık adımları](offline_setup.md)
+Ubuntu WSL’de betiğin kaynak ve arşiv kopyaları, eksik modül uyarısı ve erişilebilirlik veri yolu teşhisi kontrol edildi. Taklit Yum, HTTPS ve oturum servisleriyle yerel RPM, önbellek, çevrimiçi onay ve ret, erişim yok ve salt teşhis yolları sınandı. RHEL’de RPM işlemi ve hedef grafik oturumlarında canlı keşif doğrulaması bekliyor. [Linux hazırlık adımları](offline_setup.md)
 
 1. RHEL 8.10 ve CentOS üzerinde Qt başlangıcını, AT-SPI erişimini ve her Java/GTK örneğini ayrı doğrulayın. Bir köprü bulunmadığında bunu desteklenmeyen özellikten ayırın.
 2. Standart AWT için kapsamı genişletirken uygulama değişikliğini ve erişilebilirlik değerini bir sentetik örnek üzerinde bağımsız gözlemlerle test edin. AWT yazma kanalı henüz yok. Özel çizim, tam piksel görünümü ve bir öğenin başka pencereyle kapanması erişilebilirlik verisinden kesin çıkarılamaz.

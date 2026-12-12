@@ -30,7 +30,7 @@ PowerShell komut dosyası yürütme kısıtlıysa Java’nın `javac --release 1
 Linux grafik masaüstünde, Object Studio klasöründen şu komutları çalıştırın.
 
 ```bash
-bash setup-linux.sh
+bash setup-linux.sh --check
 bash setup-linux.sh --launch
 ```
 
@@ -45,14 +45,16 @@ bash setup-linux.sh --launch
 
 Betiğe verdiğiniz klasördeki RPM’lerin tamamı DNF işlemine dahil edilir. DNF depoları ve eklentileri kapatır, yerel RPM imzalarını sistemin güvendiği anahtarlarla doğrular ve işlem için onay ister. Bağımlılık eksikse DNF çıktısında belirtilen RPM’leri aynı hedef dağıtımın setine ekleyip tekrar deneyin. İmza hatasında onaylı anahtar ve paket kaynağını kontrol edin.
 
-### İnternete bağlı EL8 test makinesi
+### Eksik paketleri tamamlama
 
 ```bash
-bash setup-linux.sh --online
+bash setup-linux.sh
 bash setup-linux.sh --launch
 ```
 
-`--online` önce kurulu RPM’leri ve görevlerini gösterir, ardından yalnızca eksikleri etkin DNF depolarında arar. DNF bağımlılıkları çözer, sırayı belirler ve kurulum özetini onaya sunar. Son aşamada Python içe aktarımları ve grafik oturumu tekrar denetlenir. çevrimdışı ortamde normal teşhis veya `--rpm-dir` kullanılır. Renkleri kapatmak için `NO_COLOR=1` eklenebilir.
+Varsayılan komut önce projedeki isteğe bağlı `rpm-offline/` klasörünü, ardından Yum/DNF sistem önbelleğini dener. Yerel paketler yetersizse HTTPS erişimini kısa bir istekle kontrol eder. Kullanıcı onay verirse eksikler etkin depolarda aranır. Yum/DNF işlem özetini ayrıca onaya sunar. `--check` kurulum ve ağ kullanmadan teşhis alır. `--rpm-dir` yalnızca belirtilen yerel klasörü kullanır. Genel HTTPS denemesi başarısız olduğu halde yetkili kurum deposuna erişim varsa `--online` ile yalnızca etkin depoları sorgulayın. Renkleri kapatmak için `NO_COLOR=1` eklenebilir.
+
+Paketler sistemin Yum/DNF ve RPM kurallarıyla kurulur. Dosya konumları RPM içeriğinde tanımlıdır. `rpm -ql python3-qt5 python3-pyatspi` ile kurulu dosyaları, teşhis çıktısındaki modül yollarıyla Python’un gerçekten hangi dosyaları yüklediğini görebilirsiniz.
 
 CentOS **Linux** 8’in normal aynaları kapandıysa test VM’sinde `bash setup-linux.sh --centos-vault` çalıştırın. Bu mod, yalnızca çalıştırılan DNF işlemleri için resmî CentOS Linux 8.5.2111 BaseOS ve AppStream arşivlerini seçer, dağıtımın RPM anahtarını ve imza doğrulamasını kullanır. Sistem depo dosyaları düzenlenmez. CentOS Stream ve RHEL makinelerinde kendi etkin depolarını kullanın. [CentOS arşiv duyurusu](https://www.centos.org/centos-linux-eol/)
 

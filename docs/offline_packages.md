@@ -5,7 +5,7 @@
 | Object-Studio-Windows-x64.zip | `start.bat` | Windows x64 Python 3.11.7, PyQt5 5.15.11 ve Qt 5.15.2, Temurin 11 |
 | Object-Studio-Linux-x64.tar.gz | `./start.sh` | Linux x64 Python 3.11.18, PyQt5 5.15.11 ve Qt 5.15.17, Temurin 11 JRE |
 
-Linux'ta canlı tarama için grafik masaüstünde `bash setup-linux.sh` ile teşhis alın ve `bash setup-linux.sh --launch` ile uygun Python ortamından başlatın. Gerekirse betik hedefe uygun yerel RPM klasöründen çevrimdışı kurulum yapabilir. [Adımlar](offline_setup.md)
+Linux'ta canlı tarama için grafik masaüstünde `bash setup-linux.sh --check` ile teşhis alın ve `bash setup-linux.sh --launch` ile uygun Python ortamından başlatın. Eksikler için `bash setup-linux.sh` önce yerel kaynakları dener, gerekirse çevrimiçi arama onayı ister. [Adımlar](offline_setup.md)
 
 Arşivi yerel bir klasöre çıkarıp içindeki **Object-Studio** klasöründen başlatıcıyı çalıştırın. Uygulama kaynakları, platforma özel Python ve Qt, önceden derlenmiş sentetik Swing JAR’ı, Windows/Linux bağımlılık listeleri, nesne dosyası ve AI devir notları arşivde bulunur. Çalıştırma sırasında paket indirilmez. Kaynak kodu çalıştırmak için bir derleme veya paket kurma adımı gerekmez.
 
