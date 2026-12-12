@@ -351,7 +351,7 @@ ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl
 bu dosyayı inceleyebilirsiniz.</p>
 <p>Belirli alanlara ihtiyacınız varsa <b>Alanları seç → Alanları Düzenle…</b> ile listeyi
 açın. Alanları arayın, kutuları işaretleyin ve üzerine gelerek açıklamalarını okuyun.
-<b>Temel alanlar</b> varsayılandır. Seçici, kimlik, değer ve gözlem durumunu koruyan kısa bir
+<b>Temel alanlar</b> varsayılandır. Seçici, kimlik, değer, gözlem durumu ve okunan renkleri koruyan kısa bir
 katalog hazırlar. Tam liste seçenekleri ve ham sağlayıcı alanları için <b>Tüm alanlar</b>’ı seçin.</p>
 
 <h3>7. Değişikliği bir referansla karşılaştırın</h3>
@@ -427,8 +427,8 @@ to jump to its block in the preview. After saving, the file path and <b>Open Sav
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
 <p>For a smaller data module, choose <b>Select fields → Edit Fields…</b> and mark the
 fields you need. Search by name or key path and hover over a field to read its purpose.
-<b>Core fields</b> is the default. It preserves the locator, identity, current value, and
-observation status in a compact catalog. Use <b>All fields</b> for complete option lists and native provider data.</p>
+<b>Core fields</b> is the default. It preserves the locator, identity, current value, observation
+status and observed colors in a compact catalog. Use <b>All fields</b> for complete option lists and native provider data.</p>
 <h3>7. Compare against a reference</h3>
 <p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
 saved catalog with <b>Open Reference…</b>. Change the sample, capture its new state and

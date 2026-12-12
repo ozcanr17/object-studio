@@ -4,7 +4,7 @@ import runpy
 import tempfile
 import unittest
 
-from object_studio.catalog import Catalog, display_role, key, observed, property_value
+from object_studio.catalog import Catalog, describe_colors, display_role, key, observed, property_value
 from object_studio.capture import normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
@@ -36,7 +36,10 @@ class ObjectExportTests(unittest.TestCase):
             options=property_value(["A", "B"], "supported"),
             selection=property_value(["B"], "supported"),
             caption=property_value("Related choice", "supported"),
-            control_variant=property_value("comboboxlist", "supported"))
+            control_variant=property_value("comboboxlist", "supported"),
+            foreground=property_value("#ffffff", "supported", "Fixture"),
+            background=property_value("#ffa347", "supported", "Fixture"))
+        describe_colors(record["properties"])
         self.assertEqual(display_role(record), "comboboxlist")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -46,7 +49,10 @@ class ObjectExportTests(unittest.TestCase):
             document = runpy.run_path(str(path))["OBJECTS"]
             self.assertEqual(document["profile"], "core")
             self.assertEqual(len(document["selected_fields"]), len(CORE_FIELDS))
-            self.assertLessEqual(len(CORE_FIELDS), 25)
+            self.assertEqual(len(CORE_FIELDS), 31)
+            self.assertIn(["properties", "border_family"], document["selected_fields"])
+            raw, = document["components"]
+            self.assertEqual(raw["properties"]["background_family"]["value"], "Turuncu")
             reduced, = load_objects(path).records
             self.assertEqual(key(reduced), key(record))
             self.assertEqual(reduced["identity_candidates"], record["identity_candidates"])
@@ -55,6 +61,10 @@ class ObjectExportTests(unittest.TestCase):
             self.assertEqual(reduced["observation"], {"address": record["observation"]["address"]})
             self.assertEqual(reduced["properties"]["selection"]["value"], ["B"])
             self.assertEqual(reduced["properties"]["caption"], record["properties"]["caption"])
+            self.assertEqual(reduced["properties"]["foreground"], record["properties"]["foreground"])
+            self.assertEqual(reduced["properties"]["background"], record["properties"]["background"])
+            self.assertEqual(reduced["properties"]["border"]["status"], "unknown")
+            self.assertNotIn("border_family", reduced["properties"])
             self.assertNotIn("options", reduced["properties"])
             self.assertEqual(reduced["properties"]["control_variant"]["value"], "comboboxlist")
             self.assertEqual(reduced["role"], "combobox")

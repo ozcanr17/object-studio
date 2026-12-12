@@ -461,6 +461,13 @@ def main():
             assert not swatch.icon(1).isNull()
             studio.properties.scrollToItem(swatch, W.QAbstractItemView.PositionAtCenter)
             capture_image(studio, evidence, "windows-compact-color-families.png")
+            with patch.object(studio, "prompt_text", return_value=("color_sample", True)):
+                click(studio.export_button)
+            assert "31 alan" in studio.export_summary.text()
+            assert 'u"value": u"#ffa347"' in studio.code_payload
+            assert 'u"value": u"Turuncu"' in studio.code_payload
+            capture_image(studio, evidence, "windows-core-color-preview.png")
+            switch_page(studio, studio.components_page)
             day = component(studio, "Delivery Date", "date", "Appearance")
             apply_action(studio, day, "value", "2026-03-05")
             apply_action(studio, component(studio, "Delivery Date", "date", "Appearance"), "read")
@@ -1024,11 +1031,14 @@ def main():
             assert studio.source == "real · Windows Java Access Bridge", studio.validation.toPlainText()
             name = component(studio, "Name", "textbox", "")
             assert name["properties"]["value"]["value"] == "Sample"
+            assert name["observation"]["address"]["tree_path"] and name["identity_candidates"]
+            assert component(studio, "Enabled", "checkbox", "")["properties"]["selected"]["value"] is True
+            assert name["properties"]["foreground"]["status"] == "unknown"
             assert capture.available_actions(awt, name) == ("read",)
             apply_action(studio, name, "read")
             assert "Sample" in studio.action_feedback.text()
             capture_image(studio, evidence, "windows-inspector-awt.png")
-            print("PASS standard Java AWT fixture · native JAB discovery and read")
+            print("PASS standard Java AWT fixture · native JAB tree path, identity candidates, text and checkbox")
         finally:
             studio.close()
             for session in sessions:

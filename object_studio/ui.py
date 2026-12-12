@@ -2558,7 +2558,7 @@ class Studio(W.QMainWindow):
         elif self.field_mode.currentData() == "selected":
             message = tr_text("Alan seçimi bir veri modülü üretir. Yeniden açılabilecek katalog için Temel alanlar veya Tüm alanlar kullanın.")
         elif self.field_mode.currentData() == "core":
-            message = tr_text("Temel alanlar seçici, kimlik ve güncel durumu içerir. Liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.")
+            message = tr_text("Temel alanlar seçici, kimlik, güncel durum ve gözlenen renkleri içerir. Tam liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.")
         else:
             message = tr_text("Kapsamı seçin ve Önizle’ye basın.")
         self.export_note.setText(message)

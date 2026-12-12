@@ -3,8 +3,8 @@
 ENGLISH = {
     "Temel alanlar": "Core fields",
     "Temel alanlar · {} alan": "Core fields · {} fields",
-    "Temel alanlar seçici, kimlik ve güncel durumu içerir. Liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.":
-        "Core fields include the locator, identity and current state. Use All fields or Select fields for complete option lists.",
+    "Temel alanlar seçici, kimlik, güncel durum ve gözlenen renkleri içerir. Tam liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.":
+        "Core fields include the locator, identity, current state and observed colors. Use All fields or Select fields for complete option lists.",
     "Alan seçimi bir veri modülü üretir. Yeniden açılabilecek katalog için Temel alanlar veya Tüm alanlar kullanın.":
         "Selective export produces a data module. Use Core or All fields for a catalog you can reopen.",
     "Kaydırılabilir açılır liste": "Scrollable combo box",

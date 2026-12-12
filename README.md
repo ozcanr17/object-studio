@@ -37,7 +37,7 @@ Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, 
 
 Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen kendi Python değişkenine atanır. Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
 
-**Dışa Aktar → Alan kapsamı** menüsünde **Temel alanlar** varsayılandır. 25 alan ve alan grubundan oluşan bu profil seçiciyi, kimlik adaylarını, anlık yolu, etiketi, değeri ve seçili durumu korur. Liste seçenekleri ve ham sağlayıcı dökümü için **Tüm alanlar**’ı seçin. **Alanları seç → Alanları Düzenle…** ile yalnız ihtiyacınız olan ilave alanları işaretleyebilirsiniz. Arama, toplu işaretleme ve Türkçe/İngilizce ipuçları alan seçimini kolaylaştırır. **Temel alanlar** ve **Tüm alanlar** dosyaları Object Studio’da tekrar açılabilir.
+**Dışa Aktar → Alan kapsamı** menüsünde **Temel alanlar** varsayılandır. Profil seçici, kimlik, etiket, değer ve kontrol durumuna ait 25 alan ve alan grubuna ek olarak altı renk alanı içerir. Ön plan, arka plan ve çerçevenin HEX kodu ile renk ailesi gözlenebildiğinde saklanır. Liste seçenekleri ve ham sağlayıcı dökümü için **Tüm alanlar**’ı seçin. **Alanları seç → Alanları Düzenle…** ile yalnız ihtiyacınız olan ilave alanları işaretleyebilirsiniz. **Temel alanlar** ve **Tüm alanlar** dosyaları Object Studio’da tekrar açılabilir.
 
 Tür filtresinde **Açılır liste** normal açılır denetimi, **Kaydırılabilir açılır liste** kaydırma davranışı doğrulanmış denetimi, **Liste** ise sürekli açık listeyi gösterir. Kaydırılabilir açılır liste, dışa aktarmada `properties.control_variant` alanında `comboboxlist` olarak görünür. Mevcut seçiciler aynı `combobox` rolünü kullanır.
 
@@ -47,7 +47,7 @@ Tür filtresinde **Açılır liste** normal açılır denetimi, **Kaydırılabil
 
 ## Inspector işlemleri nasıl çalışır?
 
-Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır.
+Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır. Okunabilen alanlar denetimin erişilebilirlik bağlamına bağlıdır. Özel çizimler ve sağlayıcının sunmadığı renkler erişilebilirlik gözleminden çıkarılmaz.
 
 Projeye ait Qt ve Swing testlerinde Python 2.7/Jython istemcisi `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Kopyalanan metin betiğe döner ve oradan hedef alana gönderilebilir. Görünürlük, ekrandaki sınırlar ve varsa sağlayıcının bildirdiği renkler ekran görüntüsü almadan doğrulanabilir. Özel çizim ve piksel doğrulaması sağlayıcının sunduğu veriye bağlıdır. [Mimari](docs/architecture.md) · [Çevrimdışı test ve kapsam](docs/offline_ai_handoff.md)
 
