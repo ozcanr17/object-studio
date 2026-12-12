@@ -2,7 +2,7 @@
 
 Object Studio seçilen kapsamı `<proje>_objects.sikuli/<proje>_objects.py` dosyasına yazar. Modülde veri olarak `OBJECTS` sözlüğü bulunur. `format`, `schema` ve `components` katalog sözleşmesini oluşturur. Modül UTF-8 ve Python 2.7 uyumludur. Object Studio yeniden açarken veriyi Python kodunu çalıştırmadan ayrıştırır.
 
-Her bileşen `components` listesinde sol kenardan başlayan tek satırdır. Satır Python adı, özgün etiket, örnek, pencere, sekme, panel ve rolle başlar. İç içe sağlayıcı özellikleri, liste seçenekleri ve tablo hücreleri aynı satırda saklanır. Değer içindeki satır sonları kaçış dizileriyle yazılır ve katalog açılırken özgün değerler geri gelir. Önceki çok satırlı `OBJECTS` dosyaları da aynı biçimde açılır.
+Her bileşen, sol kenardan başlayan tek bir `python_adi = {...}` atamasıdır. Python adı geçersiz, boş veya yinelenmişse atama `component_001` gibi ayrı bir değişken kullanır. Özgün `alias` ve eşleşme durumu kaydın içinde durur. `OBJECTS["components"]` bu değişkenleri dosya sonunda sırayla listeler. İç içe sağlayıcı alanları, liste seçenekleri ve tablo hücreleri birer bileşen kaydına aittir. Satır sonları kaçışla korunur. Katalog açma yordamı yalnızca tekil, önceden tanımlı literal atamaları çözer. Eski literal `OBJECTS` listeleri ve JSON katalogları da açılır.
 
 | Alan | Anlamı |
 |---|---|

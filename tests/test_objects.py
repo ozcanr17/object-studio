@@ -65,11 +65,11 @@ class ObjectExportTests(unittest.TestCase):
         files = objects_file("playground", [second, first])
         relative, content = next(iter(files.items()))
         self.assertEqual(files, objects_file("playground", [first, second]))
-        rows = [line for line in content.decode("utf-8").splitlines() if line.startswith("{")]
+        rows = [line for line in content.decode("utf-8").splitlines() if ' = {u"alias":' in line]
         self.assertEqual(len(rows), 2)
-        self.assertTrue(rows[0].startswith('{u"alias": u"first", u"label": u"",'))
-        self.assertTrue(rows[0].endswith("},"))
-        self.assertTrue(rows[1].startswith('{u"alias": u"second",'))
+        self.assertTrue(rows[0].startswith('first = {u"alias": u"first", u"label": u"",'))
+        self.assertTrue(rows[0].endswith("}"))
+        self.assertTrue(rows[1].startswith('second = {u"alias": u"second",'))
         self.assertIn("Satır 39 🎛", rows[0])
         self.assertIn("\\u2028", rows[0])
 
@@ -95,6 +95,26 @@ class ObjectExportTests(unittest.TestCase):
             old_json = root / "components.json"
             old_json.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(load_objects(old_json).records, [first, second])
+
+    def test_named_export_resolves_only_unique_literal_assignments(self):
+        first, second = sample(), sample()
+        first["alias"], second["alias"] = "duplicate", "duplicate"
+        relative, content = next(iter(objects_file("test", [first, second]).items()))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / relative.name
+            source = content.decode("utf-8")
+            self.assertIn('component_001 = {u"alias": u"duplicate"', source)
+            self.assertIn('component_002 = {u"alias": u"duplicate"', source)
+            path.write_text(source, encoding="utf-8")
+            self.assertEqual(load_objects(path).records, [first, second])
+            path.write_text(source + "\ncomponent_001 = {}\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_objects(path)
+            path.write_text(source.replace('component_002 = {', 'component_002 = dict(**{', 1)
+                            .replace('\n\nOBJECTS', ')\n\nOBJECTS', 1), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_objects(path)
 
     def test_alias_survives_refresh_without_replacing_selector_or_address(self):
         original = sample()
