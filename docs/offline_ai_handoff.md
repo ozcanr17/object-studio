@@ -23,6 +23,8 @@ Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `.
 4. Tüketicinin beklediği alanları ve türleri onaylı sentetik örnekle belgeleyin. Ayrı eşleme modülünü `OBJECTS["components"]` üzerinde doğrulayın. Özel ad, kimlik, grup veya yol varsa sağlayıcıdaki karşılığını belirleyin. Geçici adresi kalıcı kimliğe çevirmeyin. `identity_candidates` alanında görülen adayların yeniden başlatmalarda kararlı olup olmadığını sentetik örneklerde ölçün.
 5. Her değişikliği normal uygulama akışıyla, harness’ın başlattığı sentetik pencerelerde test edin. Unit, masaüstü ve yeniden içe alma sonuçlarını [handoff.md](handoff.md) dosyasına tarih, platform, komut ve kanıtla ekleyin. RHEL ve CentOS sonuçlarını ayrı kaydedin.
 
+Varsayılan `_objects.py` profili **Temel alanlar** olarak işaretlenir. Kimlik, seçici ve kontrol durumuna ek olarak ihtiyacınız olan alanları **Alanları seç** ile ekleyebilir veya **Tüm alanlar** ile sağlayıcının bütün gözlemlerini saklayabilirsiniz. Sentetik Qt ve Swing betiğinde güncel seçenekler `Fixture.get(component, "options")` ile canlı okunur. [Alan sözleşmesi](objects_format.md)
+
 ## İlk doğrulama
 
 Qt örneğini açıp tarayın. Swing için JDK 11 ile Windows’ta `playground/java/build.ps1`, Linux’ta `bash playground/java/build.sh` kullanın. Linux bağımlılık envanteri için `bash tools/check_environment.sh` çalıştırın. Canlı taramada sekmeleri gezin ve kataloğu kaydedin. Kataloğu yeniden açıp etiket ilişkisini, sağlayıcı alanlarını ve bileşen durumunu kontrol edin.

@@ -15,7 +15,7 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtTest import QTest
 
 from object_studio import capture
-from object_studio.catalog import key
+from object_studio.catalog import display_role, key
 from object_studio.field_picker import FieldPicker
 from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects
 from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
@@ -208,7 +208,8 @@ def check_export_fields(studio, destination, listed, evidence):
 
     def choose(dialog, picker):
         rows = {path: row for path, row, _ in picker.entries}
-        assert len(rows) >= 30 and picker.selection() == set(rows)
+        assert len(rows) >= 30
+        assert ("label",) in picker.selection() and ("properties", "options") not in picker.selection()
         assert "özgün etiket" in rows[("label",)].toolTip(0)
         assert "otomasyon kimliği" in rows[("observation", "provider_properties", provider)].toolTip(0)
         click(picker.uncheck_visible)
@@ -618,6 +619,15 @@ def main():
             assert list_props["options_coverage"]["value"] == "complete" and len(list_props["options"]["value"]) == 64
             assert combo_props["options_coverage"]["value"] == "complete" and len(combo_props["options"]["value"]) == 64
             assert combo_props["selection"]["value"] == combo_props["options"]["value"][:1]
+            assert combo_props["control_variant"]["value"] == "comboboxlist"
+            assert display_role(component(studio, "Theme", "combobox", "Appearance")) == "combobox"
+            assert display_role(component(studio, "Inventory List", "list", "Lists")) == "list"
+            combo_filter = studio.role.findData("comboboxlist")
+            assert combo_filter >= 0
+            studio.role.setCurrentIndex(combo_filter)
+            assert {row["label"] for row in studio.items} == {"Inventory Option"}
+            assert studio.role.currentText() == "Kaydırılabilir açılır liste"
+            studio.role.setCurrentIndex(0)
             native_click(qt, title, ("Validation", "TabItem"))
             wait_until(lambda: studio.live and
                        any(row["label"] == "Numeric Value" for row in studio.catalog.records))
@@ -782,14 +792,14 @@ def main():
             show_studio(studio)
             with patch.object(studio, "prompt_text", return_value=("inventory", True)):
                 click(studio.export_button)
-            assert "Tam katalog" in studio.export_summary.text()
+            assert "Temel alanlar" in studio.export_summary.text()
             assert studio.code.lineWrapMode() == W.QPlainTextEdit.WidgetWidth
             assert '    u"label": u"Inventory List",\n' in studio.code_payload
             assert studio.destination_button.isEnabled() and not studio.write_button.isEnabled()
             capture_image(studio, evidence, "windows-export-readable-preview.png")
             accept_destination(studio, destination)
             saved = destination / "inventory_objects.sikuli" / "inventory_objects.py"
-            assert not saved.exists() and "Örnek 64" in studio.code.toPlainText()
+            assert not saved.exists() and 'u"options":' not in studio.code_payload
             assert studio.export_location.text() == str(saved)
             assert studio.export_jump.count() == 1
             studio.export_jump.setCurrentIndex(0)
@@ -801,15 +811,19 @@ def main():
             exported = load_objects(saved).records
             assert len(exported) == 1 and exported[0]["label"] == "Inventory List"
             assert exported[0]["identity_candidates"]
-            assert len(exported[0]["observation"]["provider_properties"]) >= 30
             assert exported[0]["observation"]["address"]["tree_path"]
+            assert key(exported[0]) == key(listed)
+            assert exported[0]["tab_order"] == listed["tab_order"]
+            assert exported[0]["properties"]["selection"] == listed["properties"]["selection"]
+            assert runpy.run_path(str(saved))["OBJECTS"]["profile"] == "core"
+            assert "provider_properties" not in exported[0]["observation"]
             assert studio.output.currentWidget() is studio.code
             assert studio.export_location.text() == str(saved) and "Dosya kaydedildi" in studio.export_note.text()
             with patch.object(G.QDesktopServices, "openUrl", return_value=True) as open_url:
                 click(studio.open_export_button)
             assert Path(open_url.call_args[0][0].toLocalFile()) == saved.parent
             capture_image(studio, evidence, "windows-export-readable-saved.png")
-            print("PASS single objects export · identity candidates, provider properties, list values and timed highlight")
+            print("PASS default core export · locator, identity, list selection, reopen and saved path")
             check_export_fields(studio, destination, listed, evidence)
 
             switch_page(studio, studio.components_page)
@@ -874,6 +888,8 @@ def main():
             wait_until(lambda: studio.job is None)
             for name, role in (("Inventory Option", "combobox"), ("Inventory List", "list")):
                 target = component(studio, name, role, "Lists")
+                if role == "combobox":
+                    assert display_role(target) == "comboboxlist", target["properties"].get("control_variant")
                 value = target["properties"]["options"]["value"][-1]
                 if role == "combobox":
                     studio.select_key(key(target))
@@ -919,6 +935,7 @@ def main():
                              if "--objects-evidence" in sys.argv else destination)
             switch_page(studio, studio.export_page)
             studio.mode.setCurrentIndex(studio.mode.findData("catalog"))
+            studio.field_mode.setCurrentIndex(studio.field_mode.findData("all"))
             with patch.object(studio, "prompt_text", return_value=("playground", True)):
                 click(studio.preview_button)
             assert "manual_swing_name" in studio.code.toPlainText()

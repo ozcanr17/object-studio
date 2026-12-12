@@ -106,6 +106,15 @@ def key(record):
     return json.dumps(record["locator"], sort_keys=True, ensure_ascii=False)
 
 
+def display_role(record):
+    role = record["role"]
+    variant = record["properties"].get("control_variant", {})
+    if (role == "combobox" and variant.get("status") == "supported"
+            and variant.get("value") == "comboboxlist"):
+        return "comboboxlist"
+    return role
+
+
 def scope_title(record, prefix=""):
     names = record.get("scope_names", {})
     if prefix:

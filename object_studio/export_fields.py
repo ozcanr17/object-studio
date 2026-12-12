@@ -3,6 +3,26 @@
 from collections import Counter
 
 
+CORE_RECORD_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role", "source",
+                      "availability", "observed_at", "description", "ambiguous", "scope_names",
+                      "tab_order", "locator", "identity_candidates")
+CORE_PROPERTIES = ("value", "selected", "selection", "enabled", "visible", "read_only", "caption",
+                   "control_variant")
+CORE_FIELDS = (tuple((name,) for name in CORE_RECORD_FIELDS)
+               + (("observation", "address"),)
+               + tuple(("properties", name) for name in CORE_PROPERTIES))
+
+
+def core_record(record):
+    result = {field: record[field] for field in CORE_RECORD_FIELDS if field in record}
+    address = record.get("observation", {}).get("address")
+    if isinstance(address, dict):
+        result["observation"] = {"address": address}
+    properties = record["properties"]
+    result["properties"] = {field: properties[field] for field in CORE_PROPERTIES if field in properties}
+    return result
+
+
 def field_paths(node, prefix=()):
     measured_property = ((len(prefix) == 2 and prefix[0] == "properties")
                          or (len(prefix) > 2 and prefix[-2] == "provider_properties"))

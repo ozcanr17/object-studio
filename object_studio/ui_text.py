@@ -14,7 +14,8 @@ def search_text(text):
 ROLES = {
     "button": "Düğme", "label": "Etiket", "textbox": "Metin alanı",
     "textarea": "Çok satırlı metin", "checkbox": "Onay kutusu", "radio": "Seçim düğmesi",
-    "combobox": "Açılır liste", "list": "Liste", "table": "Tablo", "toggle": "Aç/kapat düğmesi",
+    "combobox": "Açılır liste", "comboboxlist": "Kaydırılabilir açılır liste",
+    "list": "Liste", "table": "Tablo", "toggle": "Aç/kapat düğmesi",
     "spinbox": "Sayı alanı", "date": "Tarih seçici", "canvas": "Çizim alanı", "cell": "Hücre", "menu": "Menü",
     "menuitem": "Menü öğesi", "listitem": "Liste öğesi", "header": "Başlık", "image": "Görsel",
     "link": "Bağlantı", "hyperlink": "Bağlantı", "slider": "Kaydırıcı", "tree": "Ağaç",
@@ -52,6 +53,7 @@ FIELDS = {
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",
     "availability": "Gözlem durumu", "rendered_colors": "Çizimden okunan renkler",
+    "control_variant": "Bileşen alt türü",
     "border": "Kenarlık", "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
@@ -96,8 +98,8 @@ ERRORS = {
     "Use an export destination without redirected files.": "Yönlendirilmiş dosya içermeyen bir kayıt klasörü seçin.",
     "An export is already in progress in this directory.": "Bu klasörde başka bir dışa aktarma işlemi sürüyor.",
     "Select at least one available export field.": "Dışa aktarmak için en az bir kullanılabilir alan seçin.",
-    "This file contains selected fields. Open a full Objects catalog instead.":
-        "Dosya seçili alanları içeriyor. Katalog açmak için tüm alanlarla oluşturulan bir nesne dosyası seçin.",
+    "This file contains selected fields. Open an Objects catalog exported with Core or All fields.":
+        "Dosya seçili alanları içeriyor. Katalog açmak için Temel alanlar veya Tüm alanlar ile dışa aktarılmış bir dosya seçin.",
 }
 ALIAS_ERRORS = {
     "locator matches multiple elements": "seçici birden fazla bileşenle eşleşiyor",
@@ -179,6 +181,8 @@ EXPORT_FIELD_TIPS = {
                  "Observed state of a selectable element or checkbox."),
     "selection": ("Liste veya açılır listede gözlemlenen seçili seçenekler.",
                   "Observed selected options in a list or combo box."),
+    "control_variant": ("Açılır listenin kaydırılabilir türü, örnek tarafından doğrulanabildiğinde bildirilir.",
+                        "Scrollable combo box variant when verified by the sample."),
     "options": ("Sağlayıcıdan okunan liste seçenekleri. Kapsam bilgisi ayrı alandadır.",
                 "List options read from the provider. Coverage is recorded separately."),
     "visible_options": ("Tarama sırasında görünür listede gözlemlenen seçenekler.",
@@ -347,7 +351,8 @@ ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl
 bu dosyayı inceleyebilirsiniz.</p>
 <p>Belirli alanlara ihtiyacınız varsa <b>Alanları seç → Alanları Düzenle…</b> ile listeyi
 açın. Alanları arayın, kutuları işaretleyin ve üzerine gelerek açıklamalarını okuyun.
-Object Studio’da tekrar açacağınız kataloglar için <b>Tüm alanlar</b>’ı seçin.</p>
+<b>Temel alanlar</b> varsayılandır. Seçici, kimlik, değer ve gözlem durumunu koruyan kısa bir
+katalog hazırlar. Tam liste seçenekleri ve ham sağlayıcı alanları için <b>Tüm alanlar</b>’ı seçin.</p>
 
 <h3>7. Değişikliği bir referansla karşılaştırın</h3>
 <p><b>İşlem Geçmişi → Karşılaştırma</b> altında <b>Referans Al</b>’ı kullanın veya
@@ -422,7 +427,8 @@ to jump to its block in the preview. After saving, the file path and <b>Open Sav
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
 <p>For a smaller data module, choose <b>Select fields → Edit Fields…</b> and mark the
 fields you need. Search by name or key path and hover over a field to read its purpose.
-Use <b>All fields</b> for catalogs you intend to reopen in Object Studio.</p>
+<b>Core fields</b> is the default. It preserves the locator, identity, current value, and
+observation status in a compact catalog. Use <b>All fields</b> for complete option lists and native provider data.</p>
 <h3>7. Compare against a reference</h3>
 <p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
 saved catalog with <b>Open Reference…</b>. Change the sample, capture its new state and

@@ -130,6 +130,9 @@ class Playground(W.QWidget):
         self.option = self.field(lists, "Inventory Option", W.QComboBox())
         self.option.addItems(OPTIONS)
         self.option.setMaxVisibleItems(12)
+        self.option.setStyleSheet("QComboBox { combobox-popup: 0; }")
+        self.option.view().setVerticalScrollMode(W.QAbstractItemView.ScrollPerItem)
+        self.option.view().setVerticalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
         self.options = tag(W.QListWidget(), "Inventory List")
         self.options.addItems(OPTIONS)
         self.options.setFixedHeight(80)
@@ -291,6 +294,8 @@ class Playground(W.QWidget):
         for combo in (self.theme, self.option):
             data = {"items": [combo.itemText(i) for i in range(combo.count())],
                     "selected": [combo.currentIndex()] if combo.currentIndex() >= 0 else []}
+            if combo is self.option:
+                data["scrollable_popup"] = combo.count() > combo.maxVisibleItems()
             self.inspector_data[combo.accessibleName()] = "os-options:" + json.dumps(data, ensure_ascii=False)
         data = {"items": [self.options.item(i).text() for i in range(self.options.count())],
                 "selected": [self.options.row(item) for item in self.options.selectedItems()]}
@@ -440,6 +445,13 @@ def self_test(fixture):
     fixture.toggle.click()
     assert not fixture.enabled.isChecked() and not fixture.standard.isChecked() and fixture.toggle.isChecked()
     fixture.tabs.setCurrentIndex(2)
+    fixture.option.showPopup()
+    QTest.qWait(20)
+    scrollbar = fixture.option.view().verticalScrollBar()
+    assert scrollbar.maximum() > 0
+    scrollbar.setValue(scrollbar.maximum())
+    assert scrollbar.value() > 0
+    fixture.option.hidePopup()
     fixture.option.setCurrentIndex(63)
     fixture.options.setCurrentRow(62)
     assert fixture.option.currentText() == OPTIONS[63] and fixture.selection.text() == OPTIONS[62]

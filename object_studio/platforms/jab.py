@@ -213,7 +213,8 @@ class Bridge:
                                   rect=rect, focused="focused" in states, props=props, child_count=info.count,
                                   native_signature=signature(info),
                                   relation_targets=relations.get("labelFor", []), native_properties=native,
-                                  fixture_data=info.description if info.description.startswith(("os-headers:", "os-colors:")) else ""))
+                                  fixture_data=info.description if info.description.startswith(
+                                      ("os-headers:", "os-colors:", "os-combobox-scrollable:")) else ""))
             if props.get("cells") and "cell_access" not in props:
                 return
             for i in range(info.count):

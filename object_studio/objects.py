@@ -7,7 +7,7 @@ import re
 
 from .catalog import Catalog, SCHEMA, valid_alias
 from .export import python_literal
-from .export_fields import field_inventory, project_record
+from .export_fields import CORE_FIELDS, core_record, field_inventory, project_record
 
 
 ROW_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role")
@@ -100,14 +100,19 @@ def append_large_record(lines, name, block):
     lines.extend(("''',", "))"))
 
 
-def objects_file(name, records, fields=None):
+def objects_file(name, records, fields=None, *, core=False):
     stem = project_name(name) + "_objects"
     if not records:
         raise ValueError("Önce örnek penceresini tarayın veya kayıtlı bir katalog açın.")
-    rows = sorted(records, key=lambda row: (
-        row["fixture"], row["window"], row.get("tab_order", []), row["tab"],
-        row.get("layout_order", []), row["label"], row["alias"]))
+    def visual_order(row):
+        order = (row["fixture"], row["window"], row.get("tab_order", []), row["tab"], row.get("layout_order", []))
+        # A reopened core catalog already stores components in screen order.
+        return order if core else order + (row["label"], row["alias"])
+
+    rows = sorted(records, key=visual_order)
     if fields is not None:
+        if core:
+            raise ValueError("Core and custom export scopes cannot be combined.")
         fields = sorted(set(fields) & field_inventory(records).keys())
         if not fields:
             raise ValueError("Select at least one available export field.")
@@ -120,7 +125,10 @@ def objects_file(name, records, fields=None):
         "# OBJECTS indexes the component variables below for catalog readers.",
         "",
     ]
-    if fields is not None:
+    if core:
+        lines[1:4] = ["# Core profile: identity, locator and current state.",
+                      "# Paths and runtime IDs remain snapshot-only. Check locator ambiguity before matching."]
+    elif fields is not None:
         lines[1:4] = ["# Selective export. Only selected_fields are included.",
                       "# Unavailable keys on individual components are omitted without defaults."]
     use_alias = fields is None or ("alias",) in fields
@@ -137,7 +145,10 @@ def objects_file(name, records, fields=None):
                 if identifier not in counts:
                     break
         names.append(identifier)
-        payload = row if fields is None else project_record(row, fields)
+        if core:
+            payload = core_record(row)
+        else:
+            payload = row if fields is None else project_record(row, fields)
         first_fields = [field for field in ROW_FIELDS if field in payload]
         ordered = first_fields + sorted(payload.keys() - set(first_fields))
         block = []
@@ -162,8 +173,11 @@ def objects_file(name, records, fields=None):
     lines.append("OBJECTS = {")
     append_literal(lines, "object-studio-fixtures" if fields is None else SELECTION_FORMAT, 1, "u'format': ")
     append_literal(lines, SCHEMA, 1, "u'schema': ")
-    if fields is not None:
-        append_literal(lines, [list(path) for path in fields], 1, "u'selected_fields': ")
+    if core:
+        append_literal(lines, "core", 1, "u'profile': ")
+    if core or fields is not None:
+        append_literal(lines, [list(path) for path in (CORE_FIELDS if core else fields)],
+                       1, "u'selected_fields': ")
     lines.append("    u'components': [")
     lines.extend("        {},".format(identifier) for identifier in names)
     lines.extend(("    ],", "}", ""))
@@ -193,7 +207,7 @@ def load_objects(path):
             else:
                 document[name] = ast.literal_eval(value)
         if document.get("format") == SELECTION_FORMAT:
-            raise ValueError("This file contains selected fields. Open a full Objects catalog instead.")
+            raise ValueError("This file contains selected fields. Open an Objects catalog exported with Core or All fields.")
         return Catalog.from_document(document)
     except (SyntaxError, TypeError) as error:
         raise ValueError("OBJECTS dosyası geçerli bir veri kataloğu içermiyor.") from error

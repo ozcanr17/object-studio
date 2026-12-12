@@ -12,10 +12,10 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import COLORS, Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
+from .catalog import COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, scope_title, valid_alias
 from .comparison import compare
 from .export import Preview
-from .export_fields import field_inventory
+from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
 from .i18n import set_language, translate as tr_text
 from .objects import LARGE_LITERAL, load_objects, objects_file, project_name
@@ -204,6 +204,11 @@ def summary_alias(alias):
     if not valid_alias(alias):
         return tr_text("Geçerli bir Python adı girin. Örnek ad · ornek_dugme")
     return "{}\n{}".format(alias, tr_text(ALIAS_HINT))
+
+
+def role_text(record):
+    role = display_role(record)
+    return tr_text(ROLES.get(role, role))
 
 
 class DataItem(W.QTableWidgetItem):
@@ -933,6 +938,7 @@ class Studio(W.QMainWindow):
         scope_label.setBuddy(self.mode)
         fields_label = W.QLabel(tr_text("Alan kapsamı"))
         self.field_mode = W.QComboBox()
+        self.field_mode.addItem(tr_text("Temel alanlar"), "core")
         self.field_mode.addItem(tr_text("Tüm alanlar"), "all")
         self.field_mode.addItem(tr_text("Alanları seç"), "selected")
         self.field_mode.setAccessibleName(fields_label.text())
@@ -1775,13 +1781,13 @@ class Studio(W.QMainWindow):
         role_signals = self.role.blockSignals(True)
         self.role.clear()
         self.role.addItem(tr_text("Tüm türler"), "")
-        for name in sorted({record["role"] for record in scope}, key=lambda value: tr_text(ROLES.get(value, value))):
+        for name in sorted({display_role(record) for record in scope}, key=lambda value: tr_text(ROLES.get(value, value))):
             self.role.addItem(tr_text(ROLES.get(name, name)), name)
         self.role.setCurrentIndex(max(0, self.role.findData(role)))
         role = self.role.currentData()
         self.role.blockSignals(role_signals)
 
-        self.items = [record for record in scope if (not role or record["role"] == role)
+        self.items = [record for record in scope if (not role or display_role(record) == role)
                       and (not query or query in search_text(" ".join(self.row_text(record, all_fixtures)
                           + (record["label"], record["window"], record["tab"], record["role"],
                              property_text(record["properties"].get("value", {"status": "unknown"}))))))]
@@ -1874,7 +1880,7 @@ class Studio(W.QMainWindow):
                     groups[path] = node
                 parent = groups[path]
             name = self.component_name(record)
-            node = W.QTreeWidgetItem(parent, [name, tr_text(ROLES.get(record["role"], record["role"]))])
+            node = W.QTreeWidgetItem(parent, [name, role_text(record)])
             node.setData(0, C.Qt.UserRole, index)
             node.setToolTip(0, "{}\n{}".format(name, record["alias"]))
             self.nav_items[index] = node
@@ -1988,7 +1994,7 @@ class Studio(W.QMainWindow):
         window = scope_title(record)
         if all_fixtures:
             window += " · " + capture.SUFFIX[record["fixture"]]
-        return (Studio.component_name(record), tr_text(ROLES.get(record["role"], record["role"])), window,
+        return (Studio.component_name(record), role_text(record), window,
                 display_tab(record) or "—", record["panel"] or "—",
                 record["alias"], tr_text(STATES.get(state, state)))
 
@@ -2047,7 +2053,7 @@ class Studio(W.QMainWindow):
         self.breadcrumb.setText(" › ".join(filter(None, (scope_title(record), display_tab(record), record["panel"])))
                                 if record else "")
         self.breadcrumb.setVisible(bool(self.breadcrumb.text()))
-        self.detail_status.setText("{}  ·  {}".format(tr_text(ROLES.get(record["role"], record["role"])),
+        self.detail_status.setText("{}  ·  {}".format(role_text(record),
                                                        self.row_text(record, False)[-1]) if record else "")
         self.detail_status.setVisible(record is not None)
         self.summary_text.setText(self.read_feedback(record, summary=True) if record else
@@ -2078,6 +2084,8 @@ class Studio(W.QMainWindow):
                                  "adjacent_same_container": tr_text("Aynı kapsayıcıda bitişik etiket")}.get(value, value)
                     elif field == "apply_confirmation":
                         value = tr_text(APPLY_STATES.get(value, value))
+                    elif field == "control_variant":
+                        value = tr_text(ROLES.get(value, value))
                     source = props[field].get("source", "")
                     item = W.QTreeWidgetItem(self.properties, [tr_text(name), value])
                     item.setToolTip(1, "{} · {}".format(value, tr_text(SOURCES.get(source, source))) if source else value)
@@ -2534,9 +2542,12 @@ class Studio(W.QMainWindow):
             self.export_location.setCursorPosition(0)
         self.export_location.setToolTip(location_text)
         if self.export_counts is not None:
-            count, fields = self.export_counts
+            count, profile, fields = self.export_counts
             relative = next(iter(self.export_files))
-            kind = tr_text("Tam katalog") if fields is None else tr_text("Seçili alan çıktısı · {} alan").format(fields)
+            kinds = {"core": tr_text("Temel alanlar · {} alan").format(fields),
+                     "all": tr_text("Tam katalog"),
+                     "selected": tr_text("Seçili alan çıktısı · {} alan").format(fields)}
+            kind = kinds[profile]
             self.export_summary.setText(tr_text("{} bileşen · {} · {}").format(count, kind, relative.name))
         if self.saved_objects_path is not None:
             message = tr_text("Dosya kaydedildi.")
@@ -2545,7 +2556,9 @@ class Studio(W.QMainWindow):
         elif self.export_files:
             message = tr_text("Önizleme hazır. Dosyayı yazmak için kayıt klasörünü seçin.")
         elif self.field_mode.currentData() == "selected":
-            message = tr_text("Alan seçimi bir veri modülü üretir. Kataloğu yeniden açabilmek için Tüm alanlar seçeneğini kullanın.")
+            message = tr_text("Alan seçimi bir veri modülü üretir. Yeniden açılabilecek katalog için Temel alanlar veya Tüm alanlar kullanın.")
+        elif self.field_mode.currentData() == "core":
+            message = tr_text("Temel alanlar seçici, kimlik ve güncel durumu içerir. Liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.")
         else:
             message = tr_text("Kapsamı seçin ve Önizle’ye basın.")
         self.export_note.setText(message)
@@ -2578,7 +2591,10 @@ class Studio(W.QMainWindow):
         screen = self.windowHandle().screen() if self.windowHandle() else W.QApplication.primaryScreen()
         available = screen.availableGeometry()
         dialog.resize(min(750, available.width() - 40), min(545, available.height() - 44))
-        picker = FieldPicker(inventory, self.export_field_selection, len(records))
+        selected = self.export_field_selection
+        if selected is None:
+            selected = {path for path in inventory if any(path[:len(field)] == field for field in CORE_FIELDS)}
+        picker = FieldPicker(inventory, selected, len(records))
         dialog.content.addWidget(picker, 1)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
         apply = buttons.button(W.QDialogButtonBox.Ok)
@@ -2607,7 +2623,8 @@ class Studio(W.QMainWindow):
             self.notify(tr_text("Bu kapsamda dışa aktarılacak bileşen bulunamadı."))
             return
         fields = None
-        if self.field_mode.currentData() == "selected":
+        profile = self.field_mode.currentData()
+        if profile == "selected":
             available = field_inventory(records).keys()
             if not (set(self.export_field_selection or ()) & available):
                 if not self.choose_export_fields(records):
@@ -2618,7 +2635,7 @@ class Studio(W.QMainWindow):
             return
         try:
             name = project_name(value)
-            files = objects_file(name, records, fields)
+            files = objects_file(name, records, fields, core=profile == "core")
         except (ValueError, OSError) as error:
             self.report(str(error))
             return
@@ -2630,7 +2647,8 @@ class Studio(W.QMainWindow):
         self.code.setPlainText(self.code_payload)
         self.index_export_objects()
         self.export_files = files
-        self.export_counts = len(records), len(fields) if fields is not None else None
+        field_count = len(CORE_FIELDS) if profile == "core" else len(fields or ())
+        self.export_counts = len(records), profile, field_count
         self.output.setCurrentWidget(self.code)
         self.notify(tr_text("Nesne dosyası önizlemeye hazır."))
         self.controls()

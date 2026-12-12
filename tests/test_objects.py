@@ -4,11 +4,11 @@ import runpy
 import tempfile
 import unittest
 
-from object_studio.catalog import Catalog, key, observed, property_value
+from object_studio.catalog import Catalog, display_role, key, observed, property_value
 from object_studio.capture import normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
-from object_studio.export_fields import field_inventory
+from object_studio.export_fields import CORE_FIELDS, field_inventory
 from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
 
 
@@ -23,6 +23,50 @@ def sample():
 
 
 class ObjectExportTests(unittest.TestCase):
+    def test_core_catalog_keeps_locator_and_control_state_and_reopens(self):
+        record = sample()
+        record["alias"] = "choice"
+        record["role"] = "combobox"
+        record["tab_order"] = [2]
+        record["layout_order"] = [2, 1]
+        record["locator"]["role"] = "combobox"
+        record["identity_candidates"] = [{"field": "AutomationId", "value": "choice",
+                                          "matches_in_window_snapshot": 1}]
+        record["properties"].update(
+            options=property_value(["A", "B"], "supported"),
+            selection=property_value(["B"], "supported"),
+            caption=property_value("Related choice", "supported"),
+            control_variant=property_value("comboboxlist", "supported"))
+        self.assertEqual(display_role(record), "comboboxlist")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = objects_file("core", [record], core=True)
+            Preview(root, files).write()
+            path = root / next(iter(files))
+            document = runpy.run_path(str(path))["OBJECTS"]
+            self.assertEqual(document["profile"], "core")
+            self.assertEqual(len(document["selected_fields"]), len(CORE_FIELDS))
+            self.assertLessEqual(len(CORE_FIELDS), 25)
+            reduced, = load_objects(path).records
+            self.assertEqual(key(reduced), key(record))
+            self.assertEqual(reduced["identity_candidates"], record["identity_candidates"])
+            self.assertEqual(reduced["tab_order"], [2])
+            self.assertNotIn("layout_order", reduced)
+            self.assertEqual(reduced["observation"], {"address": record["observation"]["address"]})
+            self.assertEqual(reduced["properties"]["selection"]["value"], ["B"])
+            self.assertEqual(reduced["properties"]["caption"], record["properties"]["caption"])
+            self.assertNotIn("options", reduced["properties"])
+            self.assertEqual(reduced["properties"]["control_variant"]["value"], "comboboxlist")
+            self.assertEqual(reduced["role"], "combobox")
+
+            neighbor = dict(record, alias="a_neighbor_below", label="A", layout_order=[2, 2])
+            files = objects_file("ordered", [neighbor, record], core=True)
+            Preview(root, files).write()
+            ordered_path = root / next(iter(files))
+            ordered = load_objects(ordered_path).records
+            self.assertEqual([row["alias"] for row in ordered], ["choice", "a_neighbor_below"])
+            self.assertEqual(files, objects_file("ordered", ordered, core=True))
+
     def test_selective_objects_keep_property_cells_and_exclude_unselected_data(self):
         first, second = sample(), sample()
         first["alias"] = "original_name"

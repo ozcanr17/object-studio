@@ -1,6 +1,14 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Temel alanlar": "Core fields",
+    "Temel alanlar · {} alan": "Core fields · {} fields",
+    "Temel alanlar seçici, kimlik ve güncel durumu içerir. Liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.":
+        "Core fields include the locator, identity and current state. Use All fields or Select fields for complete option lists.",
+    "Alan seçimi bir veri modülü üretir. Yeniden açılabilecek katalog için Temel alanlar veya Tüm alanlar kullanın.":
+        "Selective export produces a data module. Use Core or All fields for a catalog you can reopen.",
+    "Kaydırılabilir açılır liste": "Scrollable combo box",
+    "Bileşen alt türü": "Control subtype",
     "Kodu Kopyala": "Copy Code",
     "Kayıt Klasörünü Aç": "Open Saved Folder",
     "Kaydedilen nesne dosyasının bulunduğu klasörü açın.": "Open the folder containing the saved object file.",
@@ -28,7 +36,6 @@ ENGLISH = {
     "{} / {} alan seçili": "{} / {} fields selected",
     "Sayı, alanın kapsamda kaç bileşende bulunduğunu gösterir.": "The count shows how many components in the scope contain this field.",
     "Seçili alan çıktısı · {} alan": "Selected-field output · {} fields",
-    "Alan seçimi bir veri modülü üretir. Kataloğu yeniden açabilmek için Tüm alanlar seçeneğini kullanın.": "Selective export produces a data module. Use All fields to create a catalog you can reopen.",
     "Katalog etiketi": "Catalog label",
     "Gözlem zamanı": "Observation time",
     "Eşleşme belirsizliği": "Match ambiguity",

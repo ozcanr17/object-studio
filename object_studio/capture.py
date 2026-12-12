@@ -256,6 +256,10 @@ def apply_collection_data(item, fixture):
         props["options"] = property_value(names, "supported", MODEL_SOURCE)
         props["selection"] = property_value([names[i] for i in selected], "supported", MODEL_SOURCE)
         props["options_coverage"] = property_value("complete", "supported", MODEL_SOURCE)
+        if item["role"] == "combobox" and content.get("scrollable_popup") is True:
+            props["control_variant"] = property_value("comboboxlist", "supported", MODEL_SOURCE)
+    elif kind == "os-combobox-scrollable" and fixture == "swing" and item["role"] == "combobox" and content is True:
+        props["control_variant"] = property_value("comboboxlist", "supported", MODEL_SOURCE)
     elif kind == "os-table" and fixture == "qt" and item["role"] == "table":
         if not isinstance(content, dict):
             return

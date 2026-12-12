@@ -6,7 +6,11 @@ Her bileşen, sol kenardan başlayan bir `python_adi = {...}` atamasıdır. Alan
 
 Büyük kataloglar, Jython’un derleme sınırına uymak için girintili veriyi okunabilir metin parçalarında taşır. Dosya içe aktarıldığında `_OBJECT_DATA` bu parçaları sözlüklere dönüştürür. Object Studio yeniden açarken parçaları yine AST üzerinden veri olarak ayrıştırır.
 
-**Alanları seç** çıktısında `format` değeri `object-studio-field-selection` olur. Örneğin `selected_fields=[["label"], ["properties", "options"]]` kapsamındaki kayıt `{"label": ..., "properties": {"options": ...}}` biçimindedir. Yol bölümleri ayrı saklanır. Bu sayede nokta içeren sağlayıcı anahtarlarının özgün adları korunur. Alan bir bileşende yoksa sözlüğe eklenmez. Seçilen özelliklerde bildirilen `status`, `source` ve varsa `value` birlikte korunur. Python adı seçilmezse değişkenler `component_001` gibi sıralı adlar alır. Bu dosya veri tüketicileri içindir. Object Studio’da katalog olarak geri açılacak dosya için **Tüm alanlar** kullanılır.
+**Temel alanlar** varsayılan katalog profilidir. `profile: "core"` ve `selected_fields` ile işaretlenir. 25 alan veya alan grubu, özgün etiketi ve Python adını, pencere ve sekme kapsamını ve sırasını, teknik seçiciyi, kimlik adaylarını, anlık adresi, değer ve seçim durumunu taşır. Etkinlik, görünürlük, salt okunurluk, ilişkili etiket ve bileşen alt türü de dahildir. Satırlar gözlenen ekran sırasıyla saklanır. Erişim sağlayıcısının tanımlamadığı alanlar için kimlik uydurulmaz. Pencere gözleminde tekil bir adayın yeniden başlatmada aynı kalacağı garanti edilmez.
+
+Temel çıktı tam seçenek, hücre veya ham sağlayıcı listesini içermez. Canlı okuma ve seçim, kaydı yeniden eşleyip güncel değerleri alır. **Tüm alanlar** bu koleksiyonları da kapsar. Her iki profil de Object Studio’da katalog olarak açılır. Kataloğa seçim ve sıralama için gerekli yerel alanlar korunur. Bilinen kaydırılabilir açılır liste, `properties.control_variant.value = "comboboxlist"` olarak görünür ve teknik seçicideki `role = "combobox"` sabit kalır.
+
+**Alanları seç** çıktısında `format` değeri `object-studio-field-selection` olur. Örneğin `selected_fields=[["label"], ["properties", "options"]]` kapsamındaki kayıt `{"label": ..., "properties": {"options": ...}}` biçimindedir. Yol bölümleri ayrı saklanır. Alan bir bileşende yoksa sözlüğe eklenmez. Seçilen özelliklerde `status`, `source` ve varsa `value` birlikte korunur. Python adı seçilmezse değişkenler `component_001` gibi sıralı adlar alır. Bu modül veri tüketicileri içindir.
 
 | Alan | Anlamı |
 |---|---|

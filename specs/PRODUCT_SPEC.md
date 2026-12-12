@@ -17,7 +17,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 - Ayarlar desteklenen yazı tipini, ağırlığı ve boyutu saklar. Bileşen ağacı tür sütununu içeriği kadar genişletir. Sağ üstte yalnızca seçili bileşen için kullanılabilir işlemler ikon ve metinle görünür. **Oku** komutunun sonucu sağ panelde gösterilir.
 - Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Kaynak etiketi ve teknik seçici ayrı kalır. Etiket ilişkisi sağlayıcı bağına veya aynı kapsayıcıdaki tekil bitişik çifte dayanır. Göster, açık örnek pencerede doğrulanan tekil ve görünür bileşeni ayarlanabilir süreyle sarı çerçeveyle vurgular.
 - Seçenekler sekmesinde okunan değerler aranabilir. İşlem uygulamak için açılan seçim listesi en çok on satır gösterir. Kalan seçeneklere tekerlek, dikey kaydırma çubuğu veya klavyeyle ulaşılır.
-- Seçim, pencere veya tüm katalog `<proje>_objects.sikuli/<proje>_objects.py` içinde veri olarak yazılır. Her bileşen sol kenardan başlayan ayrı bir Python atamasıdır. Alanlar ve uzun listeler okunabilir, girintili satırlara ayrılır. `OBJECTS` bu atamaları listeler. Sağlayıcının gözlenen alanları, hiyerarşi yolu ve anlık adres bilgisi ortak kayıtla birlikte korunur. Dışa aktarma önizleme, diff ve onay üzerinden ilerler. Önizlemede bileşene atlanabilir. Kayıt sonrası tam dosya yolu ve klasör açma denetimi gösterilir.
+- Seçim, pencere veya tüm katalog `<proje>_objects.sikuli/<proje>_objects.py` içinde veri olarak yazılır. Her bileşen sol kenardan başlayan ayrı bir Python atamasıdır. Alanlar ve uzun listeler okunabilir, girintili satırlara ayrılır. `OBJECTS` bu atamaları listeler. Varsayılan Temel alanlar profili kimlik adaylarını, seçiciyi, gözlenen anlık adresi, görsel sıralamayı ve kontrol durumunu saklar. Tam seçenek listeleri, hücreler ve ayrıntılı sağlayıcı değerleri Tüm alanlar veya Alanları seç ile alınabilir. Dışa aktarma önizleme, diff ve onay üzerinden ilerler. Önizlemede bileşene atlanabilir. Kayıt sonrası tam dosya yolu ve klasör açma denetimi gösterilir.
 - İşlem Geçmişi altında geçerli katalog veya kayıtlı bir dosya referans alınabilir. Tekil seçiciler için önceki ve sonraki değerler gösterilir. Referans karşılaştırması JSON kanıtı üretir. Qt geometri örneğinde kaynağı belli renk örnekleri bağımsız bir çizim ölçümüdür.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
@@ -28,7 +28,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 ## 4. Bileşen modeli ve fixture doğrulaması
 | Tür | Gösterilecek bilgiler ve laboratuvar davranışı |
 |---|---|
-| ComboBox | Tam çok kelimeli seçenekler, mevcut seçim, fixture'ın desteklediği seçimler |
+| ComboBox / ComboBoxList | Tam çok kelimeli seçenekler, mevcut seçim, fixture'ın desteklediği seçimler. Kaydırılabilir açılır liste, erişim kanıtı varsa ayrı tür olarak gösterilir. |
 | Textbox/TextArea | Mevcut metin, boş durum, düzenlenebilirlik, fixture içindeki yazma/silme davranışının doğrulanması |
 | Button/Radio/Checkbox/Toggle | enabled, visible, selected (uygunsa), fixture test olayı |
 | Kaydırılabilir liste | Görünen ve desteklenen tüm seçenekler, seçili değer, uzun/çok kelimeli seçenekler |

@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.util.Date;
 import javax.swing.*;
 import javax.swing.border.LineBorder;
+import javax.swing.plaf.basic.BasicComboPopup;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import javax.swing.text.JTextComponent;
@@ -52,6 +53,11 @@ public final class Playground {
             choices[i] = String.format("Örnek %02d · Long multi word inventory option", i + 1);
         }
         options = new JComboBox<>(choices);
+        options.setMaximumRowCount(12);
+        if (options.getUI().getAccessibleChild(options, 0) instanceof BasicComboPopup
+            && options.getItemCount() > options.getMaximumRowCount()) {
+            options.getAccessibleContext().setAccessibleDescription("os-combobox-scrollable:true");
+        }
         list = new JList<>(choices);
         named(tabs, "Settings sections");
         tabs.addTab("General", general());
@@ -454,6 +460,12 @@ public final class Playground {
         ((JRadioButton) controls[4]).doClick();
         require(!standard.isSelected(), "radio");
         toggle.doClick(); require(toggle.isSelected(), "toggle");
+        tabs.setSelectedIndex(2);
+        options.showPopup();
+        BasicComboPopup popup = (BasicComboPopup) options.getUI().getAccessibleChild(options, 0);
+        JScrollBar scrollbar = ((JScrollPane) popup.getComponent(0)).getVerticalScrollBar();
+        require(scrollbar.isVisible() && scrollbar.getVisibleAmount() < scrollbar.getMaximum(), "combo popup scrolling");
+        options.hidePopup();
         options.setSelectedIndex(63);
         require(options.getSelectedItem().equals(choices[63]), "combo");
         list.setSelectedIndex(62); require(selection.getText().equals(choices[62]), "list");

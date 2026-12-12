@@ -23,7 +23,8 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | MOD-04 | Geçici nesne kimliği kalıcı alias olarak kullanılmaz. |
 | EXP-01 | Seçim, pencere ve tüm katalog için önizleme çalışır. |
 | EXP-02 | `<proje>_objects.sikuli/<proje>_objects.py`, Python 2.7 uyumlu bir veri modülüdür. |
-| EXP-07 | Tam dışa aktarma varsayılandır. Seçimli dışa aktarmada arama ve onay kutuları ile seçilen anahtarlar özgün sözlük yapısında yazılır. Alan ipucu arayüz dilinde gösterilir. Eksik alanlı çıktı tam katalog olarak yüklenmez. |
+| EXP-07 | Temel alanlar varsayılandır. Temel ve tam çıktılar yeniden açılır. Seçimli dışa aktarmada arama ve onay kutuları ile seçilen anahtarlar özgün sözlük yapısında yazılır. Alan ipucu arayüz dilinde gösterilir. Seçimli çıktı veri modülüdür. |
+| GUI-06 | Kaydırma davranışı kanıtlanan açılır listeler ayrı bir katalog türü olarak filtrelenebilir. Teknik seçici ve canlı seçim işlemleri uyumlu kalır. |
 | EXP-03 | Eksik alias ve seçici belirsizliği veri modülünde korunur. Aynı ada sahip kayıtlar birbirini silmez. |
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
