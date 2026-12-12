@@ -18,6 +18,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 - Qt ve Swing örneklerinde canlı okuma, metin silme, açık onay kutusu durumları, tarih ve sayı alanları ile sekme açma desteklenir. Kaynak etiketi ve teknik seçici ayrı kalır. Etiket ilişkisi sağlayıcı bağına veya aynı kapsayıcıdaki tekil bitişik çifte dayanır. Göster, açık örnek pencerede doğrulanan tekil ve görünür bileşeni ayarlanabilir süreyle sarı çerçeveyle vurgular.
 - Seçenekler sekmesinde okunan değerler aranabilir. İşlem uygulamak için açılan seçim listesi en çok on satır gösterir. Kalan seçeneklere tekerlek, dikey kaydırma çubuğu veya klavyeyle ulaşılır.
 - Seçim, pencere veya tüm katalog `<proje>_objects.sikuli/<proje>_objects.py` içinde veri olarak yazılır. Her bileşen sol kenardan başlayan ayrı bir Python atamasıdır. `OBJECTS` bu atamaları listeler. Sağlayıcının gözlenen alanları, hiyerarşi yolu ve anlık adres bilgisi ortak kayıtla birlikte korunur. Dışa aktarma önizleme, diff ve onay üzerinden ilerler.
+- İşlem Geçmişi altında geçerli katalog veya kayıtlı bir dosya referans alınabilir. Tekil seçiciler için önceki ve sonraki değerler gösterilir. Referans karşılaştırması JSON kanıtı üretir. Qt geometri örneğinde kaynağı belli renk örnekleri bağımsız bir çizim ölçümüdür.
 
 ## 3. Capture akışları (yalnızca sentetik fixture)
 - Pick Element, açık fixture’da tıklanan bileşeni ilk seferde kataloğa ekler. Aynı teknik seçiciyle daha önce eklenen kayıt seçilir. Kapsam dışı pencereye geçilirse yakalama durur.

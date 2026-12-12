@@ -12,6 +12,8 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 - **Örneği Aç** ile başlayın. Ctrl+1 tek bileşen, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
 - Sol alttaki düğme ağaç ve tabloyu değiştirir. Tablo ilk açılışta %60, ayrıntılar %40 yer kaplar. Görünümlerin en son ayırıcı konumları ayrı saklanır.
 - Çıktıda her bileşen tek satırlık bir Python değişkenidir. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenlere başvurur. Eski Python ve JSON katalogları güvenli AST veya JSON yükleme yoluyla açılır. [Alanlar ve çakışma davranışı](objects_format.md)
+- **İşlem Geçmişi → Karşılaştırma** altında mevcut veya kayıtlı bir kataloğu referans alın. İşlem ve tekrar okuma sonrasında **Karşılaştır** ile farkı inceleyin. Gözlem durumları ile önceki ve sonraki değerler JSON raporuna girer.
+- Qt **Graphics** sekmesindeki **Geometry canvas**, çizim yüzeyinden dört renk değeri sağlar. Daire rengini değiştirip yeniden okuyarak kontrol edin. **Reset Shapes** başlangıç görüntüsünü geri getirir. Panel içindeki şekiller ayrı erişilebilirlik düğümleri değildir.
 
 ## Doğrulama
 
@@ -19,8 +21,9 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 |---|---|
 | Windows Qt ve Swing gerçek masaüstü | PASS. Tarama ve seçim, tablo ayırıcı oranı ve kayıt, dil değiştirme, canlı işlemler, 64 seçenek, tam tablo, vurgu ve 84 bileşenli dışa aktarım ve geri açma. [GUI günlüğü](../.evidence/windows-bilingual-awt.log) · [İngilizce Inspector](../.evidence/windows-inspector-english.png) |
 | Windows standart AWT | PASS. Proje içi JDK 11 ile sentetik AWT penceresi Java Access Bridge üzerinden keşfedildi. `Name` alanından `Sample` okundu. `Choice` seçenekleri ve Canvas içindeki çizim bu gözlemde desteklenmedi. [AWT ekranı](../.evidence/windows-inspector-awt.png) |
-| Windows %150 | PASS. Ana pencere ve iki panelli yerleşim, Qt yüksek DPI ortamında açıldı. [Ölçek günlüğü](../.evidence/windows-bilingual-150.log) |
-| Python ve katalog | CPython 3.6.8, 3.11.7 ve Ubuntu WSL’de 15 birim test geçti. Eski biçim, yinelenen değişken ve ifade reddi sınandı. 84 atama CPython 2.7 ve Jython ile doğrudan okundu ve `OBJECTS` indeksindeki kimliklerle karşılaştırıldı. |
+| Katalog ve çizim farkı | PASS. Gerçek Qt fixture’ında dondurulan referansa göre daire rengi `#2c63cf` → `#ee923e` tek kaynak farkı olarak bulundu. Sıfırlama ve yeniden okuma başlangıç rengini doğruladı. JSON raporu kopyalandı. 84 bileşenli kayıt tekrar açıldı ve kendisiyle karşılaştırıldığında sıfır fark verdi. [Masaüstü günlüğü](../.evidence/windows-catalog-comparison.log) · [Önce ve sonra](../.evidence/windows-fixture-comparison.png) |
+| Windows %150 | PASS. Ana pencere, yardım ve karşılaştırma paneli Qt yüksek DPI ortamında açıldı. [Ölçek günlüğü](../.evidence/windows-catalog-comparison-150.log) · [Koyu tema](../.evidence/windows-comparison-150.png) |
+| Python ve katalog | CPython 3.6.8, 3.11.7 ve Ubuntu WSL’de 18 birim test geçti. Eski biçim, yinelenen değişken, ifade reddi, belirsiz eşleşme ve yanlış türdeki değer farkı sınandı. Önceki doğrulamada 84 atama CPython 2.7 ve Jython ile doğrudan okundu ve `OBJECTS` indeksindeki kimliklerle karşılaştırıldı. |
 | Ekran görüntüsü gerektirmeyen betik | CPython 2.7 ve SikuliX Jython 2.7.2 ile gerçek Qt ve Swing örneklerinde metin yazma, okuma, aktarma, silme, onay durumu, liste, sekme, tablo hücresi ve ekran sınırı doğrulandı. [CPython](../.evidence/windows-fixture-operations-27.log) · [Jython](../.evidence/windows-fixture-operations-jython.log) |
 | Çevrimdışı paketler | Windows paketindeki `start.bat` gerçek pencereyi açtı. Paket içi çalışma ortamıyla Qt metin yazma ve okuma çalıştı. Linux paketi Ubuntu WSL X11’de açıldı ve 84 kayıt okudu. Hedef RHEL 8.10 ve CentOS grafik oturumlarında AT-SPI doğrulanmadı. [Windows](../.evidence/windows-bilingual-package.log) · [Linux](../.evidence/linux-bilingual-package.log) |
 

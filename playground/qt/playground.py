@@ -18,6 +18,8 @@ def tag(widget, title):
 
 
 class Geometry(W.QWidget):
+    changed = C.pyqtSignal()
+
     def __init__(self):
         super().__init__()
         tag(self, "Geometry canvas")
@@ -39,10 +41,24 @@ class Geometry(W.QWidget):
     def mousePressEvent(self, event):
         self.alternate = not self.alternate
         self.update()
+        self.changed.emit()
 
     def reset(self):
         self.alternate = False
         self.update()
+        self.changed.emit()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.changed.emit()
+
+    def pixel_samples(self):
+        image = G.QImage(self.size(), G.QImage.Format_ARGB32)
+        image.fill(C.Qt.transparent)
+        self.render(image)
+        samples = (("Background", 15, 15), ("Circle", 81, 89),
+                   ("Square", 201, 89), ("Triangle", 322, 88))
+        return {name: image.pixelColor(x, y).name() for name, x, y in samples}
 
 
 class Playground(W.QWidget):
@@ -151,6 +167,7 @@ class Playground(W.QWidget):
         self.tabs.currentChanged.connect(self.tab_changed)
         graphics = self.forms["Graphics"]
         self.canvas = Geometry()
+        self.canvas.changed.connect(self.describe_canvas)
         graphics.addRow(self.canvas)
         self.button(graphics, "Reset Shapes", self.canvas.reset)
         self.reset()
@@ -285,6 +302,13 @@ class Playground(W.QWidget):
             return
         self.inspector_data["Font Size"] = "os-value:" + json.dumps(self.font.value())
         self.inspector_data["Delivery Date"] = "os-value:" + json.dumps(self.delivery.date().toString("yyyy-MM-dd"))
+        self.publish_inspector_data()
+
+    def describe_canvas(self):
+        if not self.inspector_path or not self.canvas.isVisible():
+            return
+        samples = self.canvas.pixel_samples()
+        self.inspector_data[self.canvas.accessibleName()] = "os-canvas:" + json.dumps(samples)
         self.publish_inspector_data()
 
     def publish_inspector_data(self):

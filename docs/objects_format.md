@@ -21,6 +21,8 @@ Her bileşen, sol kenardan başlayan tek bir `python_adi = {...}` atamasıdır. 
 
 `status` ile `value` birlikte değerlendirilir. `supported` durumunda boş metin, boş liste ve `False` geçerli değerlerdir. `unsupported` sağlayıcının alanı sunmadığını, `unavailable` okumanın tamamlanamadığını ve `unknown` bilginin doğrulanamadığını belirtir. Eski kayıtlarda veya farklı sağlayıcılarda bazı anahtarlar bulunmayabilir.
 
+Qt geometri örneğindeki `properties.rendered_colors`, çizim yüzeyinin kendisinden örneklenen dört renk değerini ve ayrı kaynak bilgisini taşır. Şekiller bu veriyle erişilebilirlik düğümüne dönüşmez. Geçmiş bir kayıttaki renklerin o anda uygulanıp uygulanmadığını anlamak için görünür örneği tekrar okuyun.
+
 Desteklenen `#RRGGBB` renklerde `foreground_family`, `background_family` ve `border_family` alanları, rengin yaklaşık Türkçe adını taşır. Hex değer ve özgün kaynağı kendi alanında durur. Renk ailesi görsel sınıflandırmadır. Etkinlik veya Apply durumu kendi kanıt alanlarından okunur.
 
 Ağaç yolu, PID, pencere tutamacı, çalışma kimliği ve koordinatlar anlık teşhis verileridir. Tüketici pencere, sekme, grup ve rolü karşılaştırmalı, eşleşme tekilse kullanmalıdır. Kimlik adaylarını yeniden açılan örnek oturumlarında ölçün. Anlık tekil eşleşme, oturumlar arasında kararlılık kanıtı sağlamaz. Sağlayıcı ilişkisi varsa `caption_method` bunu belirtir. Yakınlık çıkarımı aynı kapsayıcıdaki tek bir alan çiftiyle sınırlıdır.

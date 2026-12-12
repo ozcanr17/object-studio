@@ -1,6 +1,7 @@
 """A real Windows desktop smoke test using only the harness fixtures."""
 import ctypes
 from ctypes import wintypes
+import json
 import os
 from pathlib import Path
 import sys
@@ -282,6 +283,11 @@ def main():
             assert studio.size().width() <= screen.availableGeometry().width()
             assert studio.size().height() <= screen.availableGeometry().height()
             capture_image(studio, evidence, "windows-table-150.png")
+            switch_page(studio, studio.history_page)
+            studio.history.setCurrentWidget(studio.compare_table.parentWidget())
+            assert studio.compare_values["before"].isVisible() and studio.compare_values["after"].isVisible()
+            assert studio.reference_open.isVisible() and not studio.compare_button.isEnabled()
+            capture_image(studio, evidence, "windows-comparison-150.png")
             studio.close()
             print("PASS GUI-02 · real window at 150% Qt scaling, readable table controls and Turkish help")
             return
@@ -561,6 +567,46 @@ def main():
                        any(row["role"] == "canvas" for row in studio.catalog.records))
             canvas = next(row for row in studio.catalog.records if row["role"] == "canvas")
             assert canvas["properties"]["shapes"]["status"] == "unsupported"
+            assert canvas["properties"]["rendered_colors"]["value"]["Circle"] == "#2c63cf"
+            show_studio(studio)
+            click(studio.live_button)
+            wait_until(lambda: studio.job is None)
+            switch_page(studio, studio.history_page)
+            studio.history.setCurrentWidget(studio.compare_table.parentWidget())
+            click(studio.reference_take)
+            click(studio.compare_button)
+            assert studio.comparison["changes"] == []
+            raw, _ = platform.snapshot(qt, title, Event())
+            canvas_role, = [row["role"] for row in raw if row["label"] == "Geometry canvas"]
+            native_click(qt, title, ("Geometry canvas", canvas_role))
+            studio.run_scan(title)
+            wait_until(lambda: studio.job is None)
+            show_studio(studio)
+            click(studio.compare_button)
+            changes = studio.comparison["changes"]
+            index, = [index for index, change in enumerate(changes)
+                      if change.get("field") == "rendered_colors"
+                      and change["locator"]["accessible_name"] == "Geometry canvas"]
+            assert changes[index]["before"]["value"]["Circle"] == "#2c63cf"
+            assert changes[index]["after"]["value"]["Circle"] == "#ee923e"
+            studio.compare_table.setCurrentCell(index, 0)
+            assert "#2c63cf" in studio.compare_values["before"].toPlainText()
+            assert "#ee923e" in studio.compare_values["after"].toPlainText()
+            assert studio.compare_table.item(index, 1).text() == "Geometry canvas"
+            click(studio.compare_copy)
+            report = json.loads(W.QApplication.clipboard().text())
+            assert report["changes"] == changes
+            assert report["current"]["count"] == len(studio.catalog.records)
+            capture_image(studio, evidence, "windows-fixture-comparison.png")
+            print("PASS native canvas pixel samples · captured reference, observed color change and copied JSON report")
+            switch_page(studio, studio.components_page)
+            apply_action(studio, component(studio, "Reset Shapes", "button", "Graphics"), "click")
+            canvas = component(studio, "Geometry canvas", "canvas", "Graphics")
+            assert canvas["properties"]["rendered_colors"]["value"]["Circle"] == "#2c63cf"
+            apply_action(studio, canvas, "read")
+            assert "#2c63cf" in studio.action_feedback.text()
+            show_studio(studio)
+            click(studio.live_button)
             native_click(qt, title, ("Advanced", "TabItem"))
             wait_until(lambda: studio.live and
                        len([row for row in studio.catalog.records if row["tab"] == "Advanced"
@@ -817,6 +863,14 @@ def main():
                     click(offline.open_button)
                 assert offline.session is None and offline.table.rowCount() == len(offline.catalog.records) > 0
                 assert offline.navigation.isVisible() and offline.details.isVisible()
+                switch_page(offline, offline.history_page)
+                offline.history.setCurrentWidget(offline.compare_table.parentWidget())
+                with patch.object(offline, "open_catalog_path", return_value=str(catalog_file)):
+                    click(offline.reference_open)
+                click(offline.compare_button)
+                assert offline.comparison["reference"]["file"] == catalog_file.name
+                assert offline.comparison["changes"] == []
+                switch_page(offline, offline.components_page)
                 print("PASS Turkish workflow · saved catalog browsable without a running fixture")
                 offline.select_key(key(exported[0]))
                 component_label = offline.active_record["label"]
@@ -836,6 +890,8 @@ def main():
                 assert offline.active_record["label"] == component_label
                 assert offline.view_button.text() == "Table View"
                 assert "Keyboard shortcuts" in offline.help_text.toPlainText()
+                assert offline.history.tabText(2) == "Comparison"
+                assert offline.comparison["reference"]["file"] == catalog_file.name
                 capture_image(offline, evidence, "windows-inspector-english.png")
                 offline.switch_language("tr")
                 assert offline.pages.tabText(0) == "Bileşenler"

@@ -14,6 +14,7 @@ from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
 from .catalog import COLORS, Catalog, FIXTURE_TABS, display_tab, key, scope_title, valid_alias
+from .comparison import compare
 from .export import Preview
 from .i18n import set_language, translate as tr_text
 from .objects import load_objects, objects_file, project_name
@@ -464,6 +465,9 @@ class Studio(W.QMainWindow):
         self.resize(1280, 720)
         self.setMinimumSize(960, 570)
         self.catalog = Catalog()
+        self.reference_catalog = None
+        self.reference_name = ""
+        self.comparison = None
         self.session = None
         self.active_title = None
         self.job = None
@@ -965,8 +969,121 @@ class Studio(W.QMainWindow):
         self.validation.setPlaceholderText(tr_text("Tarama uyarıları ve canlı tarama değişiklikleri burada görünür."))
         self.history.addTab(self.log, tr_text("İşlemler"))
         self.history.addTab(self.validation, tr_text("Uyarılar ve Değişiklikler"))
+        self.history.addTab(self.build_comparison(), tr_text("Karşılaştırma"))
         layout.addWidget(self.history)
         return frame
+
+    def build_comparison(self):
+        page = W.QWidget()
+        layout = W.QVBoxLayout(page)
+        toolbar = W.QHBoxLayout()
+        self.reference_take = button(tr_text("Referans Al"), self.take_reference,
+                                     tr_text("Geçerli kataloğun bir kopyasını karşılaştırma için saklayın."))
+        self.reference_open = button(tr_text("Referans Aç…"), self.open_reference)
+        self.compare_button = button(tr_text("Karşılaştır"), self.compare_catalogs, primary=True)
+        self.compare_copy = button(tr_text("JSON Raporu Kopyala"), self.copy_comparison)
+        for control in (self.reference_take, self.reference_open, self.compare_button, self.compare_copy):
+            toolbar.addWidget(control)
+        toolbar.addStretch()
+        layout.addLayout(toolbar)
+        self.compare_status = label("", "muted")
+        self.compare_status.setWordWrap(True)
+        layout.addWidget(self.compare_status)
+        self.compare_table = W.QTableWidget(0, 4)
+        self.compare_table.setAccessibleName(tr_text("Katalog karşılaştırma sonuçları"))
+        self.compare_table.setHorizontalHeaderLabels([tr_text(text) for text in ("Pencere", "Etiket", "Özellik", "Durum")])
+        self.compare_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        self.compare_table.verticalHeader().hide()
+        self.compare_table.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        self.compare_table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        self.compare_table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        self.compare_table.currentCellChanged.connect(self.show_comparison_detail)
+        layout.addWidget(self.compare_table, 3)
+        details = W.QHBoxLayout()
+        self.compare_values = {}
+        for field, title in (("before", "Önce"), ("after", "Sonra")):
+            side = W.QVBoxLayout()
+            side.addWidget(label(tr_text(title), "muted"))
+            view = editor()
+            view.setAccessibleName(tr_text(title))
+            view.setPlaceholderText(tr_text("Ayrıntılar için bir satır seçin."))
+            side.addWidget(view)
+            details.addLayout(side, 1)
+            self.compare_values[field] = view
+        layout.addLayout(details, 2)
+        self.render_comparison()
+        return page
+
+    def set_reference(self, catalog, name=""):
+        self.reference_catalog = catalog
+        self.reference_name = name
+        self.comparison = None
+        self.render_comparison()
+        self.controls()
+
+    def take_reference(self):
+        self.set_reference(Catalog(self.catalog.records))
+
+    def open_reference(self):
+        path = self.open_catalog_path()
+        if path:
+            try:
+                self.set_reference(load_objects(Path(path)), Path(path).name)
+            except (ValueError, OSError) as error:
+                self.report(str(error))
+
+    def compare_catalogs(self):
+        reference, current = self.reference_catalog.records, self.catalog.records
+        self.comparison = {"format": "object-studio-comparison", "schema": 1,
+                           "reference": {"file": self.reference_name or None, "count": len(reference)},
+                           "current": {"count": len(current)}, "changes": compare(reference, current)}
+        self.render_comparison()
+        self.controls()
+
+    def render_comparison(self):
+        self.compare_table.setRowCount(0)
+        for view in self.compare_values.values():
+            view.clear()
+        if self.reference_catalog is None:
+            self.compare_status.setText(tr_text("Karşılaştırmak için bir referans alın veya kayıtlı bir katalog açın."))
+            return
+        reference = self.reference_name or tr_text("Oturumda alınan katalog")
+        summary = tr_text("Referans · {} · {} kayıt").format(reference, len(self.reference_catalog.records))
+        if self.comparison is None:
+            self.compare_status.setText(summary)
+            return
+        changes = self.comparison["changes"]
+        self.compare_status.setText(summary + "  |  " + tr_text("Son karşılaştırma · {} fark").format(len(changes)))
+        self.compare_table.setRowCount(len(changes))
+        kinds = {"added": "Yeni kayıtta var", "missing": "Yeni kayıtta yok",
+                 "ambiguous": "Eşleşme belirsiz", "property": "Değişti"}
+        for row, change in enumerate(changes):
+            locator = change["locator"]
+            scope = " › ".join(filter(None, (capture.SUFFIX.get(locator.get("fixture")),
+                                             locator.get("window"), locator.get("tab"), locator.get("panel"))))
+            name = locator.get("accessible_name") or tr_text("(etiketsiz)")
+            field = change.get("field", "")
+            values = (scope, name, tr_text(FIELDS.get(field, field)) if field else "—",
+                      tr_text(kinds[change["kind"]]))
+            for column, text in enumerate(values):
+                item = W.QTableWidgetItem(text)
+                item.setToolTip(text)
+                self.compare_table.setItem(row, column, item)
+        if changes:
+            self.compare_table.setCurrentCell(0, 0)
+
+    def show_comparison_detail(self, row, *args):
+        if self.comparison is None or not 0 <= row < len(self.comparison["changes"]):
+            for view in self.compare_values.values():
+                view.clear()
+            return
+        change = self.comparison["changes"][row]
+        for field, view in self.compare_values.items():
+            view.setPlainText(json.dumps(change[field], ensure_ascii=False, indent=2))
+
+    def copy_comparison(self):
+        W.QApplication.clipboard().setText(json.dumps(self.comparison, ensure_ascii=False, indent=2))
+        self.notify(tr_text("Karşılaştırma raporu panoya kopyalandı."))
 
     def build_help(self):
         frame, layout = panel()
@@ -1336,6 +1453,10 @@ class Studio(W.QMainWindow):
         self.copy_button.setEnabled(editing and bool(self.code_payload))
         self.destination_button.setEnabled(editing and self.export_files is not None)
         self.write_button.setEnabled(editing and self.preview is not None)
+        self.reference_take.setEnabled(editing and not busy and bool(self.catalog.records))
+        self.reference_open.setEnabled(editing and not busy)
+        self.compare_button.setEnabled(editing and not busy and self.reference_catalog is not None)
+        self.compare_copy.setEnabled(self.comparison is not None)
         self.update_counts()
 
     def update_counts(self):
@@ -1920,6 +2041,14 @@ class Studio(W.QMainWindow):
                     source = props[field].get("source", "")
                     item = W.QTreeWidgetItem(self.properties, [tr_text(name), value])
                     item.setToolTip(1, "{} · {}".format(value, tr_text(SOURCES.get(source, source))) if source else value)
+                    samples = props[field].get("value") if field == "rendered_colors" else None
+                    if isinstance(samples, dict) and props[field]["status"] == "supported":
+                        for sample, hex_color in sorted(samples.items()):
+                            if isinstance(hex_color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", hex_color):
+                                color_item = W.QTreeWidgetItem(item, [sample, hex_color])
+                                swatch = G.QPixmap(12, 12)
+                                swatch.fill(G.QColor(hex_color))
+                                color_item.setIcon(1, G.QIcon(swatch))
                     family = props.get(field + "_family", {}) if field in COLORS else {}
                     if family.get("status") == "supported" and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
                         swatch = G.QPixmap(12, 12)
@@ -2058,6 +2187,10 @@ class Studio(W.QMainWindow):
             return tr_text("Okunabilir değer bulunamadı.")
         props = record["properties"]
         role = record["role"]
+        colors = props.get("rendered_colors", {})
+        if role == "canvas" and colors.get("status") == "supported":
+            message = tr_text("Çizimden okunan renkler · ") + property_text(colors)
+            return message if summary else tr_text("Okundu · ") + message
         selected = props.get("selected", {})
         if role in ("checkbox", "radio", "toggle") and selected.get("status") == "supported":
             if role == "checkbox":

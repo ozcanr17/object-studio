@@ -27,6 +27,12 @@ Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanında
 
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
+## Bir değişikliği doğrulayın
+
+**İşlem Geçmişi → Karşılaştırma** sekmesinde **Referans Al** ile mevcut kataloğu dondurun veya **Referans Aç…** ile daha önce dışa aktardığınız kataloğu açın. Örnekteki işlemi yapıp yeni durumu tekrar okuyun, ardından **Karşılaştır**’a basın. Önceki ve sonraki değerleri bir sonuç satırından inceleyebilir, kanıtı JSON olarak kopyalayabilirsiniz. Karşılaştırma tüm katalog üzerinde çalışır. Son katalogda bulunmayan bir kayıt keşif kapsamı değiştiğinde de görülebilir.
+
+Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, çizimden örneklenen dört renk değerini gösterir. Daire rengini değiştirmek için geometri yüzeyine tıklayın. **Reset Shapes** başlangıç rengini geri getirir. Bu ölçüm proje içindeki çizim yüzeyinin kendi piksel örneklerini kullanır. Çizilen şekiller erişilebilirlik ağacında bağımsız nesneler olarak sunulmaz.
+
 ## Nesne dosyası
 
 Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen ayrı bir `python_adi = {...}` satırıdır ve dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, Python adı, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir. Alanların kapsamı sağlayıcıya ve bileşene bağlıdır.

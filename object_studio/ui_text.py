@@ -34,6 +34,7 @@ SOURCES = {
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
     "No accessible color value": "Erişilebilirlik kaynağı renk değeri sunmadı.",
     "Approximate sRGB color family": "Yaklaşık sRGB renk ailesi",
+    "Rendered fixture canvas": "Örnek çizim yüzeyinden okundu",
     "Painted shapes have no accessible nodes": "Çizilen şekiller ayrı bileşen olarak okunamıyor.",
     "Accumulated accessibility observations": "Tarama sırasında gözlemlenen seçenekler",
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
@@ -44,6 +45,7 @@ FIELDS = {
     "columns": "Sütun sayısı", "foreground": "Ön plan rengi", "background": "Arka plan rengi",
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",
+    "availability": "Gözlem durumu", "rendered_colors": "Çizimden okunan renkler",
     "border": "Kenarlık", "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
@@ -188,6 +190,13 @@ dosyasını oluşturur. Her bileşen bir Python değişkenine tek satırda atan�
 bu değişkenleri bir katalogda toplar. <b>Katalog Aç</b> (Ctrl+O) ile daha sonra örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
 
+<h3>7. Değişikliği bir referansla karşılaştırın</h3>
+<p><b>İşlem Geçmişi → Karşılaştırma</b> altında <b>Referans Al</b>’ı kullanın veya
+önceden kaydedilmiş bir kataloğu <b>Referans Aç…</b> ile seçin. Örnekte değişiklik yapıp
+yeni durumu tarayın. <b>Karşılaştır</b>’a basınca önceki ve sonraki değerleri görebilirsiniz.
+Qt <b>Graphics</b> sekmesindeki <b>Geometry canvas</b>, dört renk örneğini çizimin
+kendisinden bildirir. Daire rengini değiştirip farkı incelemek için çizim alanına tıklayın.</p>
+
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
 <p>Object Studio bileşenleri yerel erişilebilirlik ağacından okur. Windows’ta Qt için
 UI Automation, Swing için Java Access Bridge kullanır. Linux’ta bu görev AT-SPI’ye
@@ -251,6 +260,12 @@ the displayed table as CSV or JSON.</p>
 A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
 Each component is assigned to a Python variable. <tt>OBJECTS</tt> indexes those variables.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
+<h3>7. Compare against a reference</h3>
+<p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
+saved catalog with <b>Open Reference…</b>. Change the sample, capture its new state and
+click <b>Compare</b> to review the previous and current values. The Qt sample's
+<b>Geometry canvas</b> under <b>Graphics</b> reports four sampled colors from its rendered
+surface. Click the canvas to change the circle color and compare the new observation.</p>
 <h3>How reads and changes work</h3>
 <p>Windows uses UI Automation for Qt and Java Access Bridge for Swing. Linux uses AT-SPI
 when available. <b>Read</b> refreshes accessibility data. For changes, Object Studio first

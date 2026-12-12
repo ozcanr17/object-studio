@@ -28,6 +28,8 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
 | EXP-06 | Söylenen ve gözlenen sağlayıcı alanları, özgün etiket, etiket ilişkisi, kimlik adayları, seçici, yol, adres ve değerler yeniden açılan katalogda korunur. |
 | GUI-04 | Etiket ilişkisi kaynağıyla saklanır. Göster, açık sentetik penceredeki tekil eşleşmeyi ayarlanabilir süreyle sarı çerçeveyle işaretler. |
+| GUI-05 | Başlangıç kataloğu referans alınabilir veya dosyadan açılabilir. Tekil eşleşen bilinen özelliklerin önceki ve sonraki değerleri görüntülenir ve JSON olarak kopyalanır. |
+| CAP-06 | Qt geometri örneği kendi çizim yüzeyinden renk örnekleri verir. Canlı renk değişikliği ve sıfırlama gözlemlenir. Çizilen şekiller ayrı erişilebilir nesne olarak gösterilmez. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |
 | RUN-01 | Python uygulaması derleme olmadan kaynak koddan başlatılır. |
 | RUN-02 | Çalışma zamanında internet, CDN, harici AI veya telemetri gerektirmez. Kaydedilmiş katalog örnek uygulama açılmadan tabloda incelenebilir. |

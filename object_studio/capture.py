@@ -138,7 +138,7 @@ def record_actions(record, with_tab_navigation=False):
     if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
         return ()
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
-                                for name in ("value", "selected", "selection", "options", "cells")) else ()
+                                for name in ("value", "selected", "selection", "options", "cells", "rendered_colors")) else ()
     if record["fixture"] == "awt":
         return readable
     if props.get("enabled", {}).get("value") is not True:
@@ -581,6 +581,16 @@ def normalize(raw, fixture, window, source):
             if colors:
                 for field, value in zip(("foreground", "background"), colors.groups()):
                     props[field] = property_value(value, "supported", MODEL_SOURCE)
+        if fixture == "qt" and item["role"] == "canvas" and item["tab"] == "Graphics":
+            if props.get("visible", {}).get("value") is True and telemetry.startswith("os-canvas:"):
+                try:
+                    samples = json.loads(telemetry[len("os-canvas:"):])
+                except ValueError:
+                    samples = None
+                if (isinstance(samples, dict) and set(samples) == {"Background", "Circle", "Square", "Triangle"}
+                        and all(isinstance(value, str) and re.fullmatch(r"#[0-9a-f]{6}", value)
+                                for value in samples.values())):
+                    props["rendered_colors"] = property_value(samples, "supported", "Rendered fixture canvas")
         results.append((observed(item, fixture, source), item.get("rect"), item["depth"]))
     verify_apply([record for record, _, _ in results], fixture)
     identity_candidates([record for record, _, _ in results])
@@ -623,12 +633,14 @@ def scan(session, title, cancelled):
         if isinstance(models, dict):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
                         "Inventory List": "list", "Inventory Table": "table",
-                        "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label"}
+                        "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label",
+                        "Geometry canvas": "canvas"}
             matches = {}
             for row in rows:
                 name = row["label"]
-                role = row["role"].lower()
-                if controls.get(name) == ROLES.get(role, role) and isinstance(models.get(name), str):
+                native_role = row["role"].lower()
+                role = "canvas" if name == "Geometry canvas" else ROLES.get(native_role, native_role)
+                if controls.get(name) == role and isinstance(models.get(name), str):
                     matches.setdefault(name, []).append(row)
             for name, candidates in matches.items():
                 if len(candidates) == 1:
