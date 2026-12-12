@@ -9,7 +9,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | LAB-01 | Java 11 Swing fixture derleniyor, başlıyor ve resetleniyor. |
 | LAB-02 | GTK fixture mevcutsa kaynak koddan çalışıyor. |
 | LAB-03 | Java accessibility gerçekten gözlendi veya BLOCKED nedeni açıkça yazıldı. |
-| GUI-01 | Türkçe bileşen tablosu gerçek masaüstünde açılıyor. Açık/koyu tema, arama, tür filtresi, sıralama, Python adı düzenleme, isteğe bağlı ayrıntılar, araç ipuçları ve Yardım çalışıyor. |
+| GUI-01 | Türkçe ve İngilizce nesne ağacı ve tablosu gerçek masaüstünde açılıyor. Koyu tema, arama, tür filtresi, sıralama, Python adı düzenleme, isteğe bağlı ayrıntılar, araç ipuçları ve Yardım çalışıyor. |
 | GUI-02 | 1280x720 ve mümkünse 4K/DPI davranışı doğrulandı; taşma/okunmaz metin yok. |
 | GUI-03 | Uzun capture UI'ı kilitlemiyor; iptal ve hata durumu görünür. |
 | CAP-01 | Yalnızca harness'ın başlattığı fixture seçilebiliyor. |
@@ -67,12 +67,12 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 
 ## Qt ve JavaFX hızlı masaüstü kontrolü
 
-- Ana seçimde Qt ve JavaFX görünür. JavaFX, platform arşivindeki SDK kitaplıkları ve hazır JAR ile çevrimdışı açılır. Yerel JavaFX modeli ile işletim sistemi erişilebilirlik kaynağı ayırt edilir.
+- Bağımsız başlatıcılardan açılan kayıtlı Qt ve JavaFX örnekleri Hedef listesinde görünür. Hızlı tarama seçili pencereyi, derin tarama örnek oturumunun açık pencerelerini gözler. JavaFX, platform arşivindeki SDK kitaplıkları ve hazır JAR ile çevrimdışı açılır. Yerel JavaFX modeli ile işletim sistemi erişilebilirlik kaynağı ayırt edilir.
 - Kısa açılır liste ve kaydırılabilir açılır liste farklı tür adları kullanır. Kaydırılabilir örnekte son seçeneğe doğrudan ulaşılır. Onay kutusu, radyo düğmesi ve iki durumlu anahtar ayrı gösterilir. Kaydırıcı değer alır. Sayı alanına değer girilebilir ve oklarla değiştirilebilir.
 - Apply doğrulaması düzenlenen değer ve uygulanan değeri ayırır. Süre sonunda eşleşme görülmezse zaman aşımı raporlanır.
 - Ana ve iç sekmeler kataloğa kendi Python adlarıyla girer. Kullanıcı hedef örnekte elle sekme değiştirdikten sonra bilinen bir bileşenden işlem isteyebilir. Doğru sekmenin açıldığı ve ilgili seçicinin tekil olduğu doğrulanır.
 - Göster, Qt ve JavaFX örneklerinde ilgili sekmeyi açar ve sarı çerçeveyi örneğin içinde çizer. Kapalı pencere ve belirsiz seçici için başarı bildirilmez.
 - Düz etiket okunur. Anahtarın Boolean durumu, değişen ekran yazısı ve renkleri ayrı alınır. 10–100 doğrulama örneğinde geçersiz girdi, geçerli taslak ve Apply ile kabul edilen girdi renk ve durum olarak ayrılır. Geçersiz girdi son kabul edilen değeri değiştirmez.
 - Pencere kök satırından başlık, son konum, boyut ve bilinen uygulama bilgileri okunur. Ayrıntılardan pencere veya sekme adını değiştirmek otomatik alt adları yeniler ve teknik seçiciyi korur. F1 yardımında desteklenen örnek türlerinin Python adları gösterilir.
-- Kontrol, seçilen okunabilir alanı kullanıcının yazdığı değerle 2 saniyelik varsayılan süre içinde karşılaştırır. Bileşen seçimi beklerken çalışır. İptal ve yeni işlem eski kontrolü durdurur. Sonuç ve geçici uyarılar 5 saniye içinde gizlenir.
+- Kontrol, okunabilir alanı türe uygun girdiyle 2 saniyelik varsayılan süre içinde karşılaştırır. Açık ve kapalı sekme gözlenirken hedefte sekme değiştirilmez. Nesne seçimi beklerken çalışır. İptal ve yeni işlem eski kontrolü durdurur. Sonuç ve geçici uyarılar 5 saniye içinde gizlenir.
 - Düzenleyicide Enter gönderir, Shift+Enter yeni satır ekler. Boş alana tıklamak metin seçimini ve düzenleyici odağını temizler. Pencerenin Python adı otomatik alt adların ortak ön ekidir.

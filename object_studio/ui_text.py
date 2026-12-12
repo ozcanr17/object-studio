@@ -72,8 +72,8 @@ SOURCES = {
 FIELDS = {
     "window_title": "Kaynak pencere başlığı", "window_x": "Sol konum (X)", "window_y": "Üst konum (Y)",
     "window_width": "Pencere genişliği", "window_height": "Pencere yüksekliği",
-    "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
     "pid": "Örnek işlem kimliği (PID)", "window_pid": "Pencere işlem kimliği", "window_id": "Yerel pencere kimliği",
+    "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Nesne ipucu",

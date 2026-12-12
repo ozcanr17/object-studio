@@ -350,8 +350,9 @@ if (( ! session_ok )) || [[ -z "$selected" && "$bundled" == 0 ]]; then
     exit 1
 fi
 
-printf '%s\n' 'Başlatma: bash start.sh' \
-    'Canlı keşfi doğrulamak için Qt → Örneği Aç → Canlı Tarama yolunu izleyin.'
+printf '%s\n' 'Inspector: bash start.sh' \
+    'Ayrı terminalde Qt için bash open-qt.sh, JavaFX için bash open-javafx.sh çalıştırın.' \
+    'Inspector’da Hedef listesinden açık örneği seçip Canlı Tarama’yı başlatın.'
 if (( launch )); then
     exec bash start.sh
 fi

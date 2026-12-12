@@ -1,15 +1,15 @@
 # Object Studio devir notu
 
-Güncel durum 12 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin ayrıntılı test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
+Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
 
 ## Amaç ve kapsam
 
-Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, çevrimdışı çalışabilen bir PyQt5 uygulamasıdır. Windows’ta Qt için UI Automation, Swing ve AWT için Java Access Bridge, Linux’ta AT-SPI kullanır. Qt ve Swing test işlemleri, tekil seçici doğrulaması ve geçici yerel örnek oturumu üzerinden yürür. AWT keşif ve okuma kapsamındadır. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
+Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. İşlemler tekil seçici doğrulaması ve geçici yerel örnek oturumu üzerinden yürür. Swing, AWT ve GTK önceki bağımsız laboratuvarlar olarak depoda durur. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
 ## Kullanım
 
 - Windows’ta `start.bat`, Linux grafik oturumunda `./start.sh`. Çevrimdışı arşivler hazır çalışma ortamı ve derlenmiş Java örnekleri içerir. [Paketler](offline_packages.md)
-- **Örneği Aç** ile başlayın. Ctrl+1 tek nesne, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
+- Örneği Windows’ta `open-qt.bat` veya `open-javafx.bat`, Linux’ta `bash open-qt.sh` veya `bash open-javafx.sh` ile ayrı açın. **Hedef** listesinden seçin. Ctrl+1 tek nesne, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
 - Sol alttaki düğme ağaç ve tabloyu değiştirir. Tablo ilk açılışta %60, ayrıntılar %40 yer kaplar. Görünümlerin en son ayırıcı konumları ayrı saklanır.
 - **Katalog kontrolü** alt çubukta tüm kataloğu, önizlemede seçilen kayıtları kapsar. Uyarılar kayıt başına sayılır. Aynı adı kullanan iki kayıt iki uyarı üretir. **Bileşene Git** arama ve tür filtrelerini temizler. Ad sorununda düzenleyiciyi, seçici çakışmasında teknik seçiciyi açar. Kimliği belirsiz satırlarda canlı işlem ve vurgu devre dışıdır. Denetim kayıtlı gözlemlere dayanır. Eksik gözlemi doğrulamak için ilgili örneği tekrar tarayın.
 - **Ad Öner** eksik katalog etiketi veya geçersiz Python adı için kullanılır. Katalog etiketi özgün erişilebilir etiketten ayrı saklanır. **Göster** açık Qt veya Swing örneğinde gerekli sekme yolunu açar ve bileşeni yeniden doğrulayıp vurgular.
@@ -21,6 +21,15 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 - Qt **Graphics** sekmesindeki **Geometry canvas**, çizim yüzeyinden dört renk değeri sağlar. Daire rengini değiştirip yeniden okuyarak kontrol edin. **Reset Shapes** başlangıç görüntüsünü geri getirir. Panel içindeki şekiller ayrı erişilebilirlik düğümleri değildir.
 
 ## Doğrulama
+
+### Bağımsız hedefler ve türe uygun kontrol
+
+- Üst çubukta **Canlı Tarama**, **Hızlı/Derin**, **Tıklayarak Seç** ve **Hedef** yer alır. Hızlı seçili pencereye odaklanır, Derin aynı kayıtlı örneğin açık ikincil pencerelerini de izler. Sekme açma kullanıcıya aittir. Ağaçta **Nesne** ve **Tür** başlıkları var. Koyu tema ve genişletilmiş F1 rehberi kullanılır.
+- **Kontrol** seçilen alana göre durum seçici, sayı girişi, takvim, seçenek listesi veya görünür tablo sütunlarına göre satır koşulu sunar. Sekme kontrolü hedefte gezinmeden güncel durumu okur. Qt’nin yerel sağlayıcıları açık iç sekme durumunu tutarlı bildirmediği için Qt laboratuvarı doğrudan `QTabWidget` üzerinden açık yolu bildirir. Kaynak, katalogda yerel örnek modeli olarak gösterilir.
+- Birim seçicisi, bildirilen `unit_for` bağına göre `…_<ölçüm>_unit_button` adını alır. Teknik rol, seçenekler ve kullanıcı alias’ı korunur. Bağ gözlenmediyse mevcut adlandırma uygulanır.
+- Windows’ta bağımsız Qt ve JavaFX hedeflerinin keşfi, odaklanması, doğrulanmış HWND ve PID’leri ile normal kapanışı geçti. CentOS 8 X11 UID 0’da ayrı özel AT-SPI oturumlarından Qt okundu, ana ve ikincil pencere ayrı XID ile doğrulandı. JavaFX sentetik model ve odak geçti. Linux JavaFX modelinde yerel pencere kimliği `unknown` kalır. RHEL 8.10 üzerinde bu tur çalıştırılmadı. [Windows](../.evidence/standalone-targets/windows.log) · [CentOS](../.evidence/standalone-targets/centos-close.log)
+- Python 3.6 ve 3.11’de 36’şar birim testi geçti. Windows ve CentOS root masaüstü testlerinde Qt ve JavaFX pencereleriyle durum seçici, sayı girişi, tarih, iç sekme, tablo koşulu, iptal, zaman aşımı ve uygulanmış değer okuması sınandı. 1280×720’de ağaç, pencere ayrıntıları ve kontrol ekran görüntüleri incelendi. CentOS JavaFX kapanırken bir D-Bus uyarısı verdi, koşum başarılı tamamlandı. [Windows](../.evidence/standalone-targets/windows-smoke-final.log) · [CentOS](../.evidence/standalone-targets/centos-smoke.log) · [Sekme kontrolü](../.evidence/standalone-targets/centos-smoke/qt-tab-check.png)
+- Platform arşivlerinin SHA-256 değeri, yeni başlatıcıları, JavaFX JAR’ı, devir notu ve açılabilir örnek kataloğu doğrulandı. Windows arşivinden Qt ve JavaFX açılıp okundu. Arka plandaki paket probunda Windows, öne getirme isteğini reddetti ve Inspector bunu başarı olarak göstermedi. CentOS root’ta Linux arşivinden `setup-linux.sh --check` ve JavaFX masaüstü testi geçti. [Windows paket testi](../.evidence/standalone-targets/windows-package.log) · [CentOS paket testi](../.evidence/standalone-targets/centos-package.log)
 
 ### Birim ilişkisi ve üst çubuk
 

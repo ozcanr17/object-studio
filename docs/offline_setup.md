@@ -34,7 +34,7 @@ bash setup-linux.sh --check
 bash setup-linux.sh --launch
 ```
 
-İlk komut kurulum yapmadan paket ve sistem Python ortamlarında PyQt5, PyGObject ve PyAT-SPI içe aktarımlarını ve oturumun AT-SPI veri yolunu denetler. İkinci komut uygun ortamı seçip uygulamayı açar. Arşivdeki Python 3.11, sistem Python 3.6 paketlerini kendiliğinden görmez. Bir ortamda üç modül de bulunmalıdır. Ardından **Örneği Aç → Canlı Tarama** ile önce Qt örneğini deneyin.
+İlk komut kurulum yapmadan paket ve sistem Python ortamlarında PyQt5, PyGObject ve PyAT-SPI içe aktarımlarını ve oturumun AT-SPI veri yolunu denetler. İkinci komut uygun ortamı seçip uygulamayı açar. Arşivdeki Python 3.11, sistem Python 3.6 paketlerini kendiliğinden görmez. Bir ortamda üç modül de bulunmalıdır. Ayrı bir terminalde `bash open-qt.sh` çalıştırın ve Inspector’da Qt penceresini **Hedef** olarak seçip **Canlı Tarama**’yı başlatın.
 
 Eksik paket varsa hedef dağıtım, sürüm ve mimari için onaylı bir kaynaktan RPM’leri bağımlılıklarıyla birlikte yerel bir klasöre alın. Başlangıç noktası aşağıdaki RPM envanteridir. Paket adları ve modül akışları hedef dağıtımda doğrulanır. Arşivdeki X11 RPM’leri, PyAT-SPI ve PyQt sistem paketlerini tamamlayan bir kurulum seti değildir.
 
@@ -62,7 +62,7 @@ Python modülleri hazırken AT-SPI zaman aşımına uğrarsa grafik oturumundan 
 
 Önce `bash tools/check_environment.sh` ile X11 oturumunu, PyQt5 ve PyAT-SPI içe aktarımlarını, Java 11’i ve RPM sürümlerini ölçün. Python 3.6 için [RPM envanterini](../requirements/linux-rhel8-rpm.txt) hedef dağıtımın onaylı çevrimdışı deposunda çözümleyin. CentOS sürümünü ve türev paket adlarını ayrıca doğrulayın. Swing için yüklenmiş Java–ATK köprüsünü envantere ekleyin.
 
-**Yalnızca Qt örneği açılıyorsa** `bash setup-linux.sh --check` çıktısındaki **Sentetik örneklerin çalışma ortamı** bölümüne bakın ve aşağıdaki JavaFX adımlarını izleyin. Swing, AWT ve GTK kaynakları önceki testler için depoda durur. Uygulama seçicisinde Qt ve JavaFX bulunur.
+**Yalnızca Qt örneği açılıyorsa** `bash setup-linux.sh --check` çıktısındaki **Sentetik örneklerin çalışma ortamı** bölümüne bakın ve aşağıdaki JavaFX adımlarını izleyin. Swing, AWT ve GTK kaynakları önceki testler için depoda durur.
 
 ```bash
 bash tools/check_environment.sh
@@ -98,11 +98,11 @@ bash start.sh
 
 Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı seçer. Yalnız PyQt5 bulunan ortamda Inspector ve JavaFX örnek modeli açılabilir. Qt canlı taraması için eksik çalışma zamanı ayrıca raporlanır. Yerel çalışma ortamı otomatik bulunur. Başka bir dizin kullandıysanız `OBJECT_STUDIO_RUNTIME_DIR` ile arşivdeki `.runtime` klasörünü gösterebilirsiniz. Paylaşılan klasördeki Python değişiklikleri programı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
 
-**Canlı Tarama** Linux’ta Inspector’ın açtığı Qt veya JavaFX örneğinden doğrudan başlar. Qt için **Tıklayarak Seç** ayrı işlemdir. PyAT-SPI denetimi başarılı olduğu halde Qt görünmüyorsa pencereyi masaüstündeki aynı kullanıcı oturumunda yeniden açın ve **Canlı Tarama**’yı tekrar deneyin. **Sentetik örneklerin çalışma ortamı** satırı JavaFX kitaplığı ile Java modülünün yüklenebilirliğini ayrı gösterir.
+**Canlı Tarama** Linux’ta **Hedef** listesinde seçilen kayıtlı Qt veya JavaFX örneğinden başlar. Qt için **Tıklayarak Seç** ayrı işlemdir. Hedef listesi boşsa Inspector ve örneğin aynı kullanıcı, ekran ve kaynak klasöründen açıldığını denetleyin. Pencere listeleniyor ama Qt nesneleri gelmiyorsa `bash setup-linux.sh --check` ile aynı kullanıcıdaki PyAT-SPI ve oturum veri yolunu doğrulayın. **Sentetik örneklerin çalışma ortamı** satırı JavaFX kitaplığı ile Java modülünün yüklenebilirliğini ayrı gösterir.
 
 ### Root veya farklı bir kullanıcıyla açılış
 
-X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Teşhis, işlemin kullanıcı adını ve UID değerini gösterir. Başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında başlatıcı geçici, ayrı bir D-Bus ve AT-SPI oturumu açar. Inspector ve kendi başlattığı örnekler seçilen UID ile çalışır.
+X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Örneği aynı UID ile `bash open-qt.sh` veya `bash open-javafx.sh` ile açın. Teşhis, kullanıcı adını ve UID değerini gösterir. Başlatıcı, başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında geçici bir oturum açar.
 
 Bu yol geçerli `DISPLAY` ve X11 oturumunun yetkilendirmesini kullanır. Oturum değişikliği bunları temizliyorsa yetkili X11 terminalinden başlatın veya hedef kullanıcının kendi grafik oturumunu açın. Wayland’da kullanıcı değiştirildiğinde hedef kullanıcının kendi grafik oturumu gerekir. Ayrı oturum için `dbus-run-session`, `gdbus` ve `at-spi2-core` bulunmalıdır.
 
@@ -110,4 +110,4 @@ Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux 
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 
-Listeden **JavaFX örnek uygulaması → Örneği Aç → Canlı Tarama** ile sentetik örneği başlatın. Kaynak etiketinde **Sentetik · JavaFX örnek modeli** görünür. Bu mod gerçek JavaFX kontrollerini, pencerenin kendi yerel test kanalı üzerinden okur. **Göster**, bileşenin sekmesini açıp vurguyu örneğin içinde çizer. Koordinata dayalı tıklayarak seçme bu modda kapalıdır. Sağlayıcıyı ayrı sınamak için başlatırken `OBJECT_STUDIO_JAVAFX_NATIVE=1` verin. Windows’ta UI Automation, Linux’ta AT-SPI kullanılır ve sağlayıcının sunduğu alanlar ayrı gözlenir.
+Ayrı terminalde `bash open-javafx.sh` çalıştırın. Inspector’da **Hedef** listesinden JavaFX penceresini seçin ve **Canlı Tarama**’yı başlatın. Kaynak etiketinde **Sentetik · JavaFX örnek modeli** görünür. Bu mod gerçek JavaFX kontrollerini, pencerenin kendi yerel test kanalı üzerinden okur. **Göster**, nesnenin sekmesini açıp vurguyu örneğin içinde çizer. Sağlayıcıyı ayrıca sınamak için Inspector ve JavaFX başlatıcılarına `OBJECT_STUDIO_JAVAFX_NATIVE=1` verin. Windows’ta UI Automation, Linux’ta AT-SPI kullanılır ve sağlayıcının sunduğu alanlar ayrı gözlenir.

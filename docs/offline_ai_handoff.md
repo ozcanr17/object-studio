@@ -1,49 +1,49 @@
-# çevrimdışı ortam için geliştirici ve AI devir notu
+# Çevrimdışı geliştirici ve AI devir notu
 
-Bu belgeyi kaynak kodla birlikte yerel geliştiriciye veya çevrimdışı AI aracına verin. Güncel testleri [handoff.md](handoff.md), veri sözleşmesini [objects_format.md](objects_format.md), çalışma sınırlarını [AGENTS.md](../AGENTS.md) içinde okuyun.
+Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya çevrimdışı AI’ya verin. Güncel kanıtlar için [handoff.md](handoff.md), kapsam için [AGENTS.md](../AGENTS.md), kabul ölçütleri için [specs/](../specs/) belgelerini okuyun. Object Studio yalnızca depodaki yetkili sentetik laboratuvar örnekleriyle doğrulanır.
 
-## Programlar ve diller
+## İlk açılış
 
-| Gereksinim | Görevi |
-|---|---|
-| Python ve PyQt5 5.15 | Object Studio arayüzü ve Qt laboratuvarı. Kaynak kod Python 3.6 sözdizimiyle uyumludur. Windows proje ortamı Python 3.11 kullanır. |
-| Windows UI Automation ve PowerShell | Windows’ta Qt örneğinin ağacını ve sağlayıcı özelliklerini okumak için. |
-| JDK 11 ve Javac | Java Swing örneğini derlemek ve çalıştırmak için. Windows’ta x64 Java Access Bridge DLL’si gerekir. |
-| X11, AT-SPI ve PyAT-SPI | Linux grafik oturumunda örneklerin erişilebilirlik verisi için. Swing’de uygun Java ATK Wrapper gerekir. GTK ve PyGObject, isteğe bağlı GTK örneğine aittir. |
-| Git ve metin düzenleyici | Kaynak, kabul kriterleri ve değişiklik geçmişiyle çalışmak için. |
-| SikuliX ve Jython 2.7 | Üretilen veri modülünü tüketici tarafında kullanmak için isteğe bağlı. |
+| Platform | Inspector | Bağımsız örnekler |
+| --- | --- | --- |
+| Windows x64 | `start.bat` | `open-qt.bat`, `open-javafx.bat` |
+| RHEL 8.10 ve CentOS 8 x64, X11 | `bash start.sh` | `bash open-qt.sh`, `bash open-javafx.sh` |
 
-Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `./start.sh` çalıştırın. Paketleri hedef sistem ve Python sürümü için hazırlayın. Sanal ortamı hedefte yetkili yerel arşivlerden oluşturun. [Kurulum](offline_setup.md) · [Windows manifesti](../requirements/windows.txt) · [Linux manifesti](../requirements/linux.txt) · [RHEL RPM envanteri](../requirements/linux-rhel8-rpm.txt)
+Linux’ta önce `bash setup-linux.sh --check` çalıştırın. Bu komut paket kurmadan ve ağa çıkmadan Python modüllerini, grafik oturumunu ve sentetik çalışma ortamlarını denetler. Studio ve örnekleri aynı kullanıcı, grafik oturumu ve kaynak klasöründen açın. Root laboratuvar testi için üç başlatıcıyı da aynı root oturumunda çalıştırın. Arşiv, yorumlayıcı seçimi, eksik RPM’ler ve X11 oturumu için [çevrimdışı kurulum](offline_setup.md) ve [platform paketleri](offline_packages.md) belgelerini kullanın.
 
-## Geliştirme sırası
+Inspector, PyQt5 5.15 ile Python kaynaklarından açılır. Python 3.6 sözdizimini koruyun. Windows geliştirme ortamı Python 3.11 kullanır. Python, yardım veya stil düzenlemesinden sonra uygulamayı yeniden açmanız yeterlidir. Hazır JavaFX örneği, JAR ve platforma uygun OpenJFX ile açılır. `FxPlayground.java` veya JAR’a eklenen `inventory.css` değişirse yalnızca JavaFX örneğini JDK 11 ve OpenJFX ile yeniden paketleyin. Windows hazırlama makinesinde `tools.package_offline.build_javafx()` bunu yapar. `playground/java/build.sh` eski Swing/AWT laboratuvarı içindir. [JavaFX kurulumu](offline_setup.md#javafx-ve-vmware-paylaşılan-kaynak-klasörü)
 
-1. `main.py` PyQt5 arayüzünü başlatır. `object_studio/ui.py` Inspector, otomatik etiket, sarı çerçeve, önizleme ve kayıt akışını yönetir.
-2. `object_studio/capture.py` harness örneklerini başlatır, platform sonucunu ortak kayda dönüştürür ve etiket ilişkilerini kurar. `object_studio/platforms/` sağlayıcı alanlarını okur. `catalog.py` seçici ile sağlayıcı gözlemini ayrı tutar.
-3. `object_studio/objects.py` veri modülünü yazar ve geri okur. Her bileşen sola dayalı ayrı bir Python atamasıdır. `OBJECTS["components"]` atamaları dosya sonunda indeksler. `object_studio/export.py` önizleme, çakışma denetimi, yedek ve atomik yazımı sağlar. Yeni bir alan için önce sentetik fixture’da sağlayıcının gerçekten ne verdiğini ölçün. Değeri, durumu ve kaynağı `observation.provider_properties` içinde taşıyın.
-4. Tüketicinin beklediği alanları ve türleri onaylı sentetik örnekle belgeleyin. Ayrı eşleme modülünü `OBJECTS["components"]` üzerinde doğrulayın. Özel ad, kimlik, grup veya yol varsa sağlayıcıdaki karşılığını belirleyin. Geçici adresi kalıcı kimliğe çevirmeyin. `identity_candidates` alanında görülen adayların yeniden başlatmalarda kararlı olup olmadığını sentetik örneklerde ölçün.
-5. Her değişikliği normal uygulama akışıyla, harness’ın başlattığı sentetik pencerelerde test edin. Unit, masaüstü ve yeniden içe alma sonuçlarını [handoff.md](handoff.md) dosyasına tarih, platform, komut ve kanıtla ekleyin. RHEL ve CentOS sonuçlarını ayrı kaydedin.
+## AT-SPI hangi nesneleri bulabilir?
 
-Varsayılan `_objects.py` profili **Temel alanlar** olarak işaretlenir. Kimlik, seçici ve kontrol durumuna ek olarak ihtiyacınız olan alanları **Alanları seç** ile ekleyebilir veya **Tüm alanlar** ile sağlayıcının bütün gözlemlerini saklayabilirsiniz. Sentetik Qt ve Swing betiğinde güncel seçenekler `Fixture.get(component, "options")` ile canlı okunur. [Alan sözleşmesi](objects_format.md)
+Linux’ta PyAT-SPI, erişilebilirlik sağlayıcısının yayımladığı nesne ağacıyla konuşur. Sağlayıcı daha önce test etmediğimiz bir denetimin rolünü, metnini, sayısal değerini, durumunu veya seçimini yayımlarsa bu bilgi okunabilir. AT-SPI özel bir çizimin iç parçalarını, bellekteki verileri veya sanallaştırılmış denetimlerin yayımlanmayan satırlarını kendi başına oluşturamaz. Rol bilgisi tek başına yazma veya seçme işlemini garanti etmez. [AT-SPI arayüzleri](https://docs.gtk.org/atspi2/)
 
-## İlk doğrulama
+- **Qt laboratuvarı** Windows’ta UI Automation, Linux’ta AT-SPI üzerinden gözlenir. Bazı liste ve tablo değerleri ayrı kaynak etiketiyle sentetik modelden tamamlanır.
+- **JavaFX laboratuvarı** varsayılan olarak gerçek JavaFX denetimlerinin durumunu kendi yerel sentetik modelinden bildirir. İşletim sistemi sağlayıcısının aynı nesneyi bulup bulmadığı ayrı bir testtir.
+- **Özel çizim** sağlayıcıda tek bir çizim alanı olarak görünebilir. Sentetik bir kontrol erişilebilirlik arayüzüne veya örnek veri sözleşmesine sayısal değer eklerse o değeri kaynağıyla birlikte okuyun. Piksel ölçümü yalnız ölçülen görsel kanıttır.
+- **Eksik gözlem** durumunu koruyun. `unsupported` sağlayıcının özelliği sunmadığını, `unavailable` okumanın tamamlanamadığını, `unknown` bilginin doğrulanamadığını belirtir. `false`, sıfır ve boş değer desteklenen bir okumanın gerçek sonucu olabilir.
 
-Qt örneğini açıp tarayın. Swing için JDK 11 ile Windows’ta `playground/java/build.ps1`, Linux’ta `bash playground/java/build.sh` kullanın. Linux bağımlılık envanteri için `bash tools/check_environment.sh` çalıştırın. Canlı taramada sekmeleri gezin ve kataloğu kaydedin. Kataloğu yeniden açıp etiket ilişkisini, sağlayıcı alanlarını ve bileşen durumunu kontrol edin.
+Windows ve CentOS üzerindeki sentetik testler ile RHEL 8.10’da açık kalan doğrulamalar [handoff.md](handoff.md) içindedir. Yeni bir oturum için bağımlılıkları ve sağlayıcı çıktısını ayrıca ölçün.
 
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m tests.windows_gui --objects-evidence
-```
+## Kaynak haritası
 
-Hedef ortamın paketleri ve özel kontrol sağlayıcıları ayrı doğrulama gerektirir. Yerel laboratuvar yalnız proje sahibi sentetik pencereleri gözlemler.
+| Yapılacak iş | Başlanacak yer |
+| --- | --- |
+| Inspector, kontrol alanları ve iki dilli yardım | `main.py`, `object_studio/ui.py`, `object_studio/i18n.py`, `object_studio/ui_text.py` |
+| Sentetik oturum, pencere kapsamı, okuma ve eylemler | `object_studio/capture.py`, `object_studio/fixture_registry.py`, `object_studio/platforms/`, `playground/` |
+| Etiket, alias, gözlem ve kimlik | `object_studio/catalog.py`, `object_studio/comparison.py` |
+| Dışa aktarım, alan seçimi ve yeniden açma | `object_studio/objects.py`, `object_studio/export_fields.py`, `object_studio/export.py` |
+| Python/Jython 2.7 sentetik test istemcisi | `object_studio/fixture_client.py`, `object_studio/fixture_rpc.py`, [SikuliX sözleşmesi](sikulix_automation.md) |
+| Başlatıcılar ve platform arşivi | `start.bat`, `start.sh`, `setup-linux.sh`, `requirements/`, `tools/package_offline.py` |
 
-## Canlı işlemler ve doğrulama
+Kaynak etiketi, Python alias’ı ve teknik locator ayrı kalır. HWND, XID, PID, erişilebilirlik yolu ve ekran koordinatları anlık teşhis verisidir. Eşleşme belirsizse işlem yapılmaz. Yeni bir özellikte önce sağlayıcının gerçekten ne bildirdiğini sentetik örnekte ölçün. Değer ve kaynakla birlikte destek durumunu, gerektiğinde ham alanı `observation.provider_properties` içinde saklayın. [Nesne dosyası sözleşmesi](objects_format.md)
 
-Inspector’da **Oku** seçili bileşenin güncel erişilebilirlik görüntüsünü alır. Yazma, silme, seçim ve tıklama gibi komutlar tekil eşleşme doğrulandıktan sonra örneğin geçici yerel oturumuna iletilir. Qt veya Swing örneği komutu kendi arayüzünde uygular. Sonuç tekrar okunur ve ayrıntı paneline yansır. Uygun yerel çalışma ortamı hazırsa bu akış internet bağlantısı olmadan çalışır. Canlı işlemler Object Studio’nun başlattığı sentetik Qt ve Swing örneklerine aittir.
+## Bir değişikliği nasıl devralmalı?
 
-`tests/fixture_27.py` betiği `fixture_client.py` ile gerçek Qt ve Swing örneklerinde ekran görüntüsü kaydetmeden işlem yapar. `get` güncel bir özelliği okur. `set` alan türüne göre metin, sayı/tarih, seçenek veya onay durumu ayarlar. `copy` metni betiğe döndürür ve `paste` aynı değeri başka bir metin alanına yazar. `switch` örnekteki bir sekme yolunu açar. Ekran sınırı, görünürlük, seçim ve sağlayıcı rengi için her ölçümü kaynağı ve destek durumu ile birlikte değerlendirin. Piksel düzeyindeki görünüm, özel çizimler ve tüm ekrandaki kapatılma bu özelliklerden kesin olarak çıkarılamaz.
+Aşağıdaki metni çevrimdışı AI’ya çalışma isteği olarak verin.
 
-**Standart Java.** Swing kullanmayan Java masaüstü yazılımları `java.awt` denetimleri veya özel çizim kullanabilir. Windows’ta bunları birbirinden ayırmak için projedeki **Saf Java AWT örneği** bağımsız keşif ve okuma kanıtı sağlar. Gerçek destek kullanılan denetimin erişilebilirlik bağlamına bağlıdır. Swing’e özgü değiştirme kanalı AWT örneğinde bulunmaz. Sonraki erişim çalışmaları için sağlayıcının rol, değer, durum ve sınırlarını aynı türdeki sentetik denetim üzerinde ayrı ölçün.
+> Object Studio’nun kaynak ağacındasın. Önce AGENTS.md, specs ve docs/handoff.md dosyalarını oku. Son talebe ilgili sentetik Qt veya JavaFX örneğinde tekrar üretilebilen bir testle başla. Ham sağlayıcı gözlemini ve katalog kaydını ayrı incele. Eksik bir alanın gerçekten yayımlanıp yayımlanmadığını ölç. Gerekli en küçük ortak değişikliği yap. Türkçe ve İngilizce UI metinlerini birlikte güncelle. Python 3.6 ve 3.11 uyumluluğunu, çevrimdışı başlatmayı ve önceki katalogların açılmasını koru. Yalnızca depodaki sentetik laboratuvar pencerelerini kullan. Sonucu komut, platform, kullanıcı, veri kaynağı ve PASS/FAIL/BLOCKED/NOT RUN olarak docs/handoff.md içine yaz.
 
-Renk, sağlayıcı veya örnek açık bir değer bildirdiğinde kaynak etiketiyle saklanır. Ön plan, arka plan ve kenarlık ayrı gözlemlerdir. Aynı metin birden fazla renkte kalabilir. Durum anlamını ancak sentetik örneğin davranış sözleşmesi doğruluyorsa eşleyin.
-
-Bir alanı düzenledikten sonra uygulanan değeri bağımsız bir okuma ile karşılaştırın. Sentetik General örneğinde taslak Name kutusunda, uygulanan değer ayrı ve salt okunur Status alanında yer alır. Farklı bir taslak yazın, Apply öncesinde eski onayın veya doğrulanmamış durumun kaldığını kontrol edin, sonra Apply sonrasında bağımsız değeri okuyun. Aynı değeri yeniden yazmak yeni bir uygulama olayını kanıtlamaz. Böyle bir ayrım gerekiyorsa sentetik örnekte artan bir onay sayacı veya yeni durum bildirimi ekleyip onu test edin.
+1. Önce `python -m unittest discover -s tests -q` çalıştırın. Hedefte kullanılan Python yorumlayıcısını belirtin.
+2. Grafik oturumunda `python -m tests.sample_smoke qt javafx --evidence .evidence/samples` ile pencere, sekme, kontrol ve sonuçları gerçek örneklerde sınayın. Linux’ta `setup-linux.sh --check` sonucunu da kaydedin. Paketi doğrularken arşivden çıkan başlatıcıları ayrıca çalıştırın.
+3. **Kontrol** için eşleşme, zaman aşımı ve gereken yerde iptal senaryosu kullanın. Apply testi için taslak değerden ayrı, örneğin yayımladığı uygulanan değeri okuyun. Renk değişimini tek başına kabul kanıtı saymayın.
+4. Dışa aktarım değiştiyse `<proje>_objects.sikuli/<proje>_objects.py` dosyasını önizleyin, kaydedin ve tekrar açın. Temel alanların ve el ile düzenlenmiş verinin korunduğunu doğrulayın. [SikuliX ve Jython test akışı](sikulix_automation.md)

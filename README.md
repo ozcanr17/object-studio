@@ -10,10 +10,10 @@ Proje klasöründe `start.bat` dosyasına çift tıklayın. PowerShell’de kar�
 .\start.bat
 ```
 
-Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. Seçicide Qt ve JavaFX bulunur. Platform paketinde JavaFX çalışma ortamı ve hazır örnek JAR’ı vardır.
+Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. Platform paketinde JavaFX çalışma ortamı ve hazır örnek JAR’ı vardır.
 
-1. **Qt örnek uygulaması** seçiliyken **Örneği Aç**’a basın. **Tıklayarak Seç** (Ctrl+1) ile açık örnekteki bir nesneyi kataloğa ekleyin veya var olan kaydını seçin.
-2. **Canlı Tarama**’ya (Ctrl+2) basıp açık örneğin ana penceresine tıklayın. Sekmeleri, iç içe sekmeleri ve ana pencereden açtığınız ikincil pencereleri gezin. Alt sayaç, tarama boyunca görünür olarak gözlenen farklı nesneleri sayar. Ctrl+2 ile taramayı durdurun.
+1. Qt için `open-qt.bat`, JavaFX için `open-javafx.bat` dosyasını ayrı çalıştırın. Açık sentetik pencereyi **Hedef** kutusunda seçin.
+2. **Canlı Tarama** (Ctrl+2) ile gözlemi başlatın. **Hızlı** seçili pencereye, **Derin** seçili örnek oturumunun açık pencerelerine odaklanır. Hedefte sekmeleri ve alt sekmeleri açarak taramanın kapsamını artırın. Alt sayaç taramada görünür olarak gözlenen farklı nesneleri sayar. **Tıklayarak Seç** (Ctrl+1) desteklenen örnekte tıklanan nesneyi ekler veya mevcut kaydını seçer.
 3. Sol panelde bir nesne seçin. Sol alttaki **Tablo Görünümü** ve **Ağaç Görünümü** düğmesiyle düzeni değiştirin. Tür seçicisinin yanındaki düğmelerle tüm ağaç dallarını daraltın veya genişletin. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Göster** ile seçili pencereyi veya pencere içindeki nesneyi sarı çerçeveyle işaretleyin.
 4. **Dışa Aktar** sekmesinde kapsamı seçin ve **Önizle** ile proje adını girin. **Klasör Seç** ile konumu ve değişiklikleri inceleyip **Kaydet**’e basın. Önceden kaydedilmiş bir listeyi **Katalog Aç** (Ctrl+O) ile inceleyebilirsiniz.
 
@@ -33,7 +33,7 @@ Bir nesnede **Kontrol**’e basın. Okunacak alanı, beklenen değeri ve bekleme
 
 Listelerde ve açılır listelerde **Kontrol**, örnekten yeniden okunan seçenekleri gösterir. **Seçenekler** sekmesinde arayın ve **Seçimi Uygula** ile seçimi örneğe gönderin. Tablo kontrolünde istediğiniz görünür sütunları işaretleyip beklenen değerleri girin. Tüm değerler aynı satırda eşleşmelidir. Qt ve JavaFX örneklerinde **Advanced → Defaults → Deployment Tree** kaydını seçin. **Ağaç** sekmesi tüm dalları açık gösterir. **Dalı Aç**, **Dalı Kapat** ve **Seç** işlemleri örnekteki düğümü hedefler. `group` kaydı seçildiğinde **Oku** grubun güncel ekran bölgesini getirir.
 
-JavaFX **Temperature** sekmesinde sayının sağındaki °C, °F veya K metnine tıklayarak birimi değiştirebilirsiniz. Inspector sıcaklık nesnesinin özetinde değerle birimi birlikte gösterir. **Özellikler** sekmesi birim seçicisinin hangi değere bağlı olduğunu gösterir.
+JavaFX **Temperature** sekmesinde sayının sağındaki °C, °F veya K metnine tıklayarak birimi değiştirebilirsiniz. Inspector sıcaklık nesnesinin özetinde değerle birimi birlikte gösterir. Örnek ilişkiyi bildirdiği için seçicinin Python adı `javafx_settings_window_temperature_temperature_unit_button` olur. **Özellikler** sekmesi bildirilen ilişkiyi gösterir.
 
 **İşlem Geçmişi → Karşılaştırma** sekmesinde **Referans Al** ile mevcut kataloğu dondurun veya **Referans Aç…** ile daha önce dışa aktardığınız kataloğu açın. Örnekteki işlemi yapıp yeni durumu tekrar okuyun, ardından **Karşılaştır**’a basın. Önceki ve sonraki değerleri bir sonuç satırından inceleyebilir, kanıtı JSON olarak kopyalayabilirsiniz. Karşılaştırma tüm katalog üzerinde çalışır. Son katalogda bulunmayan bir kayıt keşif kapsamı değiştiğinde de görülebilir.
 
@@ -69,7 +69,7 @@ Grafik oturumundaki bir terminalde proje klasörüne geçin.
 ./start.sh
 ```
 
-Dosyanın çalıştırma izni bulunmuyorsa `bash start.sh` aynı uygulamayı açar. Özel yorumlayıcı için `OBJECT_STUDIO_PYTHON=python3.6 ./start.sh` kullanılabilir. [Linux bağımlılıkları](requirements/offline.md)
+Örnekleri aynı grafik oturumunda `bash open-qt.sh` ve `bash open-javafx.sh` ile ayrı terminallerden açın. Dosyanın çalıştırma izni bulunmuyorsa `bash start.sh` Inspector’ı açar. Özel yorumlayıcı için `OBJECT_STUDIO_PYTHON=python3.6 ./start.sh` kullanılabilir. [Linux bağımlılıkları](requirements/offline.md) · [Çevrimdışı geliştirici ve AI devri](docs/offline_ai_handoff.md)
 
 ## Doğrulayın
 

@@ -7,7 +7,7 @@
 3. Yazma, seçim, tıklama ve işaretleme isteği geçici oturum dizinine atomik olarak yazılır. Örnek, isteği kendi olay döngüsünde Qt veya JavaFX kontrol API’siyle yürütür. İşlem alındıktan sonra Inspector sağ paneli yeni bir okumayla günceller.
 4. **Oku** güncel gözlemi döndürür. **Kontrol** bir alanı belirli süre boyunca beklenen değerle karşılaştırır. **Doğrulanan son değer** için örneğin Apply ile yayımladığı `applied_value` alanını seçin. İşlem onayı, arayüzdeki düzenleme değeri ve uygulanan değer farklı gözlemlerdir.
 
-Bu akışı Object Studio’nun başlattığı proje örnekleriyle kullanın. [İşlem ve gözlem kodu](../object_studio/capture.py)
+Inspector’da bu akışı proje başlatıcılarının açtığı kayıtlı sentetik örneklerle kullanın. Betik istemcisi kendi sentetik test oturumunu açar. [İşlem ve gözlem kodu](../object_studio/capture.py)
 
 ## Aynı işlem katmanını betikte kullanın
 
