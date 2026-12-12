@@ -4,12 +4,13 @@ import runpy
 import tempfile
 import unittest
 
-from object_studio.catalog import Catalog, describe_colors, display_role, key, observed, property_value, review_records
+from object_studio.catalog import (Catalog, describe_colors, display_role, key, observed, property_value,
+                                   review_records, suggest_missing_names)
 from object_studio.capture import apply_awt_data, normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
 from object_studio.export_fields import CORE_FIELDS, field_inventory
-from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
+from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file, preview_catalog_save
 
 
 def sample():
@@ -24,9 +25,9 @@ def sample():
 
 class ObjectExportTests(unittest.TestCase):
     def test_review_distinguishes_absent_data_from_incomplete_observations(self):
-        first = dict(sample(), alias="field", availability="hidden")
+        first = dict(sample(), alias="field", label="First", availability="hidden")
         self.assertEqual(review_records([first]), [])
-        second = dict(sample(), alias="field", availability="unavailable")
+        second = dict(sample(), alias="field", label="Second", availability="unavailable")
         second["properties"]["options"] = property_value(["A", "A"], "supported")
         second["properties"]["ambiguous_options"] = property_value(["A"], "supported")
         catalog = Catalog.from_document({"format": "object-studio-fixtures", "schema": 1,
@@ -39,6 +40,53 @@ class ObjectExportTests(unittest.TestCase):
         self.assertIn("partial_options", reasons)
         self.assertIn("duplicate_options", reasons)
         self.assertEqual(review_records(catalog.records[:1]), [])
+
+    def test_missing_names_use_context_and_leave_the_locator_intact(self):
+        row = sample()
+        row["properties"]["caption"] = property_value("Serial Number", "supported")
+        locator = key(row)
+        self.assertEqual([code for _, code in review_records([row])], ["missing_label", "missing_alias"])
+        label, alias = suggest_missing_names(row, [row], "Text field")
+        self.assertEqual(label, "Serial Number")
+        other = dict(row, alias=alias, label="Other")
+        self.assertEqual(suggest_missing_names(row, [row, other], "Text field"), (label, alias + "_2"))
+        row.update(display_label=label, alias=alias)
+        self.assertEqual(key(row), locator)
+        self.assertEqual(review_records([row]), [])
+        self.assertEqual(suggest_missing_names(row, [row], "Text field"), (label, alias))
+
+    def test_save_reopened_catalog_keeps_path_backup_and_manual_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = objects_file("original", [dict(sample(), alias="original")], core=True)
+            Preview(root, files).write()
+            path = root / next(iter(files))
+            original = path.read_bytes() + b"\n# maintained outside Object Studio\n"
+            path.write_bytes(original)
+            records = load_objects(path).records
+            records[0].update(alias="revised", display_label="Fixture name")
+            backups = preview_catalog_save(path, original, records).write()
+            self.assertEqual(backups[0].read_bytes(), original)
+            self.assertTrue(path.read_bytes().endswith(b"# maintained outside Object Studio\n"))
+            self.assertEqual(load_objects(path).records[0]["alias"], "revised")
+            self.assertEqual(load_objects(path).records[0]["display_label"], "Fixture name")
+            self.assertEqual(runpy.run_path(str(path))["OBJECTS"]["profile"], "core")
+            with self.assertRaisesRegex(ValueError, "dosyası açıldıktan sonra değişti"):
+                preview_catalog_save(path, original, records)
+
+    def test_save_reopened_json_preserves_document_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            original = json.dumps({"format": "object-studio-fixtures", "schema": 1,
+                                   "components": [dict(sample(), alias="choice")], "note": "Keep",
+                                   "options": [{"component": "choice", "alias": "choice_item_a"}]}).encode()
+            path.write_bytes(original)
+            records = load_objects(path).records
+            records[0]["alias"] = "new_choice"
+            preview_catalog_save(path, original, records).write()
+            document = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(document["note"], "Keep")
+            self.assertEqual(document["options"][0]["component"], "new_choice")
 
     def test_awt_model_rejects_incomplete_choices_and_hidden_pixels(self):
         description = property_value("os-awt:#112233:#ffffff:1:2:QQ==", "supported")
@@ -85,7 +133,7 @@ class ObjectExportTests(unittest.TestCase):
             document = runpy.run_path(str(path))["OBJECTS"]
             self.assertEqual(document["profile"], "core")
             self.assertEqual(len(document["selected_fields"]), len(CORE_FIELDS))
-            self.assertEqual(len(CORE_FIELDS), 32)
+            self.assertEqual(len(CORE_FIELDS), 33)
             self.assertIn(["properties", "border_family"], document["selected_fields"])
             raw, = document["components"]
             self.assertEqual(raw["properties"]["background_family"]["value"], "Orange")

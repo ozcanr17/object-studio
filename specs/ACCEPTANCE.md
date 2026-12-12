@@ -30,7 +30,9 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |
 | EXP-06 | Söylenen ve gözlenen sağlayıcı alanları, özgün etiket, etiket ilişkisi, kimlik adayları, seçici, yol, adres ve değerler yeniden açılan katalogda korunur. |
-| GUI-04 | Etiket ilişkisi kaynağıyla saklanır. Göster, açık sentetik penceredeki tekil eşleşmeyi ayarlanabilir süreyle sarı çerçeveyle işaretler. |
+| GUI-04 | Etiket ilişkisi kaynağıyla saklanır. Göster, açık Qt veya Swing penceresinde kayıtlı sekme yolunu açıp tekil ve görünür eşleşmeyi ayarlanabilir süreyle işaretler. |
+| GUI-08 | Eksik kaynak etiketi ve Python adı ayrı uyarılar üretir. Ad Öner yalnızca gereksinim olduğunda görünür. Öneri kaynak etiketi ve seçiciyi değiştirmeden katalog adını tamamlar. |
+| EXP-08 | Yeniden açılan yönetilen Python kataloğu veya JSON katalog Ctrl+S ile özgün dosyasına kaydedilebilir. Önceki sürüm yedeklenir ve dış değişiklik denetlenir. |
 | GUI-05 | Başlangıç kataloğu referans alınabilir veya dosyadan açılabilir. Tekil eşleşen bilinen özelliklerin önceki ve sonraki değerleri görüntülenir ve JSON olarak kopyalanır. |
 | CAP-06 | Qt geometri örneği kendi çizim yüzeyinden renk örnekleri verir. Canlı renk değişikliği ve sıfırlama gözlemlenir. Çizilen şekiller ayrı erişilebilir nesne olarak gösterilmez. |
 | LAB-04 | Combo, textbox, radio, checkbox, list, table, validation ve canvas davranışları sentetik fixture testlerinde doğrulanır. |

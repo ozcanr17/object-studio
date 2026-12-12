@@ -184,6 +184,14 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     return None
 
 
+def highlight_snapshot(session, title, record, cancelled):
+    snapshot = scan(session, title, cancelled)
+    if (record["tab"] and record["tab"] not in snapshot[1] and session.action_path):
+        open_fixture_tab(session, record["window"], record["tab"], cancelled)
+        snapshot = scan(session, title, cancelled)
+    return snapshot
+
+
 def open_fixture_tab(session, window, path, cancelled):
     if session.kind not in ("qt", "swing") or not session.action_path:
         raise ValueError("Bu örnekte sekme açma desteklenmiyor.")

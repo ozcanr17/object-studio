@@ -15,9 +15,10 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtTest import QTest
 
 from object_studio import capture
-from object_studio.catalog import display_role, key
+from object_studio.catalog import display_role, key, observed, property_value
+from object_studio.export import Preview
 from object_studio.field_picker import FieldPicker
-from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects
+from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
 from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
 
 
@@ -308,6 +309,36 @@ def check_catalog_review(studio, evidence):
     print("PASS catalog review · filtered navigation and alias correction")
 
 
+def check_names_and_save(studio, destination, evidence):
+    row = observed({"window": "Settings Window", "role": "textbox", "label": "",
+                    "properties": {"caption": property_value("Serial Number", "supported")}},
+                   "qt", "synthetic test")
+    row["alias"] = ""
+    files = objects_file("reopened", [row], core=True)
+    Preview(destination, files).write()
+    path = destination / next(iter(files))
+    original = path.read_bytes()
+    with patch.object(studio, "open_catalog_path", return_value=str(path)):
+        click(studio.open_button)
+    assert {code for _, code in studio.findings} == {"missing_label", "missing_alias"}
+    studio.select_key(key(row))
+    assert studio.suggest_name_button.isVisible()
+    click(studio.suggest_name_button)
+    assert studio.active_record["display_label"] == "Serial Number"
+    assert studio.active_record["alias"].endswith("_serial_number_textbox")
+    assert not studio.findings and not studio.suggest_name_button.isVisible()
+    assert key(studio.active_record) == key(row)
+    assert studio.active_record["label"] == ""
+    capture_image(studio, evidence, "windows-catalog-suggested-label.png")
+    with patch.object(studio, "confirm_dialog", return_value=True):
+        QTest.keyClick(studio, C.Qt.Key_S, C.Qt.ControlModifier)
+    saved, = load_objects(path).records
+    assert saved["alias"] == studio.active_record["alias"] and saved["display_label"] == "Serial Number"
+    backup, = path.parent.glob(path.name + ".*.bak")
+    assert backup.read_bytes() == original
+    print("PASS missing names · inferred only when requested, saved to opened catalog with backup")
+
+
 def main():
     assert os.name == "nt"
     C.QCoreApplication.setAttribute(C.Qt.AA_EnableHighDpiScaling)
@@ -524,7 +555,7 @@ def main():
             capture_image(studio, evidence, "windows-compact-color-families.png")
             with patch.object(studio, "prompt_text", return_value=("color_sample", True)):
                 click(studio.export_button)
-            assert "32 alan" in studio.export_summary.text()
+            assert "33 alan" in studio.export_summary.text()
             assert 'u"value": u"#ffa347"' in studio.code_payload
             assert 'u"value": u"Orange"' in studio.code_payload
             capture_image(studio, evidence, "windows-core-color-preview.png")
@@ -850,13 +881,16 @@ def main():
             studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             listed = records(studio, "Lists", "list", "Inventory List")[0]
+            native_click(qt, title, ("General", "TabItem"))
             show_studio(studio)
             studio.select_key(key(listed))
             click(studio.reveal_button)
             wait_until(lambda: studio.highlight.isVisible())
+            assert studio.open_tabs[title] == "Lists"
             assert studio.highlight.timer.interval() == 700
             assert studio.highlight.grab().save(str(evidence / "windows-object-highlight.png"))
             wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
+            print("PASS Qt Show · opens the target tab and highlights the verified record")
             show_studio(studio)
             with patch.object(studio, "prompt_text", return_value=("inventory", True)):
                 click(studio.export_button)
@@ -991,6 +1025,15 @@ def main():
             wait_until(lambda: studio.job is None)
             assert component(studio, "Mode", "textbox", "Advanced › Defaults")["properties"]["value"]["value"] == "Defaults"
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
+            nested = component(studio, "Mode", "textbox", "Advanced › Defaults")
+            native_click(swing, swing.titles[0], ("General", "page tab"))
+            show_studio(studio)
+            studio.select_key(key(nested))
+            click(studio.reveal_button)
+            wait_until(lambda: studio.highlight.isVisible())
+            assert studio.open_tabs[swing.titles[0]] == "Advanced › Defaults"
+            wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
+            print("PASS Swing Show · opens the exact nested tab")
             print("PASS Swing Inspector actions · edit, click, select, nested tabs and catalog rename")
             studio.select_key(key(swing_name))
             studio.inspector.setCurrentWidget(studio.properties)
@@ -1080,6 +1123,7 @@ def main():
                 assert offline.active_record["label"] == component_label
                 print("PASS Turkish/English live language switch · selection, help and source label")
                 check_catalog_review(offline, evidence)
+                check_names_and_save(offline, destination, evidence)
             finally:
                 offline.close()
             switch_page(studio, studio.components_page)

@@ -1,6 +1,22 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Eksik etiket": "Missing label",
+    "Eksik Python adı": "Missing Python name",
+    "Sağlayıcı etiket vermedi. Katalog etiketi oluşturmak için Ad Öner’e basın.": "The provider supplied no label. Use Suggest Name to create a catalog label.",
+    "Ad Öner’i kullanın veya Python adını girin.": "Use Suggest Name or enter a Python name.",
+    "Ad Öner": "Suggest Name",
+    "Eksik adları bileşenin bağlamından önerin.": "Suggest missing names from the component's context.",
+    "Katalog adı güncellendi.": "Catalog name updated.",
+    "İlgili sekmeyi açın ve bileşeni sarı çerçeveyle gösterin.": "Open the corresponding tab and highlight the component.",
+    "Kataloğu Kaydet": "Save Catalog",
+    "Açılan dosyaya kaydet · Ctrl+S\n{}": "Save to the opened file · Ctrl+S\n{}",
+    "Açılan kataloğu kaydet": "Save the opened catalog",
+    "Değişiklikler bu dosyaya yazılacak. Önceki sürüm aynı klasörde yedeklenecek.\n\n{}":
+        "Changes will be written to this file. A backup of the previous version will be saved in the same folder.\n\n{}",
+    "Katalog dosyası açıldıktan sonra değişti. Dosyayı yeniden açın.": "The catalog file changed after it was opened. Reopen it.",
+    "Katalogda kaydedilecek değişiklik yok.": "There are no catalog changes to save.",
+    "Katalog kaydedildi · Yedek: {}": "Catalog saved · Backup: {}",
     "Katalog kontrolü": "Catalog review",
     "Tüm katalogdaki uyarıları inceleyin.": "Review warnings across the entire catalog.",
     "Önizleme kapsamındaki bileşenleri inceleyin.": "Review components included in this preview.",

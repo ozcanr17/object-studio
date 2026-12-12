@@ -6,7 +6,7 @@ Her bileşen, sol kenardan başlayan bir `python_adi = {...}` atamasıdır. Alan
 
 Büyük kataloglar, Jython’un derleme sınırına uymak için girintili veriyi okunabilir metin parçalarında taşır. Dosya içe aktarıldığında `_OBJECT_DATA` bu parçaları sözlüklere dönüştürür. Object Studio yeniden açarken parçaları yine AST üzerinden veri olarak ayrıştırır.
 
-**Temel alanlar** varsayılan katalog profilidir. `profile: "core"` ve `selected_fields` ile işaretlenir. Özgün etiket, Python adı, pencere, sekme, teknik seçici, kimlik adayları, anlık adres, değer ve durumlar dahil önceki 25 alan korunur. Altı renk alanı ve çizim örnekleriyle birlikte profil 32 alan ve alan grubundan oluşur. Renk alanları `properties` altında `foreground`, `background`, `border` ve bunların `_family` karşılıklarıdır. Satırlar gözlenen ekran sırasıyla saklanır. Erişim sağlayıcısının tanımlamadığı alanlar için kimlik uydurulmaz. Pencere gözleminde tekil bir adayın yeniden başlatmada aynı kalacağı garanti edilmez.
+**Temel alanlar** varsayılan katalog profilidir. `profile: "core"` ve `selected_fields` ile işaretlenir. Özgün etiket, Python adı, pencere, sekme, teknik seçici, kimlik adayları, anlık adres, değer ve durumlar dahil önceki 25 alan korunur. Altı renk alanı ve çizim örnekleriyle birlikte katalog etiketi de dahil profil 33 alan ve alan grubundan oluşur. Renk alanları `properties` altında `foreground`, `background`, `border` ve bunların `_family` karşılıklarıdır. Satırlar gözlenen ekran sırasıyla saklanır. Erişim sağlayıcısının tanımlamadığı alanlar için kimlik uydurulmaz. Pencere gözleminde tekil bir adayın yeniden başlatmada aynı kalacağı garanti edilmez.
 
 Temel çıktı tam seçenek, hücre veya ham sağlayıcı listesini içermez. Canlı okuma ve seçim, kaydı yeniden eşleyip güncel değerleri alır. **Tüm alanlar** bu koleksiyonları da kapsar. Her iki profil de Object Studio’da katalog olarak açılır. Kataloğa seçim ve sıralama için gerekli yerel alanlar korunur. Bilinen kaydırılabilir açılır liste, `properties.control_variant.value = "comboboxlist"` olarak görünür ve teknik seçicideki `role = "combobox"` sabit kalır.
 
@@ -15,7 +15,7 @@ Temel çıktı tam seçenek, hücre veya ham sağlayıcı listesini içermez. Ca
 | Alan | Anlamı |
 |---|---|
 | `label` | Sağlayıcıdan okunan özgün erişilebilir ad. Boş olabilir. |
-| `display_label` | Eski kataloglarda bulunan uyumluluk alanı. |
+| `display_label` | Kaynak etiketi boşsa Ad Öner ile oluşturulan katalog etiketi. |
 | `alias`, `description` | Kullanıcının düzenleyebildiği Python adı ve açıklama. |
 | `fixture`, `window`, `tab`, `panel`, `role` | Örnek, pencere ve sekme yolu, gözlenen grup bağlamı ve ortak rol. |
 | `locator` | Aramada kullanılabilecek bileşen kapsamı, rol ve erişilebilir ad. Sağlayıcı bir sentetik anahtar verirse `fixture_key` de bulunur. |

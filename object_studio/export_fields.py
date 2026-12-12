@@ -5,7 +5,7 @@ from collections import Counter
 from .catalog import COLORS
 
 
-CORE_RECORD_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role", "source",
+CORE_RECORD_FIELDS = ("alias", "label", "display_label", "fixture", "window", "tab", "panel", "role", "source",
                       "availability", "observed_at", "description", "ambiguous", "scope_names",
                       "tab_order", "locator", "identity_candidates")
 CORE_PROPERTIES = ("value", "selected", "selection", "enabled", "visible", "read_only", "caption",

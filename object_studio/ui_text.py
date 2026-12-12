@@ -35,6 +35,8 @@ SCOPES = {
     "Validation": "Doğrulama", "Advanced": "Gelişmiş", "Graphics": "Çizimler",
 }
 REVIEW = {
+    "missing_label": ("Eksik etiket", "Sağlayıcı etiket vermedi. Katalog etiketi oluşturmak için Ad Öner’e basın."),
+    "missing_alias": ("Eksik Python adı", "Ad Öner’i kullanın veya Python adını girin."),
     "invalid_alias": ("Geçersiz Python adı", "Küçük harf veya alt çizgiyle başlayan bir Python adı girin."),
     "duplicate_alias": ("Aynı Python adı", "Bu adı birden fazla kayıt kullanıyor. Bileşene benzersiz bir Python adı verin."),
     "ambiguous": ("Belirsiz seçici", "Birden fazla bileşen eşleşiyor. Pencereyi, sekmeyi ve grubu karşılaştırın. Adı değiştirmek seçiciyi değiştirmez."),
@@ -305,8 +307,9 @@ bulduğunuz bileşenlerin etiketlerini, konumlarını ve okunabilen verilerini s
 <p><b>Qt örnek uygulaması</b> seçiliyken <b>Örneği Aç</b>’a basın.
 Object Studio’da <b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Bileşen ilk kez bulunuyorsa kataloğa
-eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık sekmedeki tekil
-eşleşmeyi sarı çerçeveyle işaretler. Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
+eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt veya Swing
+penceresinde ilgili sekmeyi açar ve doğrulanan bileşeni sarı çerçeveyle işaretler.
+Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
 
 <h3>2. Bir pencereyi keşfedin</h3>
@@ -363,6 +366,7 @@ kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.
 <h3>6. Kataloğu kaydedin ve yeniden açın</h3>
 <p>Alt çubuktaki <b>uyarı sayısına</b> tıklayın. Tür seçerek sonuçları daraltın.
 <b>Bileşene Git</b> ile ilgili kaydı açın. Ad çakışmasında yeni adı yazıp Enter’a basın.
+Eksik etiket veya Python adı için <b>Ad Öner</b> bileşenin bağlamını kullanır.
 Belirsiz seçicide pencere, sekme ve grup bilgisini inceleyin. Önizlemedeki uyarılar
 yalnızca dışa aktaracağınız bileşenleri gösterir. Düzeltmeden sonra önizlemeyi yenileyin.</p>
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
@@ -372,6 +376,8 @@ dosyasını oluşturur. Her bileşen kendi Python değişkenine atanır. Alanlar
 yer alır. <b>Bileşene git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
 ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
+<p>Açtığınız JSON veya Object Studio Python kataloğundaki değişiklikleri aynı dosyaya yazmak için
+<b>Kataloğu Kaydet</b> (Ctrl+S) düğmesini kullanın. Önceki sürüm aynı klasörde yedeklenir.</p>
 <p>Belirli alanlara ihtiyacınız varsa <b>Alanları seç → Alanları Düzenle…</b> ile listeyi
 açın. Alanları arayın, kutuları işaretleyin ve üzerine gelerek açıklamalarını okuyun.
 <b>Temel alanlar</b> varsayılandır. Seçici, kimlik, değer, gözlem durumu ve okunan renkleri koruyan kısa bir
@@ -411,8 +417,9 @@ gear icon in the title bar.</p>
 <h3>1. Find your first component</h3>
 <p>Choose the <b>Qt sample app</b> and click <b>Open Sample</b>. In Object Studio choose
 <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
-The catalog adds it or selects its existing record. <b>Highlight</b> outlines a unique
-visible match. You can change the highlight duration in Settings.</p>
+The catalog adds it or selects its existing record. In an open Qt or Swing sample,
+<b>Highlight</b> opens the corresponding tab and outlines the verified match.
+You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
 <p>Start <b>Live Capture</b> (Ctrl+2), click the main sample window, and browse
 <b>Lists</b>, <b>Advanced</b> and their nested tabs. Open a secondary window with
@@ -448,6 +455,7 @@ the displayed table as CSV or JSON.</p>
 <h3>6. Export and reopen a catalog</h3>
 <p>Click the <b>warning count</b> at the bottom and filter by warning type.
 Use <b>Go to Component</b> to inspect a record. For duplicate names, type a new name and press Enter.
+Use <b>Suggest Name</b> to fill a missing label or Python name from the component's context.
 For ambiguous locators, compare windows, tabs and groups. Preview warnings list only components
 included in the export. Refresh the preview after editing.</p>
 <p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
@@ -455,6 +463,8 @@ A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.
 Each component is assigned to a Python variable with indented fields. Choose <b>Go to component…</b>
 to jump to its block in the preview. After saving, the file path and <b>Open Saved Folder</b> appear.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
+<p>Use <b>Save Catalog</b> (Ctrl+S) to write changes to the opened JSON or Object Studio
+Python catalog. The previous version is backed up in the same directory.</p>
 <p>For a smaller data module, choose <b>Select fields → Edit Fields…</b> and mark the
 fields you need. Search by name or key path and hover over a field to read its purpose.
 <b>Core fields</b> is the default. It preserves the locator, identity, current value, observation

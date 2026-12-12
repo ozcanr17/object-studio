@@ -128,9 +128,41 @@ def display_tab(record):
 
 
 def default_alias(record):
+    label = record.get("display_label") if not record["label"].strip() else None
+    label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
     return suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                      record["panel"], record["role"],
-                      naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", "")))
+                      record["panel"], record["role"], label)
+
+
+def suggest_missing_names(record, records, role_name):
+    label = record.get("display_label") or record["label"].strip()
+    if not label:
+        candidates = [record["properties"].get("caption", {}).get("value"), record["locator"].get("fixture_key")]
+        candidates.extend(candidate.get("value") for candidate in record.get("identity_candidates", [])
+                          if candidate.get("field") in ("AutomationId", "accessible_id",
+                                                        "AutomationElementIdentifiers.AutomationIdProperty"))
+        label = next((value for value in candidates if isinstance(value, str)
+                      and re.search(r"[^\W\d_]", value) and not generic_label(value)), "")
+        if not label:
+            used_labels = {(other.get("display_label") or other["label"]).casefold() for other in records
+                           if other is not record and all(other[field] == record[field]
+                           for field in ("fixture", "window", "tab", "panel"))}
+            label = role_name
+            index = 2
+            while label.casefold() in used_labels:
+                label = "{} {}".format(role_name, index)
+                index += 1
+    alias = record["alias"]
+    if not valid_alias(alias):
+        stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+                          record["panel"], record["role"], label)
+        alias = stem
+        taken = {other["alias"] for other in records}
+        index = 2
+        while alias in taken:
+            alias = "{}_{}".format(stem, index)
+            index += 1
+    return label, alias
 
 
 def review_records(records):
@@ -140,7 +172,11 @@ def review_records(records):
     findings = []
     for record in records:
         alias = record["alias"]
-        if not valid_alias(alias):
+        if not record["label"].strip() and not record.get("display_label", "").strip():
+            findings.append((record, "missing_label"))
+        if not alias.strip():
+            findings.append((record, "missing_alias"))
+        elif not valid_alias(alias):
             findings.append((record, "invalid_alias"))
         elif aliases[alias] > 1:
             findings.append((record, "duplicate_alias"))
@@ -246,6 +282,8 @@ class Catalog:
             old = previous.get(identity)
             if old and not record["ambiguous"]:
                 record["description"] = old["description"]
+                if old.get("display_label"):
+                    record["display_label"] = old["display_label"]
                 if old["alias"]:
                     record["alias"] = old["alias"]
                 previous_options = old["properties"].get("options", {}).get("value", [])

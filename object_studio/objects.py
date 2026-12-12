@@ -2,11 +2,12 @@
 
 import ast
 from collections import Counter
+import json
 from pathlib import Path
 import re
 
-from .catalog import Catalog, SCHEMA, valid_alias
-from .export import python_literal
+from .catalog import Catalog, SCHEMA, key, valid_alias
+from .export import Preview, python_literal
 from .export_fields import CORE_FIELDS, core_record, field_inventory, project_record
 
 
@@ -102,6 +103,10 @@ def append_large_record(lines, name, block):
 
 def objects_file(name, records, fields=None, *, core=False):
     stem = project_name(name) + "_objects"
+    return {Path(stem + ".sikuli") / (stem + ".py"): objects_content(records, fields, core=core)}
+
+
+def objects_content(records, fields=None, *, core=False):
     if not records:
         raise ValueError("Önce örnek penceresini tarayın veya kayıtlı bir katalog açın.")
     def visual_order(row):
@@ -181,14 +186,18 @@ def objects_file(name, records, fields=None, *, core=False):
     lines.append("    u'components': [")
     lines.extend("        {},".format(identifier) for identifier in names)
     lines.extend(("    ],", "}", ""))
-    return {Path(stem + ".sikuli") / (stem + ".py"): "\n".join(lines).encode("utf-8")}
+    return "\n".join(lines).encode("utf-8")
 
 
 def load_objects(path):
+    return Catalog.from_document(catalog_document(path, path.read_bytes()))
+
+
+def catalog_document(path, content):
     if path.suffix.lower() == ".json":
-        return Catalog.load(path)
+        return json.loads(content.decode("utf-8-sig"))
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        tree = ast.parse(content.decode("utf-8-sig"), filename=str(path))
         assignments = {}
         for node in tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -208,9 +217,32 @@ def load_objects(path):
                 document[name] = ast.literal_eval(value)
         if document.get("format") == SELECTION_FORMAT:
             raise ValueError("This file contains selected fields. Open an Objects catalog exported with Core or All fields.")
-        return Catalog.from_document(document)
+        return document
     except (SyntaxError, TypeError) as error:
         raise ValueError("OBJECTS dosyası geçerli bir veri kataloğu içermiyor.") from error
+
+
+def preview_catalog_save(path, original, records):
+    document = catalog_document(path, original)
+    if path.suffix.lower() == ".json":
+        previous = document["components"]
+        old_aliases = Counter(row["alias"] for row in previous)
+        new_keys = Counter(key(row) for row in records)
+        new_names = {key(row): row["alias"] for row in records}
+        renamed = {row["alias"]: new_names[key(row)] for row in previous
+                   if old_aliases[row["alias"]] == 1 and new_keys[key(row)] == 1}
+        if isinstance(document.get("options"), list):
+            for option in document["options"]:
+                if isinstance(option, dict) and isinstance(option.get("component"), str):
+                    option["component"] = renamed.get(option["component"], option["component"])
+        document["components"] = records
+        content = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    else:
+        content = objects_content(records, core=document.get("profile") == "core")
+    preview = Preview(path.parent, {Path(path.name): content})
+    if preview.files[path][0] != original:
+        raise ValueError("Katalog dosyası açıldıktan sonra değişti. Dosyayı yeniden açın.")
+    return preview
 
 
 def component_literal(entry, assignments, index_line):

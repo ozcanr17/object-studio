@@ -45,7 +45,7 @@ Nesne dışa aktarımı seçilen kapsamı tek `<proje>_objects.sikuli/<proje>_ob
 
 Her kayıt ortak özellikler ve sağlayıcı gözleminden oluşur. Teknik seçici ayrı saklanır. Etiket ilişkisi sağlayıcının bağıyla veya aynı kapsayıcıda tekil bir bitişik eşleşmeyle kurulur. Kimlik adayları pencere görüntüsündeki eşleşme sayılarıyla tutulur. Win32 UIA bildirilen özellik ve örüntüleri dinamik olarak sorgular. Java Access Bridge kullanılabilir bağlam alanlarını ve ilişkileri, AT-SPI kullanılabilir nesne özniteliklerini, durum ve arayüz verilerini taşır. Ham anlık ağaç yolu, UIA çalışma kimliği, mümkün olduğunda erişilebilirlik yolu ve ekran sınırları gözleme aittir. [Alan sözleşmesi](objects_format.md)
 
-**Göster** ayrı bir doğrulama taraması yapar. Yalnız tekil ve görünür fixture eşleşmesi için tıklamaları geçiren sarı çerçeve gösterilir. Sekme seçimi kullanıcının olduğu yerde kalır.
+**Göster** doğrulama taraması yapar. Qt veya Swing hedef sekmesi kapalıysa kayıtlı sekme yolunu açar ve yeniden tarar. Yalnız tekil ve görünür eşleşme için tıklamaları geçiren sarı çerçeve gösterilir.
 
 ## Arayüz dili ve Java kapsamı
 

@@ -12,14 +12,15 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, review_records, scope_title, valid_alias
+from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, review_records,
+                      scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
 from .i18n import set_language, translate as tr_text
-from .objects import LARGE_LITERAL, load_objects, objects_file, project_name
+from .objects import LARGE_LITERAL, catalog_document, load_objects, objects_file, preview_catalog_save, project_name
 from .typography import Typography
 from .ui_text import CHANGES, FIELDS, REVIEW, ROLES, SOURCES, STATES, error_text, help_html, search_text
 
@@ -429,7 +430,7 @@ class ScanJob(C.QRunnable):
             if self.action:
                 record, action, value = self.action
                 if action == "highlight":
-                    result = capture.scan(self.session, self.title, self.cancelled)
+                    result = capture.highlight_snapshot(self.session, self.title, record, self.cancelled)
                 elif action == "navigate":
                     capture.open_fixture_tab(self.session, record["window"], value, self.cancelled)
                     result = None
@@ -487,6 +488,7 @@ class Studio(W.QMainWindow):
         self.preview = None
         self.export_files = None
         self.export_field_selection = None
+        self.opened_catalog = None
         self.export_findings = []
         self.ambiguous_rows = set()
         self.export_counts = None
@@ -561,9 +563,10 @@ class Studio(W.QMainWindow):
         heading.addWidget(title)
         heading.addStretch()
         self.open_button = caption_button(tr_text("Katalog Aç · Ctrl+O"), self.open_catalog)
+        self.save_catalog_button = button(tr_text("Kataloğu Kaydet"), self.save_catalog)
         self.theme_button = caption_button(tr_text("Açık Tema"), self.toggle_theme)
         self.settings_button = caption_button(tr_text("Görünüm Ayarları"), self.show_settings)
-        for control in (self.open_button, self.theme_button, self.settings_button):
+        for control in (self.open_button, self.save_catalog_button, self.theme_button, self.settings_button):
             heading.addWidget(control)
         heading.addSpacing(4)
         divider = W.QFrame(objectName="captionDivider")
@@ -571,6 +574,7 @@ class Studio(W.QMainWindow):
         heading.addWidget(divider, alignment=C.Qt.AlignVCenter)
         heading.addSpacing(4)
         W.QShortcut(G.QKeySequence(G.QKeySequence.Open), bar, activated=self.open_button.click)
+        W.QShortcut(G.QKeySequence(G.QKeySequence.Save), bar, activated=self.save_catalog_button.click)
         self.caption_controls = {}
         for icon, action, purpose in (("minimize", self.showMinimized, tr_text("Küçült")),
                                        ("maximize", self.toggle_maximized, tr_text("Büyüt")),
@@ -819,8 +823,11 @@ class Studio(W.QMainWindow):
         for control in (self.copy_alias_button, self.apply_alias_button, self.discard_alias_button):
             alias_row.addWidget(control)
         self.reveal_button = button(tr_text("Göster"), self.reveal_window,
-                                    tr_text("Açık örnek penceredeki bileşeni sarı çerçeveyle gösterin. Süreyi Ayarlar’dan değiştirin."))
+                                    tr_text("İlgili sekmeyi açın ve bileşeni sarı çerçeveyle gösterin."))
         alias_row.addWidget(self.reveal_button)
+        self.suggest_name_button = button(tr_text("Ad Öner"), self.suggest_names,
+                                          tr_text("Eksik adları bileşenin bağlamından önerin."))
+        alias_row.addWidget(self.suggest_name_button)
         layout.addLayout(alias_row)
         self.action_panel = W.QWidget()
         action_row = W.QHBoxLayout(self.action_panel)
@@ -1490,11 +1497,17 @@ class Studio(W.QMainWindow):
         self.live_button.setText(tr_text("Taramayı Durdur") if self.live else
                                  tr_text("Seçimi İptal Et") if self.pick_armed else tr_text("Canlı Tarama"))
         self.alias.setEnabled(editing and not busy and self.active_record is not None)
+        self.suggest_name_button.setEnabled(self.alias.isEnabled())
+        record = self.active_record
+        self.suggest_name_button.setVisible(bool(record and (
+            (not record["label"].strip() and not record.get("display_label", "").strip()) or
+            not valid_alias(record["alias"]))))
         self.description.setEnabled(editing and self.active_record is not None)
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
         self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
+                                          and self.session.process.poll() is None
                                           and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
         self.action_panel.setEnabled(editing and not busy)
@@ -1511,6 +1524,10 @@ class Studio(W.QMainWindow):
         self.edit_fields_button.setToolTip("" if can_edit_fields else
                                           tr_text("Alanları seçmek için kapsamda en az bir bileşen olmalı."))
         self.open_button.setEnabled(editing and not busy)
+        self.save_catalog_button.setVisible(self.opened_catalog is not None)
+        self.save_catalog_button.setEnabled(editing and not busy and self.opened_catalog is not None)
+        if self.opened_catalog:
+            self.save_catalog_button.setToolTip(tr_text("Açılan dosyaya kaydet · Ctrl+S\n{}").format(self.opened_catalog[0]))
         self.copy_button.setEnabled(editing and bool(self.code_payload))
         self.destination_button.setEnabled(editing and self.export_files is not None)
         self.write_button.setEnabled(editing and self.preview is not None)
@@ -1582,17 +1599,17 @@ class Studio(W.QMainWindow):
         if job.cancelled.is_set():
             self.controls()
             return
-        if job.action and job.action[1] == "highlight":
-            self.show_highlight(job.action[0], *snapshots[0])
-            self.controls()
-            return
-        self.source = snapshots[-1][1][3]
         for title, (_, coverage, _, _) in snapshots:
             paths = sorted((path for path in coverage if path), key=lambda path: -path.count(" › "))
             if paths and (len(paths) == 1 or paths[0].startswith(paths[1] + " › ")):
                 self.open_tabs[title] = paths[0]
             else:
                 self.open_tabs.pop(title, None)
+        if job.action and job.action[1] == "highlight":
+            self.show_highlight(job.action[0], *snapshots[0])
+            self.controls()
+            return
+        self.source = snapshots[-1][1][3]
         if self.pick_point is not None:
             point, self.pick_point = self.pick_point, None
             try:
@@ -2001,7 +2018,8 @@ class Studio(W.QMainWindow):
 
     @staticmethod
     def component_name(record):
-        return (record["properties"].get("caption", {}).get("value")
+        return ((record.get("display_label") if not record["label"].strip() else None)
+                or record["properties"].get("caption", {}).get("value")
                 or record["label"] or record["alias"] or tr_text("(etiketsiz)"))
 
     def row_text(self, record, all_fixtures):
@@ -2126,8 +2144,10 @@ class Studio(W.QMainWindow):
         self.select_row(next(row for row in range(self.table.rowCount()) if self.record_at(row) is record))
         if self.details.isHidden():
             self.toggle_details()
-        if code in ("invalid_alias", "duplicate_alias"):
+        if code in ("missing_alias", "invalid_alias", "duplicate_alias"):
             self.focus_alias()
+        elif code == "missing_label":
+            self.suggest_name_button.setFocus()
         elif code == "ambiguous":
             self.inspector.setCurrentWidget(self.locator)
         else:
@@ -2183,9 +2203,11 @@ class Studio(W.QMainWindow):
                                   tr_text("Taranan bileşenlerin verileri burada görünür."))
         if record:
             props = record["properties"]
-            fields = [(tr_text("Kaynak etiketi"), record["label"]), (tr_text("Kaynak"), tr_text(SOURCES.get(record["source"], record["source"]))),
+            fields = [(tr_text("Kaynak etiketi"), record["label"].strip() or "—"), (tr_text("Kaynak"), tr_text(SOURCES.get(record["source"], record["source"]))),
                       (tr_text("Durum"), self.row_text(record, False)[-1]),
                       (tr_text("Seçici eşleşmesi"), tr_text("Belirsiz") if id(record) in self.ambiguous_rows else tr_text("Gözlemlenen kapsamda tekil"))]
+            if not record["label"].strip() and record.get("display_label"):
+                fields.append((tr_text("Katalog etiketi"), record["display_label"]))
             if "caption" in props:
                 fields.append((tr_text("İlişkili etiket"), property_text(props["caption"])))
             if props.get("selection", {}).get("status") == "supported":
@@ -2467,6 +2489,7 @@ class Studio(W.QMainWindow):
                 return
             self.highlight.timer.setInterval(self.highlight_ms)
             self.highlight.show_bounds(bounds, platform)
+            self.active_title = title
             self.notify(tr_text("Gösteriliyor · ") + self.component_name(target))
         except (RuntimeError, OSError) as error:
             self.highlight.hide()
@@ -2642,6 +2665,27 @@ class Studio(W.QMainWindow):
         self.rebuild()
         self.notify(tr_text("Python adı güncellendi."))
 
+    def suggest_names(self):
+        record = self.active_record
+        if not record or not self.suggest_name_button.isVisible() or not self.suggest_name_button.isEnabled():
+            return
+        label, alias = suggest_missing_names(record, self.catalog.records, role_text(record))
+        if not record["label"].strip() and not record.get("display_label", "").strip():
+            record["display_label"] = label
+        if not valid_alias(record["alias"]):
+            self.alias_drafts.pop(self.alias_draft_key(), None)
+            record["alias"] = alias
+        self.clear_export()
+        self.rebuild()
+        # Rebuilding deliberately clears ambiguous selections. Return to this exact catalog row.
+        if self.active_record is not record:
+            if not any(item is record for item in self.items):
+                self.search.clear()
+            row = next((row for row in range(self.table.rowCount()) if self.record_at(row) is record), None)
+            if row is not None:
+                self.select_row(row)
+        self.notify(tr_text("Katalog adı güncellendi."))
+
     def discard_alias(self):
         if self.active_record is not None:
             self.clear_alias_error()
@@ -2659,7 +2703,10 @@ class Studio(W.QMainWindow):
         path = self.open_catalog_path()
         if path:
             try:
-                self.catalog = load_objects(Path(path))
+                target = Path(path).resolve()
+                original = target.read_bytes()
+                self.catalog = Catalog.from_document(catalog_document(target, original))
+                self.opened_catalog = target, original
                 self.alias_drafts.clear()
                 if self.session is None:
                     self.source = "Kayıtlı katalog"
@@ -2672,6 +2719,29 @@ class Studio(W.QMainWindow):
                 self.notify(tr_text("Katalog açıldı · {} bileşen").format(len(self.catalog.records)), True)
             except (ValueError, OSError) as error:
                 self.report(str(error))
+
+    def save_catalog(self):
+        if not self.opened_catalog or not self.save_catalog_button.isEnabled():
+            return
+        path, original = self.opened_catalog
+        try:
+            if path.read_bytes() != original:
+                raise ValueError(tr_text("Katalog dosyası açıldıktan sonra değişti. Dosyayı yeniden açın."))
+            if self.catalog.records == Catalog.from_document(catalog_document(path, original)).records:
+                self.notify(tr_text("Katalogda kaydedilecek değişiklik yok."))
+                return
+            preview = preview_catalog_save(path, original, self.catalog.records)
+            if not self.confirm_dialog(tr_text("Açılan kataloğu kaydet"),
+                                       tr_text("Değişiklikler bu dosyaya yazılacak. Önceki sürüm aynı klasörde yedeklenecek.\n\n{}").format(path)):
+                return
+            backups = preview.write()
+            self.opened_catalog = path, preview.files[path][1]
+            if backups:
+                self.notify(tr_text("Katalog kaydedildi · Yedek: {}").format(backups[0].name), True)
+            else:
+                self.notify(tr_text("Katalogda kaydedilecek değişiklik yok."))
+        except (ValueError, OSError) as error:
+            self.report(error_text(str(error)))
 
     def prepare_selected(self):
         self.prepare_export(mode_override="selected" if self.selected_records() else "catalog")
