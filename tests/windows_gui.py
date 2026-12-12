@@ -17,7 +17,7 @@ from PyQt5.QtTest import QTest
 from object_studio import capture
 from object_studio.catalog import key
 from object_studio.field_picker import FieldPicker
-from object_studio.objects import load_objects
+from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects
 from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
 
 
@@ -782,9 +782,20 @@ def main():
             show_studio(studio)
             with patch.object(studio, "prompt_text", return_value=("inventory", True)):
                 click(studio.export_button)
+            assert "Tam katalog" in studio.export_summary.text()
+            assert studio.code.lineWrapMode() == W.QPlainTextEdit.WidgetWidth
+            assert '    u"label": u"Inventory List",\n' in studio.code_payload
+            assert studio.destination_button.isEnabled() and not studio.write_button.isEnabled()
+            capture_image(studio, evidence, "windows-export-readable-preview.png")
             accept_destination(studio, destination)
             saved = destination / "inventory_objects.sikuli" / "inventory_objects.py"
             assert not saved.exists() and "Örnek 64" in studio.code.toPlainText()
+            assert studio.export_location.text() == str(saved)
+            assert studio.export_jump.count() == 1
+            studio.export_jump.setCurrentIndex(0)
+            studio.export_jump.activated.emit(0)
+            assert studio.output.currentWidget() is studio.code
+            assert studio.code.textCursor().block().text().endswith((" = {", " = {}((".format(LARGE_LITERAL)))
             with patch.object(studio, "confirm_dialog", return_value=True):
                 click(studio.write_button)
             exported = load_objects(saved).records
@@ -792,6 +803,12 @@ def main():
             assert exported[0]["identity_candidates"]
             assert len(exported[0]["observation"]["provider_properties"]) >= 30
             assert exported[0]["observation"]["address"]["tree_path"]
+            assert studio.output.currentWidget() is studio.code
+            assert studio.export_location.text() == str(saved) and "Dosya kaydedildi" in studio.export_note.text()
+            with patch.object(G.QDesktopServices, "openUrl", return_value=True) as open_url:
+                click(studio.open_export_button)
+            assert Path(open_url.call_args[0][0].toLocalFile()) == saved.parent
+            capture_image(studio, evidence, "windows-export-readable-saved.png")
             print("PASS single objects export · identity candidates, provider properties, list values and timed highlight")
             check_export_fields(studio, destination, listed, evidence)
 
@@ -915,7 +932,9 @@ def main():
             exported = load_objects(catalog_file).records
             assert len(exported) == len(studio.catalog.records)
             lines = catalog_file.read_text(encoding="utf-8").splitlines()
-            assert len([line for line in lines if ' = {u"alias":' in line]) == len(exported)
+            assert sum(line.endswith(" = {}((".format(LARGE_LITERAL)) for line in lines) == len(exported)
+            assert max(map(len, lines)) <= LINE_WIDTH
+            assert studio.export_jump.count() == len(exported)
             assert {"qt", "swing"} == {row["fixture"] for row in exported}
             assert all(row["observation"].get("provider_properties") for row in exported)
             assert any(row["properties"].get("background_family", {}).get("value") == "Turuncu" for row in exported)

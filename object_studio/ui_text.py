@@ -341,8 +341,9 @@ kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
 <b>Klasör Seç</b> ile dosya değişikliklerini inceleyin ve <b>Kaydet</b>’e basın.
 Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
-dosyasını oluşturur. Her bileşen bir Python değişkenine tek satırda atanır. <tt>OBJECTS</tt>
-bu değişkenleri bir katalogda toplar. <b>Katalog Aç</b> (Ctrl+O) ile daha sonra örnek pencereyi açmadan
+dosyasını oluşturur. Her bileşen kendi Python değişkenine atanır. Alanlar girintili satırlarda
+yer alır. <b>Bileşene git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
+ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
 <p>Belirli alanlara ihtiyacınız varsa <b>Alanları seç → Alanları Düzenle…</b> ile listeyi
 açın. Alanları arayın, kutuları işaretleyin ve üzerine gelerek açıklamalarını okuyun.
@@ -416,7 +417,8 @@ the displayed table as CSV or JSON.</p>
 <h3>6. Export and reopen a catalog</h3>
 <p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
 A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
-Each component is assigned to a Python variable. <tt>OBJECTS</tt> indexes those variables.
+Each component is assigned to a Python variable with indented fields. Choose <b>Go to component…</b>
+to jump to its block in the preview. After saving, the file path and <b>Open Saved Folder</b> appear.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
 <p>For a smaller data module, choose <b>Select fields → Edit Fields…</b> and mark the
 fields you need. Search by name or key path and hover over a field to read its purpose.

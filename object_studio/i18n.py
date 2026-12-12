@@ -1,6 +1,18 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Kodu Kopyala": "Copy Code",
+    "Kayıt Klasörünü Aç": "Open Saved Folder",
+    "Kaydedilen nesne dosyasının bulunduğu klasörü açın.": "Open the folder containing the saved object file.",
+    "Tam katalog": "Full catalog",
+    "{} bileşen · {} · {}": "{} components · {} · {}",
+    "Dosya kaydedildi.": "File saved.",
+    "Dosya konumu": "File path",
+    "Önizleme hazır. Dosyayı yazmak için kayıt klasörünü seçin.": "Preview ready. Choose a folder to save the file.",
+    "Kapsamı seçin ve Önizle’ye basın.": "Choose a scope and click Preview.",
+    "Kayıt klasörü açılamadı.": "The destination folder could not be opened.",
+    "Önizlemede bileşene git": "Go to component in preview",
+    "Bileşene git…": "Go to component…",
     "Dışa aktarılacak alanlar": "Fields to export",
     "Alan kapsamı": "Field scope",
     "Tüm alanlar": "All fields",

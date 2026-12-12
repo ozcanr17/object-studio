@@ -18,7 +18,7 @@ from .export import Preview
 from .export_fields import field_inventory
 from .field_picker import FieldPicker
 from .i18n import set_language, translate as tr_text
-from .objects import load_objects, objects_file, project_name
+from .objects import LARGE_LITERAL, load_objects, objects_file, project_name
 from .typography import Typography
 from .ui_text import CHANGES, FIELDS, ROLES, SOURCES, STATES, error_text, help_html, search_text
 
@@ -78,7 +78,7 @@ def stylesheet(theme):
         QLineEdit, QComboBox {{ padding:3px 8px; min-height:{control_height}px; }}
         QComboBox {{ padding-right:28px; }}
         /* List-box mode respects the visible row limit and uses a scrollbar. */
-        QComboBox#inspectorChoice {{ combobox-popup:0; }}
+        QComboBox#inspectorChoice, QComboBox#exportObjectJump {{ combobox-popup:0; }}
         QComboBox::drop-down {{ subcontrol-origin:padding; subcontrol-position:top right;
                                width:26px; border:none; background:transparent; }}
         QComboBox::down-arrow {{ image:url("{chevron}"); width:12px; height:12px; }}
@@ -481,6 +481,8 @@ class Studio(W.QMainWindow):
         self.preview = None
         self.export_files = None
         self.export_field_selection = None
+        self.export_counts = None
+        self.saved_objects_path = None
         self.code_payload = ""
         self.items = []
         self.open_tabs = {}
@@ -943,23 +945,48 @@ class Studio(W.QMainWindow):
         top.addStretch()
         layout.addLayout(top)
 
+        preview_header = W.QHBoxLayout()
+        self.export_summary = label("", "muted")
+        self.export_summary.setWordWrap(True)
+        preview_header.addWidget(self.export_summary, 1)
+        self.export_jump = W.QComboBox(objectName="exportObjectJump")
+        self.export_jump.setAccessibleName(tr_text("Önizlemede bileşene git"))
+        self.export_jump.setMaxVisibleItems(10)
+        self.export_jump.setMaximumWidth(340)
+        self.export_jump.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.export_jump.setMinimumContentsLength(21)
+        self.export_jump.setEditable(True)
+        self.export_jump.lineEdit().setPlaceholderText(tr_text("Bileşene git…"))
+        self.export_jump.setInsertPolicy(W.QComboBox.NoInsert)
+        self.export_jump.completer().setFilterMode(C.Qt.MatchContains)
+        self.export_jump.activated.connect(self.go_to_export_object)
+        preview_header.addWidget(self.export_jump)
+        layout.addLayout(preview_header)
         self.output = W.QTabWidget()
         self.code, self.diff = editor(), editor()
         for widget, name in ((self.code, tr_text("Nesne Verileri")), (self.diff, tr_text("Dosya Değişiklikleri"))):
+            widget.setLineWrapMode(W.QPlainTextEdit.WidgetWidth)
+            widget.setWordWrapMode(G.QTextOption.WrapAtWordBoundaryOrAnywhere)
             self.output.addTab(widget, name)
         self.code.setPlaceholderText(tr_text("Bir kapsam seçip Önizle’ye basın."))
         self.diff.setPlaceholderText(tr_text("Dosya değişikliklerini görmek için kayıt klasörünü seçin."))
         layout.addWidget(self.output, 1)
 
+        self.export_location = W.QLineEdit(readOnly=True)
+        self.export_location.setAccessibleName(tr_text("Dosya konumu"))
+        layout.addWidget(self.export_location)
         bottom = W.QHBoxLayout()
-        self.export_note = label(tr_text("Önizlemeden sonra kayıt klasörünü seçebilirsiniz."), "muted")
+        self.export_note = label("", "muted")
         self.export_note.setWordWrap(True)
+        self.export_note.setTextInteractionFlags(C.Qt.TextSelectableByMouse)
         bottom.addWidget(self.export_note, 1)
-        self.copy_button = button(tr_text("Kopyala"), self.copy_code, tr_text("Nesne verilerinin önizlemesini panoya kopyalayın."))
+        self.copy_button = button(tr_text("Kodu Kopyala"), self.copy_code, tr_text("Nesne verilerinin önizlemesini panoya kopyalayın."))
+        self.open_export_button = button(tr_text("Kayıt Klasörünü Aç"), self.open_export_folder,
+                                         tr_text("Kaydedilen nesne dosyasının bulunduğu klasörü açın."))
         self.destination_button = button(tr_text("Klasör Seç…"), self.choose_export_destination,
                                          tr_text("Kayıt klasörünü seçip değişecek dosyaları inceleyin."))
         self.write_button = button(tr_text("Kaydet"), self.write_export, tr_text("İncelediğiniz nesne dosyasını kaydedin."), True)
-        for widget in (self.copy_button, self.destination_button, self.write_button):
+        for widget in (self.copy_button, self.open_export_button, self.destination_button, self.write_button):
             bottom.addWidget(widget)
         layout.addLayout(bottom)
         self.mode.currentIndexChanged.connect(self.clear_export)
@@ -1369,9 +1396,8 @@ class Studio(W.QMainWindow):
         self.validation.setPlainText(warnings)
         self.history.setCurrentIndex(history_tab)
         self.code.setPlainText(self.code_payload)
+        self.index_export_objects()
         self.diff.setPlainText(diff)
-        if self.export_files:
-            self.export_note.setText(tr_text("Nesne dosyası önizlemeye hazır."))
         self.output.setCurrentIndex(output)
         if self.inspector.isTabVisible(inspector_tab):
             self.inspector.setCurrentIndex(inspector_tab)
@@ -1466,6 +1492,7 @@ class Studio(W.QMainWindow):
         self.copy_button.setEnabled(editing and bool(self.code_payload))
         self.destination_button.setEnabled(editing and self.export_files is not None)
         self.write_button.setEnabled(editing and self.preview is not None)
+        self.update_export_status()
         self.reference_take.setEnabled(editing and not busy and bool(self.catalog.records))
         self.reference_open.setEnabled(editing and not busy)
         self.compare_button.setEnabled(editing and not busy and self.reference_catalog is not None)
@@ -2486,14 +2513,62 @@ class Studio(W.QMainWindow):
     def clear_export(self):
         self.preview = None
         self.export_files = None
+        self.export_counts = None
+        self.saved_objects_path = None
         self.code_payload = ""
         self.code.clear()
         self.diff.clear()
-        self.export_note.setText(
-            tr_text("Alan seçimi bir veri modülü üretir. Kataloğu yeniden açabilmek için Tüm alanlar seçeneğini kullanın.")
-            if self.field_mode.currentData() == "selected" else
-            tr_text("Önizlemeden sonra kayıt klasörünü seçebilirsiniz."))
         self.controls()
+
+    def update_export_status(self):
+        self.open_export_button.setVisible(self.saved_objects_path is not None)
+        self.export_summary.setVisible(self.export_counts is not None)
+        self.export_jump.setVisible(self.export_counts is not None)
+        location = self.saved_objects_path
+        if location is None and self.preview is not None:
+            location = self.preview.root / next(iter(self.export_files))
+        location_text = str(location) if location else ""
+        self.export_location.setVisible(bool(location_text))
+        if self.export_location.text() != location_text:
+            self.export_location.setText(location_text)
+            self.export_location.setCursorPosition(0)
+        self.export_location.setToolTip(location_text)
+        if self.export_counts is not None:
+            count, fields = self.export_counts
+            relative = next(iter(self.export_files))
+            kind = tr_text("Tam katalog") if fields is None else tr_text("Seçili alan çıktısı · {} alan").format(fields)
+            self.export_summary.setText(tr_text("{} bileşen · {} · {}").format(count, kind, relative.name))
+        if self.saved_objects_path is not None:
+            message = tr_text("Dosya kaydedildi.")
+        elif self.preview is not None:
+            message = tr_text("Değişiklikleri inceleyip Kaydet’e basın.")
+        elif self.export_files:
+            message = tr_text("Önizleme hazır. Dosyayı yazmak için kayıt klasörünü seçin.")
+        elif self.field_mode.currentData() == "selected":
+            message = tr_text("Alan seçimi bir veri modülü üretir. Kataloğu yeniden açabilmek için Tüm alanlar seçeneğini kullanın.")
+        else:
+            message = tr_text("Kapsamı seçin ve Önizle’ye basın.")
+        self.export_note.setText(message)
+        self.export_note.setToolTip(message)
+
+    def index_export_objects(self):
+        self.export_jump.clear()
+        assignment = re.compile(r"([a-z_][a-z_0-9]*) = (?:\{\}?|" + LARGE_LITERAL + r"\(\()")
+        for line_number, line in enumerate(self.code_payload.splitlines()):
+            match = assignment.fullmatch(line)
+            if match:
+                self.export_jump.addItem(match[1], line_number)
+        self.export_jump.setCurrentIndex(-1)
+        self.export_jump.setToolTip(tr_text("Önizlemede bileşene git"))
+
+    def go_to_export_object(self, index):
+        line_number = self.export_jump.itemData(index)
+        if line_number is not None:
+            self.output.setCurrentWidget(self.code)
+            self.code.setTextCursor(G.QTextCursor(self.code.document().findBlockByLineNumber(line_number)))
+            self.code.centerCursor()
+            self.export_jump.lineEdit().setCursorPosition(0)
+            self.export_jump.setToolTip(self.export_jump.itemText(index))
 
     def choose_export_fields(self, records, inventory=None):
         if not records:
@@ -2550,15 +2625,13 @@ class Studio(W.QMainWindow):
         self.pages.setCurrentWidget(self.export_page)
         self.clear_export()
         self.settings.setValue("objects_project", name)
-        relative, contents = next(iter(files.items()))
+        contents = next(iter(files.values()))
         self.code_payload = contents.decode("utf-8")
         self.code.setPlainText(self.code_payload)
+        self.index_export_objects()
         self.export_files = files
+        self.export_counts = len(records), len(fields) if fields is not None else None
         self.output.setCurrentWidget(self.code)
-        summary = tr_text("{} bileşen · {}").format(len(records), relative.as_posix())
-        if fields is not None:
-            summary += "  |  " + tr_text("Seçili alan çıktısı · {} alan").format(len(fields))
-        self.export_note.setText(summary)
         self.notify(tr_text("Nesne dosyası önizlemeye hazır."))
         self.controls()
 
@@ -2571,11 +2644,11 @@ class Studio(W.QMainWindow):
             try:
                 root = Path(destination).resolve()
                 self.preview = Preview(root, self.export_files)
+                self.saved_objects_path = None
                 changes = self.preview.diff().splitlines(keepends=True)
                 self.diff.setPlainText("".join(tr_text("Değişiklik yok · ") + line[len("Unchanged · "):]
                                                if line.startswith("Unchanged · ") else line for line in changes))
                 self.output.setCurrentWidget(self.diff)
-                self.export_note.setText(tr_text("Kaydedilecek konum · {}").format(root))
                 self.notify(tr_text("Değişiklikleri inceleyip Kaydet’e basın."))
             except (ValueError, UnicodeError, OSError) as error:
                 self.preview = None
@@ -2599,6 +2672,12 @@ class Studio(W.QMainWindow):
         W.QApplication.clipboard().setText(self.code_payload)
         self.notify(tr_text("Nesne verileri panoya kopyalandı."))
 
+    def open_export_folder(self):
+        if self.saved_objects_path is not None:
+            folder = self.saved_objects_path.parent
+            if not folder.is_dir() or not G.QDesktopServices.openUrl(C.QUrl.fromLocalFile(str(folder))):
+                self.report(tr_text("Kayıt klasörü açılamadı."))
+
     def write_export(self):
         if self.preview is None:
             return
@@ -2607,8 +2686,9 @@ class Studio(W.QMainWindow):
             return
         try:
             backups = self.preview.write()
+            self.saved_objects_path = self.preview.root / next(iter(self.export_files))
+            self.output.setCurrentWidget(self.code)
             message = tr_text("Dosyalar kaydedildi.") if not backups else tr_text("Dosyalar kaydedildi · {} yedek oluşturuldu.").format(len(backups))
-            self.export_note.setText(message)
             self.notify(message, True)
         except (ValueError, OSError) as error:
             self.report(str(error))

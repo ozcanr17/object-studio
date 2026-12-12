@@ -9,7 +9,7 @@ from object_studio.capture import normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
 from object_studio.export_fields import field_inventory
-from object_studio.objects import load_objects, objects_file
+from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
 
 
 def sample():
@@ -91,10 +91,11 @@ class ObjectExportTests(unittest.TestCase):
             path.write_bytes(path.read_bytes() + b"\nraise RuntimeError('This must not run')\n")
             self.assertEqual(load_objects(path).records, [record])
 
-    def test_compact_rows_preserve_nested_data_and_unicode_line_breaks(self):
+    def test_indented_blocks_preserve_nested_data_and_unicode_line_breaks(self):
         first = sample()
         first["alias"] = "first"
-        first["description"] = "İşlem\r\nİkinci\tSatır\x85Üçüncü\u2028Dördüncü\u2029Son"
+        first["description"] = ('İşlem\r\nİkinci\tSatır\x85Üçüncü\u2028Dördüncü\u2029Son "\\🎛 ' * 20)
+        first["observation"]["provider_properties"]["long key " * 24] = property_value("Value", "supported")
         first["properties"]["cells"] = property_value(
             [{"row": i, "column": 0, "label": "Satır {} 🎛".format(i)} for i in range(40)], "supported")
         second = sample()
@@ -103,13 +104,12 @@ class ObjectExportTests(unittest.TestCase):
         files = objects_file("playground", [second, first])
         relative, content = next(iter(files.items()))
         self.assertEqual(files, objects_file("playground", [first, second]))
-        rows = [line for line in content.decode("utf-8").splitlines() if ' = {u"alias":' in line]
-        self.assertEqual(len(rows), 2)
-        self.assertTrue(rows[0].startswith('first = {u"alias": u"first", u"label": u"",'))
-        self.assertTrue(rows[0].endswith("}"))
-        self.assertTrue(rows[1].startswith('second = {u"alias": u"second",'))
-        self.assertIn("Satır 39 🎛", rows[0])
-        self.assertIn("\\u2028", rows[0])
+        source = content.decode("utf-8")
+        self.assertIn('first = {\n    u"alias": u"first",\n    u"label": u"",', source)
+        self.assertIn('\n}\n\nsecond = {\n    u"alias": u"second",', source)
+        self.assertIn('u"label": u"Satır 39 🎛"', source)
+        self.assertIn("\\u2028", source)
+        self.assertLessEqual(max(map(len, source.splitlines())), LINE_WIDTH)
 
         document = {"format": "object-studio-fixtures", "schema": 1, "components": [first, second]}
         with tempfile.TemporaryDirectory() as directory:
@@ -142,8 +142,8 @@ class ObjectExportTests(unittest.TestCase):
             root = Path(directory)
             path = root / relative.name
             source = content.decode("utf-8")
-            self.assertIn('component_001 = {u"alias": u"duplicate"', source)
-            self.assertIn('component_002 = {u"alias": u"duplicate"', source)
+            self.assertIn('component_001 = {\n    u"alias": u"duplicate"', source)
+            self.assertIn('component_002 = {\n    u"alias": u"duplicate"', source)
             path.write_text(source, encoding="utf-8")
             self.assertEqual(load_objects(path).records, [first, second])
             path.write_text(source + "\ncomponent_001 = {}\n", encoding="utf-8")
@@ -153,6 +153,23 @@ class ObjectExportTests(unittest.TestCase):
                             .replace('\n\nOBJECTS', ')\n\nOBJECTS', 1), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_objects(path)
+
+    def test_large_export_preserves_literal_data_in_bounded_fragments(self):
+        record = sample()
+        record["alias"] = "large"
+        record["description"] = ("İğne ''' \" \\ \r\n\u2028 🎛 " * 40)
+        record["properties"]["options"] = property_value(
+            ["Örnek {} · {}".format(i, "\\" * 25) for i in range(1900)], "supported")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = objects_file("large", [record])
+            Preview(root, files).write()
+            path = root / next(iter(files))
+            self.assertEqual(load_objects(path).records, [record])
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("large = {}((".format(LARGE_LITERAL), source)
+            self.assertLessEqual(max(map(len, source.splitlines())), LINE_WIDTH)
+            self.assertEqual(runpy.run_path(str(path))["OBJECTS"]["components"], [record])
 
     def test_alias_survives_refresh_without_replacing_selector_or_address(self):
         original = sample()

@@ -12,6 +12,9 @@ from .export_fields import field_inventory, project_record
 
 ROW_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role")
 SELECTION_FORMAT = "object-studio-field-selection"
+LINE_WIDTH = 100
+LARGE_LITERAL = "_OBJECT_DATA"
+CHUNK_SIZE = 8192
 # These Unicode characters also create line breaks in editors and str.splitlines().
 LINE_BREAK_ESCAPES = {ord(char): "\\u{:04x}".format(ord(char)) for char in "\x85\u2028\u2029"}
 
@@ -24,11 +27,77 @@ def project_name(value):
     return name
 
 
-def row_literal(row):
-    fields = [name for name in ROW_FIELDS if name in row]
-    fields.extend(sorted(row.keys() - set(fields)))
-    literal = ", ".join("{}: {}".format(python_literal(name), python_literal(row[name])) for name in fields)
-    return ("{" + literal + "}").translate(LINE_BREAK_ESCAPES)
+def escaped_literal(value):
+    return python_literal(value).translate(LINE_BREAK_ESCAPES)
+
+
+def escaped_chunks(value, width, encode):
+    fragment = []
+    used = 0
+    for character in value:
+        token = encode(character)
+        if fragment and used + len(token) > width:
+            yield "".join(fragment)
+            fragment = []
+            used = 0
+        fragment.append(token)
+        used += len(token)
+    if fragment:
+        yield "".join(fragment)
+
+
+def append_literal(lines, value, depth=0, prefix="", suffix=",", fields=None):
+    indent = "    " * depth
+    start = indent + prefix
+    inner = indent + "    "
+    if isinstance(value, dict) and value:
+        lines.append(start + "{")
+        for field in fields if fields is not None else sorted(value):
+            key_text = escaped_literal(field) + ": "
+            if len(inner + key_text) > LINE_WIDTH - 12:
+                append_literal(lines, field, depth + 1, suffix=":")
+                key_text = ""
+            append_literal(lines, value[field], depth + 1, key_text)
+        lines.append(indent + "}" + suffix)
+        return
+    if isinstance(value, list) and value:
+        if len(value) <= 8 and all(not isinstance(item, (dict, list)) for item in value):
+            compact = start + escaped_literal(value) + suffix
+            if len(compact) <= LINE_WIDTH:
+                lines.append(compact)
+                return
+        lines.append(start + "[")
+        for item in value:
+            append_literal(lines, item, depth + 1)
+        lines.append(indent + "]" + suffix)
+        return
+    literal = escaped_literal(value)
+    if isinstance(value, str) and len(start + literal + suffix) > LINE_WIDTH:
+        lines.append(start + "(")
+        encoding = lambda character: escaped_literal(character)[2:-1]
+        chunks = escaped_chunks(value, max(8, LINE_WIDTH - len(inner) - 3), encoding)
+        lines.extend(inner + 'u"' + part + '"' for part in chunks)
+        lines.append(indent + ")" + suffix)
+    else:
+        lines.append(start + literal + suffix)
+
+
+def append_large_record(lines, name, block):
+    # Jython compiles a module to JVM bytecode with a limit per method and constant.
+    # Text fragments keep those limits independent of the displayed nesting.
+    lines.append("{} = {}((".format(name, LARGE_LITERAL))
+    lines.append("    u'''\\")
+    used = 0
+    escapes = {"\\": "\\\\", "'": "\\'"}
+    for line in block:
+        if used and used + len(line) + 1 > CHUNK_SIZE:
+            lines.extend(("''',", "    u'''\\"))
+            used = 0
+        used += len(line) + 1
+        parts = list(escaped_chunks(line, LINE_WIDTH - 1, lambda char: escapes.get(char, char)))
+        lines.extend(part + "\\" for part in parts[:-1])
+        lines.append(parts[-1] if parts else "")
+    lines.extend(("''',", "))"))
 
 
 def objects_file(name, records, fields=None):
@@ -57,6 +126,7 @@ def objects_file(name, records, fields=None):
     use_alias = fields is None or ("alias",) in fields
     counts = Counter(row["alias"] for row in rows) if use_alias else Counter()
     names = []
+    blocks = []
     fallback = 0
     for row in rows:
         identifier = row["alias"] if use_alias else ""
@@ -68,15 +138,35 @@ def objects_file(name, records, fields=None):
                     break
         names.append(identifier)
         payload = row if fields is None else project_record(row, fields)
-        lines.append("{} = {}".format(identifier, row_literal(payload)))
-    document = "u'format': u{!r}, u'schema': {}, ".format(
-        "object-studio-fixtures" if fields is None else SELECTION_FORMAT, SCHEMA)
+        first_fields = [field for field in ROW_FIELDS if field in payload]
+        ordered = first_fields + sorted(payload.keys() - set(first_fields))
+        block = []
+        append_literal(block, payload, suffix="", fields=ordered)
+        blocks.append(block)
+    large = (sum(map(len, blocks)) > 1800
+             or sum(len(line) for block in blocks for line in block) > 48 * 1024)
+    if large:
+        lines.extend(("# Large catalogs store the same readable literals in bounded text fragments for Jython.",
+                      "from ast import literal_eval as _OBJECT_STUDIO_EVAL",
+                      "",
+                      "def {}(parts):".format(LARGE_LITERAL),
+                      "    return _OBJECT_STUDIO_EVAL(u''.join(parts))",
+                      ""))
+    for identifier, block in zip(names, blocks):
+        if large:
+            append_large_record(lines, identifier, block)
+        else:
+            lines.append("{} = {}".format(identifier, block[0]))
+            lines.extend(block[1:])
+        lines.append("")
+    lines.append("OBJECTS = {")
+    append_literal(lines, "object-studio-fixtures" if fields is None else SELECTION_FORMAT, 1, "u'format': ")
+    append_literal(lines, SCHEMA, 1, "u'schema': ")
     if fields is not None:
-        document += "u'selected_fields': {}, ".format(
-            python_literal([list(path) for path in fields]).translate(LINE_BREAK_ESCAPES))
-    lines.extend(("", "OBJECTS = {" + document + "u'components': ["))
-    lines.extend("    {},".format(identifier) for identifier in names)
-    lines.extend(("]}", ""))
+        append_literal(lines, [list(path) for path in fields], 1, "u'selected_fields': ")
+    lines.append("    u'components': [")
+    lines.extend("        {},".format(identifier) for identifier in names)
+    lines.extend(("    ],", "}", ""))
     return {Path(stem + ".sikuli") / (stem + ".py"): "\n".join(lines).encode("utf-8")}
 
 
@@ -115,4 +205,10 @@ def component_literal(entry, assignments, index_line):
         if len(matches) != 1 or matches[0].lineno >= index_line:
             raise ValueError("Bileşen değişkeni bulunamadı veya yineleniyor.")
         entry = matches[0].value
+    if (isinstance(entry, ast.Call) and isinstance(entry.func, ast.Name)
+            and entry.func.id == LARGE_LITERAL and len(entry.args) == 1 and not entry.keywords):
+        parts = ast.literal_eval(entry.args[0])
+        if not isinstance(parts, tuple) or not all(isinstance(part, str) for part in parts):
+            raise ValueError("OBJECTS dosyası geçerli bir veri kataloğu içermiyor.")
+        entry = ast.parse("".join(parts), mode="eval").body
     return ast.literal_eval(entry)
