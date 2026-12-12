@@ -42,6 +42,15 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
+### Sekme, işlem ve vurgu hatalarının düzeltimi
+
+- **Sekmeler** katalogda seçilebilir kayıtlar. `tab` teknik olarak tam yolu tutar. Python adı ana sekmede `qt_settings_window_tab_appearance`, iç sekmede `qt_settings_window_advanced_tab_profiles` biçiminde yazılır. Katalog sekme adı değişirse bağlı otomatik adlar güncellenir.
+- **İşlem düğmeleri** eskiden son taramadaki görünürlüğe göre eleniyordu. Kullanıcı örnekte başka bir sekmeye geçtiğinde eski kayıt düğmeleri gösterebiliyor, güncel kayıtta ise denetim gizli olduğu için işlem reddediliyordu. Qt ve JavaFX örneklerinde desteklenen işlemler kapalı sekmedeki bilinen kayıtlarda görünür. Bir işlem istenirse araç güncel pencereyi okur, gerekirse bilinen sekmeyi açar ve tek bir eşleşme doğrular. Devre dışı ve salt okunur durumları ayrı ele alınır. Qt’nin Linux `entry` rolü metin alanı olarak sınıflandırılır.
+- **Göster** eskiden Linux’ta pencere yöneticisinin öne getirme işlemini AT-SPI `grabFocus` sonucuna bağlıyordu. AT-SPI bu çağrıyı pencere öne getirme garantisi olarak sunmaz. Yeni akış Qt veya JavaFX örneğine, doğrulanmış denetim veya sekme için kendi penceresinde sarı vurgu çizmesini ve masaüstünden öne gelmeyi istemesini sağlar. Vurgu süresi ayardan gelir. Pencere yöneticisinin odak tercihi ayrıca garanti edilemez. JavaFX sentetik modelinde koordinatla tıklayarak seçme henüz sunulmuyor.
+- **Regresyon senaryosu** önce Lists kaydını alıp örnekte General’a geçiyor, sonra eski kayıttan seçenek değiştiriyor. Ayrıca JavaFX Validation’daki salt okunur alanı okuyor ve kapalı iç sekmedeki alan ile sekme başlığını vurguluyor. Qt ve JavaFX için Windows’ta sarı çerçeve gerçek pencere görüntüsünden doğrulandı. WSL’de JavaFX aynı akışı çalıştırır. WSL’de Qt örneğinin kendi vurgu testi çalışır, Qt AT-SPI keşfi hedef CentOS/RHEL oturumunda ayrıca sınanmalıdır. [Windows kısa test günlüğü](../.evidence/tab-actions-windows.log) · [Linux kısa test günlüğü](../.evidence/tab-actions-linux.log)
+
+### Önceki doğrulamalar ve açık konular
+
 - Kullanıcı seçiminde Qt ve JavaFX var. 40 satırlı özgün JavaFX envanter laboratuvarı ve çalıştırmak için gereken platform kitaplıkları iki arşive de alındı. JavaFX’in yerel sentetik modeli ve Qt’nin işletim sistemi erişilebilirlik kaynağı arayüzde ayrı gösterilir. Qt ve JavaFX kısa test akışı, onay kutusu, radyo, anahtar, kaydırıcı, sayı alanı, seçenekler, tablo, iç sekme ve Apply doğrulaması için `python -m tests.sample_smoke qt javafx` komutunu kullanır.
 - Windows karanlık tema masaüstü testinde Qt ve JavaFX geçti. Güncel Linux arşivi Ubuntu WSL X11’de JavaFX kontrol testini ve Qt örneğinin kendi kontrollerini çalıştırdı. Aynı WSL oturumunda PyAT-SPI geçici olarak sağlandığında Qt penceresi AT-SPI ağacında görünmedi. Hedef CentOS/RHEL oturumlarında Qt canlı taraması ayrıca doğrulanmalıdır. Açık tema ve yüzde 150 ölçek senaryoları bu kısa turda çalıştırılmadı. [Windows](../.evidence/samples-windows.log) · [Linux](../.evidence/samples-linux.log) · [VM kurulum adımları](offline_setup.md#javafx-ve-vmware-paylaşılan-kaynak-klasörü)
 

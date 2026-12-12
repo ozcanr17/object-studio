@@ -108,11 +108,17 @@ def execute(session, request):
     region = request.get("region")
     if region is not None:
         region = rectangle(region)
-    snapshot = acquire(session, title, cancelled)
-    matches = [(row, bounds) for row, bounds, _ in snapshot[0] if row["locator"] == locator]
-    if len(matches) != 1:
-        raise ValueError("Fixture locator is missing or ambiguous.")
-    record, bounds = matches[0]
+    if not isinstance(locator.get("tab"), str):
+        raise ValueError("The locator needs a fixture tab path.")
+    try:
+        snapshot, record = capture.acquire_component(session, title, {
+            "fixture": session.kind, "window": locator["window"], "tab": locator["tab"], "locator": locator
+        }, cancelled)
+    except InterruptedError:
+        cancelled.check()
+        raise
+    cancelled.check()
+    bounds = next(rect for row, rect, _ in snapshot[0] if row is record)
     if record["availability"] != "observed" or record["properties"].get("visible", {}).get("value") is not True:
         raise ValueError("The fixture target is not visible.")
     if region is not None and not contained(bounds, region):

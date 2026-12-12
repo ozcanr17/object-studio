@@ -93,6 +93,12 @@ def check(studio, kind, evidence):
     assert display_role(catalog) == "comboboxlist" and "_comboboxlist_" in catalog["alias"]
     last = value(catalog, "options")[-1]
     assert option_names(catalog)[last].startswith(catalog["alias"] + "_item_")
+    # Leave Studio's selected record in the old tab and navigate the actual fixture.
+    capture.open_fixture_tab(session, "Settings Window", "General", cancelled)
+    hidden = next(row for row, _, _ in capture.scan(session, title, cancelled)[0]
+                  if capture.key(row) == capture.key(catalog)) if kind == "javafx" else None
+    if hidden:
+        assert "select" in capture.available_actions(session, hidden, with_tab_navigation=True)
     act(catalog, "select", last)
     assert value(get("Inventory Option", "combobox"), "selection") == [last]
     assert "_list_inventory_list" in get("Inventory List", "list")["alias"]
@@ -119,8 +125,37 @@ def check(studio, kind, evidence):
             window = capture.adapter().windows(session).get(title)
             W.QApplication.primaryScreen().grabWindow(window).save(str(evidence / "javafx-inventory-window.png"))
     capture.open_fixture_tab(session, "Settings Window", "Advanced › Defaults", cancelled)
-    assert "advanced_defaults_mode_textbox" in get("Mode", "textbox")["alias"]
+    mode = get("Mode", "textbox")
+    tabs = [row for row, _, _ in capture.scan(session, title, cancelled)[0] if row["role"] == "tabitem"]
+    defaults, = [row for row in tabs if row["tab"] == "Advanced › Defaults"]
+    assert defaults["alias"] == kind + "_settings_window_advanced_tab_defaults"
+    assert mode["alias"].endswith("advanced_defaults_mode_textbox")
+    root_name = "Appearance" if kind == "qt" else "Validation"
+    assert any(row["alias"] == kind + "_settings_window_tab_" + root_name.lower() for row in tabs)
+    studio.run_scan(title)
+    wait_for(lambda: studio.job is None)
+    studio.select_key(capture.key(defaults))
+    assert studio.active_record["role"] == "tabitem"
+    studio.select_key(capture.key(mode))
+    capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled)
+    studio.reveal_window()
+    wait_for(lambda: studio.job is None and studio.statusBar().currentMessage().startswith("Gösteriliyor · "))
+    assert studio.open_tabs[title] == "Advanced › Defaults"
+    if evidence and sys.platform == "win32":
+        window = capture.adapter().windows(session)[title]
+        image = W.QApplication.primaryScreen().grabWindow(window).toImage()
+        assert any(image.pixelColor(x, y).name() == "#ffdb39" for y in range(0, image.height(), 2)
+                   for x in range(0, image.width(), 2))
+        image.save(str(evidence / (kind + "-nested-outline.png")))
+    fresh = capture.scan(session, title, cancelled)
+    capture.reveal_in_fixture(session, title, defaults, "900", cancelled)
+    if kind == "javafx":
+        reference, = [row for row, _, _ in fresh[0] if row["label"] == "Reference"]
+        assert capture.available_actions(session, reference, with_tab_navigation=True) == ("read",)
+        result = act(reference, "read")
+        assert "Validation" in result[1]
     print("PASS {}: controls, options, 40 rows, nested scope and Apply verification".format(kind), flush=True)
+    print("PASS {}: stale-tab actions, named tabs and fixture-owned outline".format(kind), flush=True)
 
 
 def main():

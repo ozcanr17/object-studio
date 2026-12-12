@@ -45,7 +45,7 @@ ALIAS_HINT = "Python adını ayrıntılarda düzenlemek için çift tıklayın v
 ACTION_TITLES = {
     "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
     "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
-    "increment": "Artır", "decrement": "Azalt", "verify": "Uygulamayı Doğrula",
+    "increment": "Artır", "decrement": "Azalt", "verify": "Uygulamayı Doğrula", "open_tab": "Sekmeyi Aç",
 }
 ASSETS = Path(__file__).with_name("assets")
 
@@ -422,6 +422,7 @@ class ScanJob(C.QRunnable):
         self.action = action
         self.live_scope = live_scope
         self.applied = False
+        self.fixture_highlight = False
         self.cancelled = Event()
         self.signals = ScanSignals()
 
@@ -430,7 +431,11 @@ class ScanJob(C.QRunnable):
             if self.action:
                 record, action, value = self.action
                 if action == "highlight":
-                    result = capture.highlight_snapshot(self.session, self.title, record, self.cancelled)
+                    if self.session.kind in ("qt", "javafx") and self.session.action_path:
+                        result = capture.reveal_in_fixture(self.session, self.title, record, value, self.cancelled)
+                        self.fixture_highlight = True
+                    else:
+                        result = capture.highlight_snapshot(self.session, self.title, record, self.cancelled)
                 elif action == "navigate":
                     capture.open_fixture_tab(self.session, record["window"], value, self.cancelled)
                     result = None
@@ -1182,7 +1187,8 @@ class Studio(W.QMainWindow):
                                            control_height=max(17, font_px + 3),
                                            button_height=max(17, font_px + 2))))
         for action, tool in self.action_tools.items():
-            icon = {"verify": "check", "increment": "value", "decrement": "value"}.get(action, action)
+            icon = {"verify": "check", "increment": "value", "decrement": "value",
+                    "open_tab": "navigate"}.get(action, action)
             tool.setIcon(material_icon(icon, theme["text"]))
         self.action_header.arrange()
         self.copy_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "copy.svg", theme["text"]))
@@ -1508,7 +1514,7 @@ class Studio(W.QMainWindow):
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
-        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session and not model_only
+        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
                                           and self.session.process.poll() is None
                                           and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
@@ -1618,7 +1624,7 @@ class Studio(W.QMainWindow):
                 self.open_tabs[title] = paths[0]
             else:
                 self.open_tabs.pop(title, None)
-        if job.action and job.action[1] == "highlight":
+        if job.action and job.action[1] == "highlight" and not job.fixture_highlight:
             self.show_highlight(job.action[0], *snapshots[0])
             self.controls()
             return
@@ -1676,14 +1682,18 @@ class Studio(W.QMainWindow):
                     action = job.action[1]
                     if action != "navigate":
                         self.select_key(key(job.action[0]))
-                    if action in ("read", "verify"):
+                    if action == "highlight":
+                        self.active_title = snapshots[0][0]
+                        feedback = tr_text("Gösteriliyor · ") + self.component_name(job.action[0])
+                    elif action in ("read", "verify"):
                         actual = next((item for item in catalog.records if key(item) == key(job.action[0])), None)
                         if action == "verify" and actual:
                             feedback = tr_text("Uygulanan değer doğrulandı · ") + str(actual["properties"]["applied_value"]["value"])
                         else:
                             feedback = self.read_feedback(actual)
-                    elif action == "navigate":
-                        feedback = tr_text("Sekme açıldı · ") + job.action[2]
+                    elif action in ("navigate", "open_tab"):
+                        path = job.action[0]["tab"] if action == "open_tab" else job.action[2]
+                        feedback = tr_text("Sekme açıldı · ") + path
                     else:
                         actual = self.active_record
                         verification = actual["properties"].get("apply_confirmation") if actual else None
@@ -1934,6 +1944,12 @@ class Studio(W.QMainWindow):
                     node.setFont(0, font)
                     groups[path] = node
                 parent = groups[path]
+            if record["role"] == "tabitem" and record["tab"]:
+                parent.setFlags(parent.flags() | C.Qt.ItemIsSelectable)
+                parent.setData(0, C.Qt.UserRole, index)
+                parent.setToolTip(0, "{}\n{}".format(display_tab(record), record["alias"]))
+                self.nav_items[index] = parent
+                continue
             name = self.component_name(record)
             node = W.QTreeWidgetItem(parent, [name, role_text(record)])
             node.setData(0, C.Qt.UserRole, index)
@@ -2356,7 +2372,8 @@ class Studio(W.QMainWindow):
         self.option_count.setText(tr_text("{} / {} seçenek").format(matches, total) if query else tr_text("{} seçenek").format(total))
 
     def record_actions(self, record):
-        return () if id(record) in self.ambiguous_rows else capture.available_actions(self.session, record)
+        return () if id(record) in self.ambiguous_rows else capture.available_actions(
+            self.session, record, with_tab_navigation=True)
 
     def configure_actions(self, record):
         actions = self.record_actions(record)
@@ -2445,6 +2462,9 @@ class Studio(W.QMainWindow):
             return tr_text("Okunabilir değer bulunamadı.")
         props = record["properties"]
         role = record["role"]
+        if role == "tabitem" and props.get("selected", {}).get("status") == "supported":
+            state = tr_text("Açık sekme") if props["selected"]["value"] else tr_text("Sekme")
+            return state if summary else tr_text("Okundu · ") + state
         colors = props.get("rendered_colors", {})
         if role == "canvas" and colors.get("status") == "supported":
             message = tr_text("Çizimden okunan renkler · ") + "  ·  ".join(
@@ -2489,7 +2509,7 @@ class Studio(W.QMainWindow):
             return
         self.highlight.hide()
         title = record["window"] + " · " + capture.SUFFIX[self.session.kind]
-        self.job = ScanJob(self.session, title, (record, "highlight", ""))
+        self.job = ScanJob(self.session, title, (record, "highlight", str(self.highlight_ms)))
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
         self.notify(tr_text("Bileşenin ekran konumu doğrulanıyor…"))

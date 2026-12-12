@@ -12,6 +12,7 @@ def search_text(text):
 
 
 ROLES = {
+    "tabitem": "Sekme",
     "button": "Düğme", "label": "Etiket", "textbox": "Metin alanı",
     "textarea": "Çok satırlı metin", "checkbox": "Onay kutusu", "radio": "Seçim düğmesi",
     "combobox": "Açılır liste", "comboboxlist": "Kaydırılabilir açılır liste",
@@ -337,7 +338,8 @@ ve <b>Advanced</b> gibi sekmeleri ve içlerindeki sekmeleri açın. <b>General</
 Bulunan bileşenler listeye eklenirken alt çubuktaki sayı güncellenir. İşiniz bitince
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı bileşenler sekme ilk açıldığında oluşur.</p>
 <p><b>JavaFX örnek uygulaması</b> için <b>Örneği Aç → Canlı Tarama</b> yeterlidir.
-Bu akış sentetik örnek modelinden okur. Konuma dayalı seçme ve vurgu model modunda kapalıdır.</p>
+Bu akış sentetik örnek modelinden okur. <b>Göster</b> ilgili sekmeyi açıp örneğin
+içinde sarı çerçeve çizer. Konuma göre tıklayarak seçme model modunda kapalıdır.</p>
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
@@ -366,7 +368,8 @@ değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değişti
 bekleme süresini girin. Uygulanan değer eşleşmezse zaman aşımı bildirilir.</p>
 <p>Sağ üstteki komutlar seçili bileşene göre değişir. Örneğin metin kutusunda <b>Sil</b>,
 onay kutusunda <b>İşaretle</b> ve <b>Kaldır</b>, listede <b>Seç</b> kullanılabilir.
-Pasif, kapalı sekmede kalan veya birden fazla hedefle eşleşen kayıtlar değiştirilemez.
+Bilinen sekme kapalıysa Inspector gereken sekmeyi açıp bileşeni tekrar doğrular.
+Pasif veya birden fazla hedefle eşleşen kayıtlar değiştirilemez.
 Bir işlem sırasında sorun olursa <b>İşlem Geçmişi</b>’ndeki uyarıyı inceleyin.</p>
 
 <h3>5. Seçenekleri ve tablo hücrelerini bulun</h3>
@@ -442,7 +445,8 @@ You can change the highlight duration in Settings.</p>
 <b>Open Secondary Window</b> on <b>General</b>. The status bar shows the number of
 components found. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
 <p>For the <b>JavaFX sample app</b>, choose <b>Open Sample → Live Capture</b>.
-The synthetic fixture model supplies the data. Pointer picking and highlighting are disabled in model mode.</p>
+The synthetic fixture model supplies the data. <b>Highlight</b> opens the relevant tab and
+draws a yellow outline in the sample window. Pointer picking is disabled in model mode.</p>
 <h3>3. Inspect and name a record</h3>
 <p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results and
 <b>Table View</b> or <b>Tree View</b> in the lower-left panel to switch layouts. Drag the
@@ -460,7 +464,8 @@ could not be verified. <b>Unsupported</b> means the provider does not expose the
 <b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
 and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
 and includes your text. Use <b>Name → Verify applied value</b> and choose a timeout
-to confirm that the new value was committed. The available actions depend on the selected component and its current state.
+to confirm that the new value was committed. If a known tab is closed, Inspector opens it
+and verifies the component again before acting.
 Open <b>Activity</b> to investigate warnings.</p>
 <h3>5. Inspect options and table cells</h3>
 <p>Search captured values in <b>Options</b>. To change the sample's selection, use the

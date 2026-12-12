@@ -58,8 +58,8 @@ def valid_alias(alias):
 def suggestion(window, tab, panel, role, label):
     if not label.strip():
         return ""
-    token = {"radio": "radio_button", "toggle": "switch_button"}.get(role, role)
-    name = (token, label) if role in ("combobox", "comboboxlist", "list", "table", "label") else (label, token)
+    token = {"radio": "radio_button", "toggle": "switch_button", "tabitem": "tab"}.get(role, role)
+    name = (token, label) if role in ("combobox", "comboboxlist", "list", "table", "label", "tabitem") else (label, token)
     value = snake_case(" ".join(filter(None, (window, tab, panel) + name)))
     if not valid_alias(value):
         value = "component_" + value
@@ -158,7 +158,10 @@ def display_tab(record):
 def default_alias(record):
     label = record.get("display_label") if not record["label"].strip() else None
     label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
-    return suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+    tab = display_tab(record)
+    if record["role"] == "tabitem" and tab:
+        tab, _, label = tab.rpartition(" › ")
+    return suggestion(record["fixture"] + " " + scope_title(record), tab,
                       record["panel"], display_role(record), label)
 
 

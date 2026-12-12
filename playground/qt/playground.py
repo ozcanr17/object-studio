@@ -73,6 +73,9 @@ class Playground(W.QWidget):
         self.resize(638, 535)
         self.inspector_path = os.environ.get("OBJECT_STUDIO_FIXTURE_DATA")
         self.inspector_data = {}
+        self.outline = None
+        self.outline_timer = C.QTimer(self, singleShot=True)
+        self.outline_timer.timeout.connect(self.hide_outline)
         layout = W.QVBoxLayout(self)
         title = W.QLabel("Component Playground")
         title.setStyleSheet("font-size: 22px; font-weight: 600; padding: 6px 2px;")
@@ -232,7 +235,7 @@ class Playground(W.QWidget):
             ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit, ("value", "slider"): W.QSlider,
             ("increment", "spinbox"): W.QSpinBox, ("decrement", "spinbox"): W.QSpinBox,
         }
-        if action == "navigate" and role == "tabitem" and title == self.windowTitle() and self.isVisible():
+        if action in ("navigate", "reveal") and role == "tabitem" and title == self.windowTitle() and self.isVisible():
             parts = label.split(" › ")
             tabs = self.tabs
             for part in parts:
@@ -245,8 +248,17 @@ class Playground(W.QWidget):
                     if len(children) != 1:
                         return False
                     tabs = children[0]
-            return True
+            if action == "navigate":
+                return True
+            bar = tabs.tabBar()
+            return self.show_outline(self, bar, bar.tabRect(tabs.currentIndex()), value)
         kind = kinds.get((action, role))
+        if action == "reveal":
+            kind = {"textbox": (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit), "button": W.QAbstractButton,
+                    "checkbox": W.QAbstractButton, "radio": W.QRadioButton, "toggle": W.QAbstractButton,
+                    "combobox": W.QComboBox, "list": W.QListWidget, "table": W.QTableWidget,
+                    "slider": W.QSlider, "spinbox": W.QSpinBox, "date": W.QDateEdit,
+                    "label": W.QLabel, "canvas": Geometry}.get(role)
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
         if not kind or len(windows) != 1:
             return False
@@ -254,8 +266,8 @@ class Playground(W.QWidget):
         matches = []
         for widget in window.findChildren(W.QWidget):
             if (not isinstance(widget, kind) or widget.window() is not window or not widget.isVisible()
-                    or not widget.isEnabled() or (widget.accessibleName() or
-                    (widget.text() if isinstance(widget, W.QAbstractButton) else "")) != label):
+                    or (action != "reveal" and not widget.isEnabled()) or (widget.accessibleName() or
+                    (widget.text() if isinstance(widget, (W.QAbstractButton, W.QLabel)) else "")) != label):
                 continue
             parent = widget.parentWidget()
             while panel and parent is not None and parent.accessibleName() != panel:
@@ -265,6 +277,8 @@ class Playground(W.QWidget):
         if len(matches) != 1:
             return False
         widget = matches[0]
+        if action == "reveal":
+            return self.show_outline(window, widget, widget.rect(), value)
         if action in ("text", "clear"):
             if widget.isReadOnly():
                 return False
@@ -310,6 +324,35 @@ class Playground(W.QWidget):
                 if choices.count(value) != 1:
                     return False
                 widget.setCurrentRow(choices.index(value))
+        return True
+
+    def hide_outline(self):
+        if self.outline is not None:
+            self.outline.hide()
+
+    def show_outline(self, window, widget, rect, duration):
+        try:
+            milliseconds = int(duration)
+        except ValueError:
+            return False
+        if not 100 <= milliseconds <= 60000:
+            return False
+        if window.isMinimized():
+            window.showNormal()
+        window.raise_()
+        window.activateWindow()
+        if self.outline is None:
+            self.outline = W.QFrame(window)
+            self.outline.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+            self.outline.setFocusPolicy(C.Qt.NoFocus)
+            self.outline.setStyleSheet("border: 3px solid #ffdb39; background: transparent;")
+        elif self.outline.parentWidget() is not window:
+            self.outline.setParent(window)
+        origin = widget.mapTo(window, rect.topLeft())
+        self.outline.setGeometry(C.QRect(origin, rect.size()).adjusted(-2, -2, 2, 2).intersected(window.rect()))
+        self.outline.show()
+        self.outline.raise_()
+        self.outline_timer.start(milliseconds)
         return True
 
     def describe_collections(self):
@@ -513,7 +556,15 @@ def self_test(fixture):
     assert fixture.dynamic is None and not fixture.secondary.isVisible() and not fixture.canvas.alternate
     assert fixture.enabled.isChecked() and fixture.standard.isChecked() and not fixture.toggle.isChecked()
     assert fixture.name.text() == "Sample" and fixture.validity.text() == "Valid"
+    assert fixture.apply_inspector_action(fixture.windowTitle(), "", "Advanced › Defaults", "tabitem", "reveal", "120")
+    assert fixture.outline.isVisible()
+    QTest.qWait(180)
+    assert not fixture.outline.isVisible()
+    assert fixture.apply_inspector_action(fixture.windowTitle(), "", "Mode", "textbox", "reveal", "120")
+    assert fixture.outline.isVisible()
+    fixture.hide_outline()
     print("PASS Qt fixture oracle: window, text, checkbox, radio, toggle, combo, list, table, validation, lazy, canvas, reset")
+    print("PASS Qt fixture oracle: nested tab and component outline")
 
 
 if __name__ == "__main__":

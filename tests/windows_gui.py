@@ -901,11 +901,10 @@ def main():
             show_studio(studio)
             studio.select_key(key(listed))
             click(studio.reveal_button)
-            wait_until(lambda: studio.highlight.isVisible())
+            wait_until(lambda: studio.job is None and studio.statusBar().currentMessage().startswith("Gösteriliyor · "))
             assert studio.open_tabs[title] == "Lists"
-            assert studio.highlight.timer.interval() == 700
-            assert studio.highlight.grab().save(str(evidence / "windows-object-highlight.png"))
-            wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
+            handle = capture.adapter().windows(qt)[title]
+            assert W.QApplication.primaryScreen().grabWindow(handle).save(str(evidence / "windows-object-highlight.png"))
             print("PASS Qt Show · opens the target tab and highlights the verified record")
             show_studio(studio)
             with patch.object(studio, "prompt_text", return_value=("inventory", True)):

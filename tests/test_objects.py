@@ -400,6 +400,15 @@ class ObjectExportTests(unittest.TestCase):
             self.assertEqual(catalog.records[0]["alias"], row["alias"] if previous != "chosen_name" else previous)
             self.assertEqual(key(catalog.records[0]), key(row))
 
+    def test_tab_alias_uses_parent_path_and_updates_with_scope_rename(self):
+        tab = observed(dict(window="Settings Window", tab="Advanced › Profiles", label="Profiles", role="tabitem"),
+                       "qt", "test")
+        self.assertEqual(tab["alias"], "qt_settings_window_advanced_tab_profiles")
+        scope = Catalog([tab])
+        scope.rename_scope("qt", "Settings Window", "Advanced › Profiles", "Presets")
+        self.assertEqual(scope.records[0]["alias"], "qt_settings_window_advanced_tab_presets")
+        self.assertEqual(key(scope.records[0]), key(tab))
+
 
 if __name__ == "__main__":
     unittest.main()

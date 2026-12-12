@@ -1,6 +1,10 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.": "The selector did not resolve uniquely in this sample.",
+    "Bileşen örnek uygulamada devre dışı.": "The control is disabled in the sample.",
+    "Bileşen örnek uygulamada salt okunur.": "The control is read-only in the sample.",
+    "Örnek uygulama bu bileşende seçilen işlemi şu anda desteklemiyor.": "The sample does not currently support this action on the control.",
     "Artır": "Increase",
     "Azalt": "Decrease",
     "Uygulamayı Doğrula": "Verify applied value",

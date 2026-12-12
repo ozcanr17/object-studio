@@ -7,10 +7,13 @@ import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 
@@ -24,11 +27,16 @@ public class FxPlayground extends Application {
     private String applied;
     private boolean saving;
     private Timeline polling;
+    private Stage stage;
+    private Pane overlay;
+    private Rectangle outline;
+    private PauseTransition outlineTimer;
     private Path model;
     private Path actions;
 
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
         tabs.getTabs().addAll(tab("General", general()), tab("Lists", lists()),
                 tab("Validation", validation()), tab("Advanced", advanced()));
         Label heading = new Label("Studio Inventory Lab");
@@ -37,7 +45,18 @@ public class FxPlayground extends Application {
         VBox header = new VBox(4, heading, detail);
         header.getStyleClass().add("header");
         BorderPane layout = new BorderPane(tabs, header, null, null, null);
-        Scene scene = new Scene(layout, 870, 620);
+        overlay = new Pane();
+        overlay.setMouseTransparent(true);
+        outline = new Rectangle();
+        outline.setManaged(false);
+        outline.setFill(Color.TRANSPARENT);
+        outline.setStroke(Color.web("#ffdb39"));
+        outline.setStrokeWidth(3);
+        outline.setVisible(false);
+        overlay.getChildren().add(outline);
+        outlineTimer = new PauseTransition();
+        outlineTimer.setOnFinished(event -> outline.setVisible(false));
+        Scene scene = new Scene(new StackPane(layout, overlay), 870, 620);
         java.net.URL style = getClass().getResource("/inventory.css");
         if (style != null) scene.getStylesheets().add(style.toExternalForm());
         stage.setTitle(TITLE);
@@ -199,6 +218,7 @@ public class FxPlayground extends Application {
     private static Tab tab(String title, Node content) {
         content.setAccessibleHelp("os-tab-scope:" + title);
         Tab tab = new Tab(title, content);
+        tab.getStyleClass().add("fixture-tab-" + title.toLowerCase(Locale.ROOT));
         tab.setClosable(false);
         return tab;
     }
@@ -300,6 +320,8 @@ public class FxPlayground extends Application {
 
     private void publish() {
         List<Map<String, Object>> records = new ArrayList<>();
+        addTabState(records, tabs, "", true);
+        addTabState(records, nested, "Advanced \u203a ", currentTab().startsWith("Advanced \u203a "));
         for (Entry entry : controls) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("tab", entry.tab);
@@ -315,6 +337,21 @@ public class FxPlayground extends Application {
             lastSnapshot = snapshot;
         } catch (IOException ignored) {
             // A missing or unwritable session directory is reported by the reader.
+        }
+    }
+
+    private static void addTabState(List<Map<String, Object>> records, TabPane pane, String prefix, boolean visible) {
+        for (Tab tab : pane.getTabs()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("tab", prefix + tab.getText());
+            row.put("role", "tabitem");
+            row.put("label", tab.getText());
+            Map<String, Object> fields = new LinkedHashMap<>();
+            fields.put("visible", visible);
+            fields.put("enabled", !tab.isDisable());
+            fields.put("selected", visible && tab.isSelected());
+            row.put("fields", fields);
+            records.add(row);
         }
     }
 
@@ -339,10 +376,17 @@ public class FxPlayground extends Application {
 
     @SuppressWarnings("unchecked")
     private boolean execute(String label, String role, String action, String value) {
-        if ("navigate".equals(action) && "tabitem".equals(role)) {
+        if (("navigate".equals(action) || "reveal".equals(action)) && "tabitem".equals(role)) {
             String[] path = label.split(" \u203a ");
             if (path.length == 2 && (!"Advanced".equals(path[0]) || !selectTab(nested, path[1]))) return false;
-            return path.length <= 2 && selectTab(tabs, path[0]);
+            if (path.length > 2 || !selectTab(tabs, path[0])) return false;
+            if ("navigate".equals(action)) return true;
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            TabPane pane = path.length == 2 ? nested : tabs;
+            String selector = ".fixture-tab-" + path[path.length - 1].toLowerCase(Locale.ROOT);
+            Set<Node> headers = pane.lookupAll(selector);
+            return headers.size() == 1 && showOutline(headers.iterator().next(), value);
         }
         Entry entry = null;
         for (Entry candidate : controls) {
@@ -351,7 +395,9 @@ public class FxPlayground extends Application {
                 entry = candidate;
             }
         }
-        if (entry == null || entry.control.isDisabled()) return false;
+        if (entry == null) return false;
+        if ("reveal".equals(action)) return showOutline(entry.control, value);
+        if (entry.control.isDisabled()) return false;
         Control node = entry.control;
         switch (action) {
             case "text": case "clear":
@@ -405,6 +451,32 @@ public class FxPlayground extends Application {
                 }
             default: return false;
         }
+    }
+
+    private boolean showOutline(Node target, String duration) {
+        final int milliseconds;
+        try {
+            milliseconds = Integer.parseInt(duration);
+        } catch (NumberFormatException invalid) {
+            return false;
+        }
+        if (milliseconds < 100 || milliseconds > 60000 || !target.isVisible() ||
+                target.getScene() != stage.getScene() || !stage.isShowing()) return false;
+        stage.setIconified(false);
+        stage.toFront();
+        stage.requestFocus();
+        stage.getScene().getRoot().layout();
+        Bounds bounds = overlay.sceneToLocal(target.localToScene(target.getBoundsInLocal()));
+        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) return false;
+        outlineTimer.stop();
+        outline.setX(bounds.getMinX());
+        outline.setY(bounds.getMinY());
+        outline.setWidth(bounds.getWidth());
+        outline.setHeight(bounds.getHeight());
+        outline.setVisible(true);
+        outlineTimer.setDuration(Duration.millis(milliseconds));
+        outlineTimer.playFromStart();
+        return true;
     }
 
     private static void write(Path path, String text) throws IOException {

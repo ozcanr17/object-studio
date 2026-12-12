@@ -24,7 +24,7 @@ CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
 ROLES = {
     "push button": "button", "check box": "checkbox", "radio button": "radio",
-    "radiobutton": "radio", "toggle button": "toggle", "text": "label", "edit": "textbox",
+    "radiobutton": "radio", "toggle button": "toggle", "text": "label", "edit": "textbox", "entry": "textbox",
     "spinbutton": "spinbox", "spinner": "spinbox", "spin box": "spinbox",
     "combo box": "combobox", "page tab": "tabitem",
     "page tab list": "tab", "dataitem": "cell", "table cell": "cell", "datagrid": "table",
@@ -167,13 +167,13 @@ class FixtureSession:
             self.stderr.close()
 
 
-def available_actions(session, record):
+def available_actions(session, record, with_tab_navigation=False):
     if (not session or not record or record["fixture"] != session.kind
             or session.process.poll() is not None):
         return ()
     if not session.action_path:
         return tuple(action for action in record_actions(record) if action == "read")
-    return record_actions(record)
+    return record_actions(record, with_tab_navigation)
 
 
 def record_actions(record, with_tab_navigation=False):
@@ -193,6 +193,8 @@ def record_actions(record, with_tab_navigation=False):
         return ()
     if record["fixture"] == "awt":
         return readable
+    if record["role"] == "tabitem":
+        return (("open_tab",) if hidden_tab or props.get("enabled", {}).get("value") is True else ()) + readable
     if props.get("enabled", {}).get("value") is not True:
         return readable
     role = record["role"]
@@ -232,7 +234,7 @@ def wait_for_applied(session, title, record, expected, timeout, cancelled):
             raise
         candidates = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
         if len(candidates) != 1:
-            raise RuntimeError("Bileşen artık bu işleme uygun değil. Pencereyi yeniden tarayın.")
+            raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
         props = candidates[0]["properties"]
         evidence = props.get("applied_value", {})
         state = props.get("apply_confirmation", {})
@@ -249,15 +251,20 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     title = record["window"] + " · " + SUFFIX[session.kind]
     if title not in session.titles:
         raise ValueError("İşlem için geçerli bir örnek pencere seçin.")
-    before = snapshot if snapshot is not None else scan(session, title, cancelled)
-    rows = before[0]
-    matches = [current for current, _, _ in rows if key(current) == key(record)]
-    if len(matches) != 1 or action not in available_actions(session, matches[0]):
-        raise RuntimeError("Bileşen artık bu işleme uygun değil. Pencereyi yeniden tarayın.")
-    if action == "select" and matches[0]["properties"]["options"]["value"].count(value) != 1:
+    before, fresh = acquire_component(session, title, record, cancelled, snapshot)
+    if action not in available_actions(session, fresh):
+        if fresh["properties"].get("enabled", {}).get("value") is False and action != "read":
+            raise RuntimeError("Bileşen örnek uygulamada devre dışı.")
+        if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
+            raise RuntimeError("Bileşen örnek uygulamada salt okunur.")
+        raise RuntimeError("Örnek uygulama bu bileşende seçilen işlemi şu anda desteklemiyor.")
+    if action == "select" and fresh["properties"]["options"]["value"].count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
         return before
+    if action == "open_tab":
+        open_fixture_tab(session, record["window"], record["tab"], cancelled)
+        return None
     if action == "verify":
         seconds = int(value)
         if not 1 <= seconds <= 120:
@@ -277,12 +284,45 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     return None
 
 
-def highlight_snapshot(session, title, record, cancelled):
-    snapshot = scan(session, title, cancelled)
-    if (record["tab"] and record["tab"] not in snapshot[1] and session.action_path):
-        open_fixture_tab(session, record["window"], record["tab"], cancelled)
+def acquire_component(session, title, record, cancelled, snapshot=None, *, activate_tab=False):
+    """Refresh the exact selector, opening its known fixture tab when needed."""
+    if record["fixture"] != session.kind or record.get("ambiguous"):
+        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+    if snapshot is None:
         snapshot = scan(session, title, cancelled)
+    matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
+    if len(matches) > 1:
+        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+    needs_tab = activate_tab or not matches or (
+        record.get("role", record["locator"].get("role")) != "tabitem" and
+        matches[0]["properties"].get("visible", {}).get("value") is not True)
+    if needs_tab and record["tab"] and record["tab"] not in snapshot[1] and session.action_path:
+        open_fixture_tab(session, record["window"], record["tab"], cancelled)
+        deadline = time.monotonic() + 1.2
+        while True:
+            snapshot = scan(session, title, cancelled)
+            matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
+            if (len(matches) > 1 or (matches and matches[0]["properties"]["visible"].get("value") is True)
+                    or time.monotonic() >= deadline):
+                break
+            if cancelled.wait(0.05):
+                raise InterruptedError("Capture canceled.")
+    if len(matches) != 1:
+        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+    return snapshot, matches[0]
+
+
+def reveal_in_fixture(session, title, record, duration, cancelled):
+    snapshot, fresh = acquire_component(session, title, record, cancelled, activate_tab=True)
+    if fresh["properties"].get("visible", {}).get("value") is not True:
+        raise RuntimeError("Bileşen açık sekmede tekil ve görünür olarak doğrulanamadı.")
+    label = fresh["tab"] if fresh["role"] == "tabitem" else fresh["label"]
+    send_fixture_action(session, title, fresh["panel"], label, fresh["role"], "reveal", duration, cancelled)
     return snapshot
+
+
+def highlight_snapshot(session, title, record, cancelled):
+    return acquire_component(session, title, record, cancelled, activate_tab=True)[0]
 
 
 def open_fixture_tab(session, window, path, cancelled):
@@ -695,7 +735,8 @@ def normalize(raw, fixture, window, source):
                         descendant_ignored)
         if index == 0 or ignored or (native_role in CHROME and role != "canvas"):
             continue
-        if (marked_page or role in ("window", "frame", "tab", "tabitem", "group", "panel") or
+        if (marked_page or role in ("window", "frame", "tab", "group", "panel") or
+                (role == "tabitem" and not label) or
                 (role == "custom" and not label) or (list_id != index and list_id is not None) or
                 (table_id != index and table_id is not None)):
             continue
@@ -888,7 +929,7 @@ def scan_javafx_model(session, title, cancelled):
         record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
                                properties={name: property_value(value, "supported", FX_SOURCE)
                                            for name, value in fields.items()}), "javafx", FX_SOURCE)
-        if fields["visible"]:
+        if fields["visible"] and row["role"] != "tabitem":
             coverage.add(parts[0])
             coverage.add(row["tab"])
         results.append((record, None, len(parts)))
