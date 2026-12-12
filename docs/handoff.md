@@ -42,6 +42,8 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
+Linux canlı tarama teşhisi için `bash setup-linux.sh` kullanın. Betik paket ve sistem Python ortamlarını ayrı inceler, AT-SPI oturum veri yolunu sorgular ve uygun yorumlayıcıyla `--launch` seçeneğini sunar. `--rpm-dir` ile onaylı yerel RPM’ler kurulabilir. Ubuntu WSL’de Bash sözdizimi, eksik modül uyarısı, erişilebilirlik veri yolu teşhisi ve arşivden çalışma kontrol edildi. RHEL/CentOS üzerinde gerçek RPM kurulumu ve canlı keşif doğrulaması bekliyor. [Linux hazırlık adımları](offline_setup.md)
+
 1. RHEL 8.10 ve CentOS üzerinde Qt başlangıcını, AT-SPI erişimini ve her Java/GTK örneğini ayrı doğrulayın. Bir köprü bulunmadığında bunu desteklenmeyen özellikten ayırın.
 2. Standart AWT için kapsamı genişletirken uygulama değişikliğini ve erişilebilirlik değerini bir sentetik örnek üzerinde bağımsız gözlemlerle test edin. AWT yazma kanalı henüz yok. Özel çizim, tam piksel görünümü ve bir öğenin başka pencereyle kapanması erişilebilirlik verisinden kesin çıkarılamaz.
 3. Yeni arayüz metinlerini aynı değişiklikte Türkçe ve İngilizce güncelleyin. Ham erişilebilirlik verileri, katalog adları ve kullanıcı açıklamaları kaynak dilde kalır.

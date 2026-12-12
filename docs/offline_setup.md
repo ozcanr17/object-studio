@@ -27,6 +27,24 @@ PowerShell komut dosyası yürütme kısıtlıysa Java’nın `javac --release 1
 
 ## RHEL 8.10 ve CentOS
 
+Linux grafik masaüstünde, Object Studio klasöründen şu komutları çalıştırın.
+
+```bash
+bash setup-linux.sh
+bash setup-linux.sh --launch
+```
+
+İlk komut kurulum yapmadan paket ve sistem Python ortamlarında PyQt5, PyGObject ve PyAT-SPI içe aktarımlarını ve oturumun AT-SPI veri yolunu denetler. İkinci komut uygun ortamı seçip uygulamayı açar. Arşivdeki Python 3.11, sistem Python 3.6 paketlerini kendiliğinden görmez. Bir ortamda üç modül de bulunmalıdır. Ardından **Örneği Aç → Canlı Tarama** ile önce Qt örneğini deneyin.
+
+Eksik paket varsa hedef dağıtım, sürüm ve mimari için onaylı bir kaynaktan RPM’leri bağımlılıklarıyla birlikte yerel bir klasöre alın. Başlangıç noktası aşağıdaki RPM envanteridir. Paket adları ve modül akışları hedef dağıtımda doğrulanır. Arşivdeki X11 RPM’leri, PyAT-SPI ve PyQt sistem paketlerini tamamlayan bir kurulum seti değildir.
+
+```bash
+bash setup-linux.sh --rpm-dir /yol/onayli-rpmler
+bash setup-linux.sh --launch
+```
+
+Betiğe verdiğiniz klasördeki RPM’lerin tamamı DNF işlemine dahil edilir. DNF depoları ve eklentileri kapatır, yerel RPM imzalarını sistemin güvendiği anahtarlarla doğrular ve işlem için onay ister. Bağımlılık eksikse DNF çıktısında belirtilen RPM’leri aynı hedef dağıtımın setine ekleyip tekrar deneyin. İmza hatasında onaylı anahtar ve paket kaynağını kontrol edin.
+
 Önce `bash tools/check_environment.sh` ile X11 oturumunu, PyQt5 ve PyAT-SPI içe aktarımlarını, Java 11’i ve RPM sürümlerini ölçün. Python 3.6 için [RPM envanterini](../requirements/linux-rhel8-rpm.txt) hedef dağıtımın onaylı çevrimdışı deposunda çözümleyin. CentOS sürümünü ve türev paket adlarını ayrıca doğrulayın. Swing için yüklenmiş Java–ATK köprüsünü envantere ekleyin.
 
 ```bash
