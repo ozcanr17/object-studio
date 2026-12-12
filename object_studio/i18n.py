@@ -1,6 +1,14 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Listeyi Kopyala": "Copy List",
+    "Aramayla eşleşen seçenekleri satır satır kopyala.": "Copy matching options, one per line.",
+    "Okunamayan alanlar": "Unavailable fields",
+    "{} seçenek panoya kopyalandı.": "{} options copied to the clipboard.",
+    "Piksel · AWT çizim tamponu": "Pixel · AWT render buffer",
+    "Erişilebilirlik · AWT": "Accessibility · AWT",
+    "Örnek modeli · AWT Choice": "Sample model · AWT Choice",
+    "Seçenek kaynağı": "Option source",
     "Temel alanlar": "Core fields",
     "Temel alanlar · {} alan": "Core fields · {} fields",
     "Temel alanlar seçici, kimlik, güncel durum ve gözlenen renkleri içerir. Tam liste seçenekleri için Tüm alanlar veya Alanları seç’i kullanın.":

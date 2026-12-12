@@ -23,7 +23,7 @@ Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlem
 
 **Ayarlar → Dil** ile Türkçe ve İngilizce arasında geçin. Tercih sonraki açılış için saklanır. Örneğin özgün etiketleri ve değerleri kendi dilinde kalır. Aynı menüde yazı tipi, ağırlık, boyut ve vurgu süresi ayarlanır.
 
-Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanındadır. F2 ile düzenleyin, Enter ile kaydedin veya Esc ile taslaktan vazgeçin. **Özellikler**, okunabilen renkleri hex kod ve yaklaşık renk ailesiyle gösterir.
+Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanındadır. F2 ile düzenleyin, Enter ile kaydedin veya Esc ile taslaktan vazgeçin. **Özellikler**, okunabilen renkleri HEX kodu, İngilizce renk ailesi ve ölçüm kaynağıyla gösterir. Desteklenmeyen veya bilinmeyen değerler **Okunamayan alanlar** grubundadır.
 
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
@@ -37,7 +37,7 @@ Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, 
 
 Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen kendi Python değişkenine atanır. Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
 
-**Dışa Aktar → Alan kapsamı** menüsünde **Temel alanlar** varsayılandır. Profil seçici, kimlik, etiket, değer ve kontrol durumuna ait 25 alan ve alan grubuna ek olarak altı renk alanı içerir. Ön plan, arka plan ve çerçevenin HEX kodu ile renk ailesi gözlenebildiğinde saklanır. Liste seçenekleri ve ham sağlayıcı dökümü için **Tüm alanlar**’ı seçin. **Alanları seç → Alanları Düzenle…** ile yalnız ihtiyacınız olan ilave alanları işaretleyebilirsiniz. **Temel alanlar** ve **Tüm alanlar** dosyaları Object Studio’da tekrar açılabilir.
+**Dışa Aktar → Alan kapsamı** menüsünde **Temel alanlar** varsayılandır. Profil seçici, kimlik, etiket, değer ve kontrol durumuna ait 25 alan ve alan grubuna ek olarak altı renk alanı ve çizimden ölçülen piksel değerlerini içerir. Ön plan, arka plan ve çerçevenin HEX kodu ile renk ailesi gözlenebildiğinde saklanır. Liste seçenekleri ve ham sağlayıcı dökümü için **Tüm alanlar**’ı seçin. **Alanları seç → Alanları Düzenle…** ile yalnız ihtiyacınız olan ilave alanları işaretleyebilirsiniz. **Temel alanlar** ve **Tüm alanlar** dosyaları Object Studio’da tekrar açılabilir.
 
 Tür filtresinde **Açılır liste** normal açılır denetimi, **Kaydırılabilir açılır liste** kaydırma davranışı doğrulanmış denetimi, **Liste** ise sürekli açık listeyi gösterir. Kaydırılabilir açılır liste, dışa aktarmada `properties.control_variant` alanında `comboboxlist` olarak görünür. Mevcut seçiciler aynı `combobox` rolünü kullanır.
 
@@ -47,7 +47,7 @@ Tür filtresinde **Açılır liste** normal açılır denetimi, **Kaydırılabil
 
 ## Inspector işlemleri nasıl çalışır?
 
-Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır. Okunabilen alanlar denetimin erişilebilirlik bağlamına bağlıdır. Özel çizimler ve sağlayıcının sunmadığı renkler erişilebilirlik gözleminden çıkarılmaz.
+Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır. **Mode → Seçenekler** altında arama yapıp sonuçları **Listeyi Kopyala** ile alın. Örnekte Apply’a basıp **Status → Oku** ile yeni değeri ve rengi kontrol edin. **Color canvas** iki pikseli örneğin çizim tamponundan ölçer. Okunabilen alanlar denetimin erişilebilirlik bağlamına bağlıdır. Özel çizimler ve sağlayıcının sunmadığı renkler erişilebilirlik gözleminden çıkarılmaz.
 
 Projeye ait Qt ve Swing testlerinde Python 2.7/Jython istemcisi `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Kopyalanan metin betiğe döner ve oradan hedef alana gönderilebilir. Görünürlük, ekrandaki sınırlar ve varsa sağlayıcının bildirdiği renkler ekran görüntüsü almadan doğrulanabilir. Özel çizim ve piksel doğrulaması sağlayıcının sunduğu veriye bağlıdır. [Mimari](docs/architecture.md) · [Çevrimdışı test ve kapsam](docs/offline_ai_handoff.md)
 

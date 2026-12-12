@@ -1,4 +1,4 @@
-"""Approximate Turkish color names for opaque sRGB observations."""
+"""Approximate English color names for opaque sRGB observations."""
 
 from colorsys import rgb_to_hls
 import re
@@ -10,19 +10,19 @@ def color_family(value):
     red, green, blue = [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
     hue, lightness, saturation = rgb_to_hls(red, green, blue)
     if lightness <= 0.10:
-        return "Siyah"
+        return "Black"
     if lightness >= 0.94:
-        return "Beyaz"
+        return "White"
     if saturation <= 0.12 or max(red, green, blue) - min(red, green, blue) < 0.065:
-        return "Gri"
+        return "Gray"
 
     angle = hue * 360
     if 15 <= angle < 48 and lightness <= 0.42:
-        return "Kahverengi"
+        return "Brown"
     if (angle < 15 or angle >= 325) and lightness >= 0.65:
-        return "Pembe"
-    for limit, name in ((15, "Kırmızı"), (47, "Turuncu"), (69, "Sarı"), (164, "Yeşil"),
-                        (194, "Turkuaz"), (259, "Mavi"), (325, "Mor")):
+        return "Pink"
+    for limit, name in ((15, "Red"), (47, "Orange"), (69, "Yellow"), (164, "Green"),
+                        (194, "Turquoise"), (259, "Blue"), (325, "Purple")):
         if angle < limit:
             return name
-    return "Kırmızı"
+    return "Red"

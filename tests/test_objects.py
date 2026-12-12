@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from object_studio.catalog import Catalog, describe_colors, display_role, key, observed, property_value
-from object_studio.capture import normalize
+from object_studio.capture import apply_awt_data, normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
 from object_studio.export_fields import CORE_FIELDS, field_inventory
@@ -23,6 +23,25 @@ def sample():
 
 
 class ObjectExportTests(unittest.TestCase):
+    def test_awt_model_rejects_incomplete_choices_and_hidden_pixels(self):
+        description = property_value("os-awt:#112233:#ffffff:1:2:QQ==", "supported")
+        props = {"background": property_value("#ffeebb", "supported", "Native")}
+        item = {"properties": props, "role": "combobox", "native_properties": {"description": description}}
+        apply_awt_data(item)
+        self.assertNotIn("options", props)
+        self.assertEqual(props["background"]["source"], "Native")
+        description["value"] += ":Qg=="
+        apply_awt_data(item)
+        self.assertEqual(props["selection"]["value"], ["B"])
+        item["role"] = "canvas"
+        description["value"] = "os-awt-pixels:#ffffff:#0000ff"
+        props["visible"] = property_value(False, "supported")
+        apply_awt_data(item)
+        self.assertNotIn("rendered_colors", props)
+        props["visible"] = property_value(True, "supported")
+        apply_awt_data(item)
+        self.assertEqual(props["rendered_colors"]["source"], "AWT render buffer")
+
     def test_core_catalog_keeps_locator_and_control_state_and_reopens(self):
         record = sample()
         record["alias"] = "choice"
@@ -49,10 +68,10 @@ class ObjectExportTests(unittest.TestCase):
             document = runpy.run_path(str(path))["OBJECTS"]
             self.assertEqual(document["profile"], "core")
             self.assertEqual(len(document["selected_fields"]), len(CORE_FIELDS))
-            self.assertEqual(len(CORE_FIELDS), 31)
+            self.assertEqual(len(CORE_FIELDS), 32)
             self.assertIn(["properties", "border_family"], document["selected_fields"])
             raw, = document["components"]
-            self.assertEqual(raw["properties"]["background_family"]["value"], "Turuncu")
+            self.assertEqual(raw["properties"]["background_family"]["value"], "Orange")
             reduced, = load_objects(path).records
             self.assertEqual(key(reduced), key(record))
             self.assertEqual(reduced["identity_candidates"], record["identity_candidates"])
@@ -114,9 +133,9 @@ class ObjectExportTests(unittest.TestCase):
                 objects_file("test", [first], {("missing",)})
 
     def test_color_families_preserve_raw_observation(self):
-        cases = {"#16734e": "Yeşil", "#a52336": "Kırmızı", "#ffa347": "Turuncu",
-                 "#f3d24a": "Sarı", "#808080": "Gri", "#0c0b0a": "Siyah", "#fafafa": "Beyaz",
-                 "#2862b5": "Mavi", "#8539a5": "Mor", "#996633": "Kahverengi"}
+        cases = {"#16734e": "Green", "#a52336": "Red", "#ffa347": "Orange",
+                 "#f3d24a": "Yellow", "#808080": "Gray", "#0c0b0a": "Black", "#fafafa": "White",
+                 "#2862b5": "Blue", "#8539a5": "Purple", "#996633": "Brown"}
         for value, family in cases.items():
             with self.subTest(value=value):
                 self.assertEqual(color_family(value), family)
@@ -126,7 +145,7 @@ class ObjectExportTests(unittest.TestCase):
         legacy = {"format": "object-studio-fixtures", "schema": 1, "components": [widget]}
         props = Catalog.from_document(legacy).records[0]["properties"]
         self.assertEqual(props["background"], property_value("#ffa347", "supported", "Fixture"))
-        self.assertEqual(props["background_family"]["value"], "Turuncu")
+        self.assertEqual(props["background_family"]["value"], "Orange")
 
     def test_one_data_module_preserves_dynamic_fields_and_blank_source_label(self):
         record = sample()

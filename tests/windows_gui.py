@@ -106,6 +106,11 @@ def apply_action(studio, target, action, value=""):
 
 
 def show_studio(studio):
+    if "--scaled-layout" in sys.argv:
+        # Layout checks use Qt key events and widget grabs, without desktop capture.
+        W.QApplication.setActiveWindow(studio)
+        QTest.qWait(100)
+        return
     studio.raise_()
     studio.activateWindow()
     QTest.qWait(150)
@@ -452,20 +457,20 @@ def main():
             apply_action(studio, component(studio, "Next color", "button", "Appearance"), "click")
             color = component(studio, "Foreground sample", "label", "Appearance")
             assert color["properties"]["background"]["value"] == "#ffa347"
-            assert color["properties"]["background_family"]["value"] == "Turuncu"
-            assert color["properties"]["foreground_family"]["value"] == "Gri"
+            assert color["properties"]["background_family"]["value"] == "Orange"
+            assert color["properties"]["foreground_family"]["value"] == "Gray"
             studio.select_key(key(color))
             studio.inspector.setCurrentWidget(studio.properties)
             swatch = next(studio.properties.topLevelItem(index) for index in range(studio.properties.topLevelItemCount())
-                          if studio.properties.topLevelItem(index).text(1) == "Turuncu · #ffa347")
+                          if studio.properties.topLevelItem(index).text(1).startswith("Orange · #ffa347"))
             assert not swatch.icon(1).isNull()
             studio.properties.scrollToItem(swatch, W.QAbstractItemView.PositionAtCenter)
             capture_image(studio, evidence, "windows-compact-color-families.png")
             with patch.object(studio, "prompt_text", return_value=("color_sample", True)):
                 click(studio.export_button)
-            assert "31 alan" in studio.export_summary.text()
+            assert "32 alan" in studio.export_summary.text()
             assert 'u"value": u"#ffa347"' in studio.code_payload
-            assert 'u"value": u"Turuncu"' in studio.code_payload
+            assert 'u"value": u"Orange"' in studio.code_payload
             capture_image(studio, evidence, "windows-core-color-preview.png")
             switch_page(studio, studio.components_page)
             day = component(studio, "Delivery Date", "date", "Appearance")
@@ -961,7 +966,7 @@ def main():
             assert studio.export_jump.count() == len(exported)
             assert {"qt", "swing"} == {row["fixture"] for row in exported}
             assert all(row["observation"].get("provider_properties") for row in exported)
-            assert any(row["properties"].get("background_family", {}).get("value") == "Turuncu" for row in exported)
+            assert any(row["properties"].get("background_family", {}).get("value") == "Orange" for row in exported)
             print("PASS full objects catalog · {} components · {}".format(len(exported), catalog_file))
 
             offline = Studio(C.QSettings(str(destination / "offline.ini"), C.QSettings.IniFormat))
@@ -1033,11 +1038,41 @@ def main():
             assert name["properties"]["value"]["value"] == "Sample"
             assert name["observation"]["address"]["tree_path"] and name["identity_candidates"]
             assert component(studio, "Enabled", "checkbox", "")["properties"]["selected"]["value"] is True
-            assert name["properties"]["foreground"]["status"] == "unknown"
+            assert name["properties"]["foreground"]["source"] == "AWT AccessibleComponent"
             assert capture.available_actions(awt, name) == ("read",)
             apply_action(studio, name, "read")
             assert "Sample" in studio.action_feedback.text()
             capture_image(studio, evidence, "windows-inspector-awt.png")
+            mode = component(studio, "Mode", "combobox", "")
+            apply_action(studio, mode, "read")
+            assert [studio.options.item(i).text() for i in range(studio.options.count())] == ["Default", "Alternative"]
+            assert mode["properties"]["selection"]["value"] == ["Default"]
+            assert mode["properties"]["options_coverage"]["value"] == "complete"
+            studio.inspector.setCurrentWidget(studio.options_page)
+            assert "AWT Choice" in studio.option_source.text()
+            click(studio.copy_options_button)
+            assert W.QApplication.clipboard().text().splitlines() == ["Default", "Alternative"]
+            capture_image(studio, evidence, "windows-awt-options.png")
+            studio.option_search.setText("alter")
+            click(studio.copy_options_button)
+            assert W.QApplication.clipboard().text() == "Alternative"
+            studio.option_search.clear()
+            status = component(studio, "Status", "label", "")
+            assert status["properties"]["background_family"]["value"] == "Red"
+            native_click(awt, awt.titles[0], ("Apply", "push button"))
+            show_studio(studio)
+            apply_action(studio, status, "read")
+            status = component(studio, "Status", "label", "")
+            assert status["properties"]["background_family"]["value"] == "Green"
+            assert status["properties"]["value"]["value"] == "Applied: Sample"
+            studio.inspector.setCurrentWidget(studio.properties)
+            capture_image(studio, evidence, "windows-awt-status.png")
+            canvas = component(studio, "Color canvas", "canvas", "")
+            apply_action(studio, canvas, "read")
+            assert canvas["properties"]["rendered_colors"]["value"]["Circle"] == "#0000ff"
+            studio.inspector.setCurrentWidget(studio.properties)
+            capture_image(studio, evidence, "windows-awt-pixels.png")
+            print("PASS AWT Choice, status color transition and rendered circle pixel")
             print("PASS standard Java AWT fixture · native JAB tree path, identity candidates, text and checkbox")
         finally:
             studio.close()

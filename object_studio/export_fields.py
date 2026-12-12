@@ -9,7 +9,8 @@ CORE_RECORD_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "ro
                       "availability", "observed_at", "description", "ambiguous", "scope_names",
                       "tab_order", "locator", "identity_candidates")
 CORE_PROPERTIES = ("value", "selected", "selection", "enabled", "visible", "read_only", "caption",
-                   "control_variant") + tuple(field for color in COLORS for field in (color, color + "_family"))
+                   "control_variant", "rendered_colors") + tuple(
+                       field for color in COLORS for field in (color, color + "_family"))
 CORE_FIELDS = (tuple((name,) for name in CORE_RECORD_FIELDS)
                + (("observation", "address"),)
                + tuple(("properties", name) for name in CORE_PROPERTIES))

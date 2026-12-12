@@ -35,6 +35,9 @@ SCOPES = {
     "Validation": "Doğrulama", "Advanced": "Gelişmiş", "Graphics": "Çizimler",
 }
 SOURCES = {
+    "AWT render buffer": "Piksel · AWT çizim tamponu",
+    "AWT AccessibleComponent": "Erişilebilirlik · AWT",
+    "AWT Choice": "Örnek modeli · AWT Choice",
     "Local fixture model": "Örnek uygulamanın yerel veri modeli",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
@@ -47,14 +50,16 @@ SOURCES = {
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
 }
 FIELDS = {
+    "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
+    "background": "Arka plan rengi", "border": "Kenarlık",
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
     "selected": "Seçili", "selection": "Seçim", "read_only": "Salt okunur", "rows": "Satır sayısı",
-    "columns": "Sütun sayısı", "foreground": "Ön plan rengi", "background": "Arka plan rengi",
+    "columns": "Sütun sayısı",
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",
-    "availability": "Gözlem durumu", "rendered_colors": "Çizimden okunan renkler",
+    "availability": "Gözlem durumu",
     "control_variant": "Bileşen alt türü",
-    "border": "Kenarlık", "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
+    "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
     "This host has no fixture accessibility adapter.": "Bu sistemde örnek uygulamaları tarama desteği bulunamadı.",
@@ -201,8 +206,8 @@ EXPORT_FIELD_TIPS = {
     "border": ("Okunabilen kenarlık renk kodu.", "Readable border color code."),
     "foreground_family": ("Ön plan renginin yaklaşık renk ailesi.", "Approximate foreground color family."),
     "background_family": ("Arka plan renginin yaklaşık renk ailesi.", "Approximate background color family."),
-    "rendered_colors": ("Sentetik çizim yüzeyindeki dört noktadan ölçülen renkler.",
-                        "Colors measured at four points on the synthetic canvas."),
+    "rendered_colors": ("Örnek çizim yüzeyinden ölçülen piksel renkleri.",
+                        "Pixel colors sampled from the rendered sample canvas."),
     "caption": ("Bileşenle ilişkilendirilen etiket. Alanın ne anlama geldiğini açıklamaya yarar.",
                 "Label associated with the component. It helps explain the field's purpose."),
     "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
@@ -318,6 +323,10 @@ renk koduyla birlikte yaklaşık renk ailesi görünür. <b>Gizli</b> bileşen o
 görünmez. <b>Bilinmiyor</b> bir değerin doğrulanamadığını, <b>Desteklenmiyor</b> kaynağın
 o bilgiyi sunmadığını gösterir.</p>
 
+<p>AWT örneğinde <b>Mode → Seçenekler</b> altında listeyi arayabilir ve eşleşen satırları
+<b>Listeyi Kopyala</b> ile alabilirsiniz. <b>Status</b> için örnekte Apply’a basıp
+Inspector’da <b>Oku</b>’yu seçin. Özellikler’de renk ailesi İngilizce gösterilir.
+<b>Color canvas</b> için piksel kaynağı örneğin çizim tamponudur.</p>
 <h3>4. Okuyun, değiştirin ve sonucu doğrulayın</h3>
 <p>Tarama bittikten sonra <b>Name</b> bileşenine dönün. Sağ üstteki <b>Yaz</b> ile
 bir metin girip <b>Metni Uygula</b>’ya basın. <b>Oku</b> ile kutunun güncel değerini
@@ -407,6 +416,9 @@ a window or tab in the tree to rename it in the catalog.</p>
 <p>Open <b>Properties</b> to inspect values, approximate color families and their sources.
 <b>Hidden</b> means the component is currently out of view. <b>Unknown</b> means the data
 could not be verified. <b>Unsupported</b> means the provider does not expose the data.</p>
+<p>In the AWT sample, search <b>Mode → Options</b> and use <b>Copy List</b> to copy matching rows.
+Press Apply in the sample, then select <b>Status → Read</b> in the Inspector.
+Properties shows color families in English. <b>Color canvas</b> samples pixels from the sample's render buffer.</p>
 <h3>4. Read, change and verify</h3>
 <p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
 <b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button

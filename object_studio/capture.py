@@ -235,7 +235,51 @@ def tab_positions(raw):
     return positions
 
 
+def apply_awt_data(item):
+    description = item.get("native_properties", {}).get("description", {})
+    data = description.get("value")
+    if description.get("status") != "supported" or not isinstance(data, str):
+        return
+    props = item["properties"]
+    parts = data.split(":")
+    if len(parts) < 3:
+        return
+    kind, first, second = parts[:3]
+    if kind == "os-awt-pixels" and item["role"] == "canvas":
+        if (props.get("visible", {}).get("value") is True and len(parts) == 3
+                and all(re.fullmatch(r"#[0-9a-f]{6}", color) for color in (first, second))):
+            props["rendered_colors"] = property_value(
+                {"Background": first, "Circle": second}, "supported", "AWT render buffer")
+        return
+    if kind != "os-awt":
+        return
+    for field, color in (("foreground", first), ("background", second)):
+        if re.fullmatch(r"#[0-9a-f]{6}", color) and props.get(field, {}).get("status") != "supported":
+            props[field] = property_value(color, "supported", "AWT AccessibleComponent")
+    if item["role"] == "label" and len(parts) == 4:
+        try:
+            text = base64.b64decode(parts[3], validate=True).decode("utf-8")
+        except ValueError:
+            return
+        props["value"] = property_value(text, "supported", MODEL_SOURCE)
+    if item["role"] != "combobox" or len(parts) < 5:
+        return
+    try:
+        index, count = int(parts[3]), int(parts[4])
+        if count != len(parts) - 5 or not -1 <= index < count:
+            return
+        options = [base64.b64decode(text, validate=True).decode("utf-8") for text in parts[5:]]
+    except ValueError:
+        return
+    props["options"] = property_value(options, "supported", "AWT Choice")
+    props["selection"] = property_value([options[index]] if index >= 0 else [], "supported", "AWT Choice")
+    props["options_coverage"] = property_value("complete", "supported", "AWT Choice")
+
+
 def apply_collection_data(item, fixture):
+    if fixture == "awt":
+        apply_awt_data(item)
+        return
     data = item.get("fixture_data") or ""
     if not data:
         return

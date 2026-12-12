@@ -14,6 +14,7 @@ from PyQt5.QtSvg import QSvgRenderer
 from . import capture
 from .catalog import COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, scope_title, valid_alias
 from .comparison import compare
+from .colors import color_family
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
@@ -876,7 +877,12 @@ class Studio(W.QMainWindow):
         self.option_count = label("", "muted")
         options_toolbar.addWidget(self.option_search, 1)
         options_toolbar.addWidget(self.option_count)
+        self.copy_options_button = button(tr_text("Listeyi Kopyala"), self.copy_options,
+                                          tr_text("Aramayla eşleşen seçenekleri satır satır kopyala."))
+        options_toolbar.addWidget(self.copy_options_button)
         options_layout.addLayout(options_toolbar)
+        self.option_source = label("", "muted")
+        options_layout.addWidget(self.option_source)
         self.options = W.QListWidget()
         self.options.setAccessibleName(tr_text("Örnek uygulamadan okunan seçenekler"))
         options_layout.addWidget(self.options, 1)
@@ -2071,14 +2077,21 @@ class Studio(W.QMainWindow):
                 fields.append((tr_text("Seçili seçenek"), selected_text or tr_text("Seçim yok")))
             if props.get("options", {}).get("status") == "supported":
                 complete = props.get("options_coverage", {}).get("value") == "complete"
+                option_source = props["options"].get("source")
+                if option_source:
+                    fields.append((tr_text("Seçenek kaynağı"), tr_text(SOURCES.get(option_source, option_source))))
                 fields.append((tr_text("Seçenekler"), "{} · {}".format(len(props["options"]["value"]),
                                                                tr_text("Tam liste") if complete else tr_text("Kapsam doğrulanamadı"))))
             for name, value in fields:
                 item = W.QTreeWidgetItem(self.properties, [tr_text(name), value])
                 item.setToolTip(1, value)
+            unavailable = []
             for field, name in FIELDS.items():
                 if field in props and not (field == "options_coverage" and props[field].get("value") == "complete"):
                     value = property_text(props[field])
+                    if props[field].get("status") != "supported":
+                        unavailable.append((tr_text(name), value, props[field].get("source", "")))
+                        continue
                     if field == "caption_method":
                         value = {"provider_relation": tr_text("Sağlayıcı ilişkisi"), "same_name_and_layout": tr_text("Ad ve yerleşim"),
                                  "adjacent_same_container": tr_text("Aynı kapsayıcıda bitişik etiket")}.get(value, value)
@@ -2091,18 +2104,29 @@ class Studio(W.QMainWindow):
                     item.setToolTip(1, "{} · {}".format(value, tr_text(SOURCES.get(source, source))) if source else value)
                     samples = props[field].get("value") if field == "rendered_colors" else None
                     if isinstance(samples, dict) and props[field]["status"] == "supported":
+                        item.setText(1, tr_text(SOURCES.get(source, source)))
                         for sample, hex_color in sorted(samples.items()):
                             if isinstance(hex_color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", hex_color):
-                                color_item = W.QTreeWidgetItem(item, [sample, hex_color])
+                                color_item = W.QTreeWidgetItem(item, [sample, "{} · {}".format(color_family(hex_color), hex_color)])
                                 swatch = G.QPixmap(12, 12)
                                 swatch.fill(G.QColor(hex_color))
                                 color_item.setIcon(1, G.QIcon(swatch))
+                        item.setExpanded(True)
                     family = props.get(field + "_family", {}) if field in COLORS else {}
                     if family.get("status") == "supported" and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
                         swatch = G.QPixmap(12, 12)
                         swatch.fill(G.QColor(value))
                         item.setIcon(1, G.QIcon(swatch))
-                        item.setText(1, "{} · {}".format(tr_text(family["value"]), value))
+                        display = "{} · {}".format(family["value"], value)
+                        if source:
+                            display += " · " + tr_text(SOURCES.get(source, source))
+                        item.setText(1, display)
+                        item.setToolTip(1, display)
+            if unavailable:
+                group = W.QTreeWidgetItem(self.properties, [tr_text("Okunamayan alanlar"), str(len(unavailable))])
+                for name, value, source in unavailable:
+                    row = W.QTreeWidgetItem(group, [name, value])
+                    row.setToolTip(1, tr_text(SOURCES.get(source, source)) or value)
             observation = record.get("observation", {})
             native = observation.get("provider_properties", {})
             if native:
@@ -2113,6 +2137,11 @@ class Studio(W.QMainWindow):
                     item.setToolTip(1, value)
             visible = props.get("visible_options", {}).get("value", [])
             selected_values = props.get("selection", {}).get("value", [])
+            source = props.get("options", {}).get("source", "")
+            coverage = props.get("options_coverage", {}).get("value")
+            self.option_source.setText(" · ".join(filter(None, (
+                tr_text("Tam liste") if coverage == "complete" else tr_text("Kapsam doğrulanamadı"),
+                tr_text(SOURCES.get(source, source))))))
             selected_item = None
             for title in props.get("options", {}).get("value", []):
                 item = W.QListWidgetItem(title)
@@ -2145,6 +2174,13 @@ class Studio(W.QMainWindow):
         self.action_header.arrange()
         self.controls()
 
+    def copy_options(self):
+        items = (self.options.item(index) for index in range(self.options.count()))
+        values = [item.text() for item in items if not item.isHidden()]
+        if values:
+            W.QApplication.clipboard().setText("\n".join(values))
+            self.notify(tr_text("{} seçenek panoya kopyalandı.").format(len(values)))
+
     def filter_options(self, text):
         query = search_text(text.strip())
         total = self.options.count()
@@ -2154,6 +2190,7 @@ class Studio(W.QMainWindow):
             match = not query or query in search_text(item.text())
             item.setHidden(not match)
             matches += match
+        self.copy_options_button.setEnabled(matches > 0)
         self.option_count.setText(tr_text("{} / {} seçenek").format(matches, total) if query else tr_text("{} seçenek").format(total))
 
     def configure_actions(self, record):
@@ -2237,7 +2274,8 @@ class Studio(W.QMainWindow):
         role = record["role"]
         colors = props.get("rendered_colors", {})
         if role == "canvas" and colors.get("status") == "supported":
-            message = tr_text("Çizimden okunan renkler · ") + property_text(colors)
+            message = tr_text("Çizimden okunan renkler · ") + "  ·  ".join(
+                "{} {} ({})".format(name, color_family(code), code) for name, code in colors["value"].items())
             return message if summary else tr_text("Okundu · ") + message
         selected = props.get("selected", {})
         if role in ("checkbox", "radio", "toggle") and selected.get("status") == "supported":
