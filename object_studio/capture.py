@@ -258,6 +258,12 @@ def prepare_expected(record, field, text):
     return text
 
 
+class PropertyCheckTimeout(TimeoutError):
+    def __init__(self, message, observation):
+        super().__init__(message)
+        self.observation = observation
+
+
 def wait_for_property(session, title, record, field, expected, timeout, cancelled, *, require_confirmed=False):
     deadline = time.monotonic() + timeout
     class VerificationScan:
@@ -268,6 +274,7 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             return cancelled.wait(max(0, min(interval, deadline - time.monotonic()))) or self.is_set()
 
     verification = VerificationScan()
+    last_observation = None
     while not verification.is_set():
         try:
             snapshot = scan(session, title, verification)
@@ -277,10 +284,12 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             raise
         candidates = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
         if len(candidates) > 1 or (require_confirmed and not candidates):
-            raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+            raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
         if candidates:
             props = candidates[0]["properties"]
             evidence = props.get(field, {})
+            if evidence.get("status") == "supported":
+                last_observation = evidence
             state = props.get("apply_confirmation", {})
             confirmed = state.get("status") == "supported" and state.get("value") == "confirmed"
             actual = evidence.get("value")
@@ -293,7 +302,7 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
         raise InterruptedError("Capture canceled.")
     message = ("Beklenen değerin uygulandığı verilen sürede doğrulanamadı." if require_confirmed
                else "Beklenen değer süre dolmadan gözlenmedi.")
-    raise TimeoutError(message)
+    raise PropertyCheckTimeout(message, last_observation)
 
 
 def perform_action(session, record, action, value, cancelled, snapshot=None):
@@ -303,10 +312,10 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     before, fresh = acquire_component(session, title, record, cancelled, snapshot)
     if action not in available_actions(session, fresh):
         if fresh["properties"].get("enabled", {}).get("value") is False and action != "read":
-            raise RuntimeError("Bileşen örnek uygulamada devre dışı.")
+            raise RuntimeError("Nesne örnek uygulamada devre dışı.")
         if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
-            raise RuntimeError("Bileşen örnek uygulamada salt okunur.")
-        raise RuntimeError("Örnek uygulama bu bileşende seçilen işlemi şu anda desteklemiyor.")
+            raise RuntimeError("Nesne örnek uygulamada salt okunur.")
+        raise RuntimeError("Örnek uygulama bu nesnede seçilen işlemi şu anda desteklemiyor.")
     if action == "select" and fresh["properties"]["options"]["value"].count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
@@ -336,12 +345,12 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
 def acquire_component(session, title, record, cancelled, snapshot=None, *, activate_tab=False):
     """Refresh the exact selector, opening its known fixture tab when needed."""
     if record["fixture"] != session.kind or record.get("ambiguous"):
-        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
     if snapshot is None:
         snapshot = scan(session, title, cancelled)
     matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
     if len(matches) > 1:
-        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
     needs_tab = activate_tab or not matches or (
         record.get("role", record["locator"].get("role")) != "tabitem" and
         matches[0]["properties"].get("visible", {}).get("value") is not True)
@@ -357,14 +366,14 @@ def acquire_component(session, title, record, cancelled, snapshot=None, *, activ
             if cancelled.wait(0.05):
                 raise InterruptedError("Capture canceled.")
     if len(matches) != 1:
-        raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
     return snapshot, matches[0]
 
 
 def reveal_in_fixture(session, title, record, duration, cancelled):
     snapshot, fresh = acquire_component(session, title, record, cancelled, activate_tab=True)
     if fresh["properties"].get("visible", {}).get("value") is not True:
-        raise RuntimeError("Bileşen açık sekmede tekil ve görünür olarak doğrulanamadı.")
+        raise RuntimeError("Nesne açık sekmede tekil ve görünür olarak doğrulanamadı.")
     label = fresh["tab"] if fresh["role"] == "tabitem" else fresh["label"]
     send_fixture_action(session, title, fresh["panel"], label, fresh["role"], "reveal", duration, cancelled, tab=fresh["tab"])
     return snapshot
@@ -408,7 +417,7 @@ def send_fixture_action(session, title, panel, label, role, action, value, cance
             status = reply.read_text(encoding="utf-8").strip()
             reply.unlink()
             if status != "ok":
-                raise RuntimeError("Örnek uygulama işlemi reddetti. Bileşeni ve değeri kontrol edin.")
+                raise RuntimeError("Örnek uygulama işlemi reddetti. Nesneyi ve değeri kontrol edin.")
             return
         time.sleep(0.025)
     raise RuntimeError("İşlemin sonucu doğrulanamadı. Yeniden denemeden önce pencereyi tarayın.")

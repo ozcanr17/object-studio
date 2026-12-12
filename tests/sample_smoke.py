@@ -89,11 +89,12 @@ def check(studio, kind, evidence):
         assert studio.value_check and studio.action_tools["read"].isEnabled()
         act(name, "text", "Changed in the sample")
         wait_for(lambda: studio.value_check is None)
-        assert studio.action_feedback.text().endswith("eşleşti") and studio.active_record["role"] == "checkbox"
+        assert "Eşleşen değer · Changed in the sample" in studio.action_feedback.text()
+        assert studio.active_record["role"] == "checkbox"
         studio.start_value_check(checkbox, "selected", False, 2)
         act(checkbox, "uncheck")
         wait_for(lambda: studio.value_check is None)
-        assert studio.action_feedback.text().endswith("eşleşti")
+        assert "Eşleşen değer · Hayır" in studio.action_feedback.text()
         studio.start_value_check(name, "value", "Never", 15)
         studio.cancel_check_button.click()
         assert studio.value_check is None and not studio.cancel_check_button.isVisible()
@@ -104,7 +105,8 @@ def check(studio, kind, evidence):
         studio.start_value_check(name, "value", "Never", 1)
         wait_for(lambda: studio.value_check is None)
         assert studio.action_feedback.property("warning") and studio.feedback_timer.remainingTime() <= 5000
-        assert studio.statusBar().currentMessage() and "gözlenmedi" in studio.action_feedback.text()
+        assert studio.statusBar().currentMessage()
+        assert "Beklenen: Never · Son okunan: Changed in the sample" in studio.action_feedback.text()
         wait_for(lambda: studio.action_feedback_row.isHidden() and not studio.statusBar().currentMessage())
         print("PASS javafx: expected value dialog, non-blocking check, cancel, timeout and edit shortcuts", flush=True)
 
@@ -123,8 +125,11 @@ def check(studio, kind, evidence):
         assert ctypes.windll.user32.ClientToScreen(wintypes.HWND(window), ctypes.byref(origin))
         image = W.QApplication.primaryScreen().grabWindow(window).toImage()
         bounds = record["observation"].get("provider_bounds") or record["observation"]["bounds"]
-        x, y, width, height = bounds
-        expected = (x - origin.x, y - origin.y, x + width - origin.x, y + height - origin.y)
+        if record["role"] == "window":
+            expected = (0, 0, image.width(), image.height())
+        else:
+            x, y, width, height = bounds
+            expected = (x - origin.x, y - origin.y, x + width - origin.x, y + height - origin.y)
         pixels = [(x, y) for y in range(0, image.height(), 2) for x in range(0, image.width(), 2)
                   if image.pixelColor(x, y).name() == "#ffdb39"]
         assert pixels, "No yellow outline"
@@ -151,7 +156,7 @@ def check(studio, kind, evidence):
     assert value(verified, "applied_value") == "Updated synthetic name"
     studio.start_value_check(verified, "applied_value", "Updated synthetic name", 2)
     wait_for(lambda: studio.value_check is None)
-    assert studio.action_feedback.text().endswith("eşleşti")
+    assert "Eşleşen değer · Updated synthetic name" in studio.action_feedback.text()
     check_box = get("Enabled", "checkbox")
     act(check_box, "uncheck")
     assert value(get("Enabled", "checkbox"), "selected") is False
@@ -204,12 +209,58 @@ def check(studio, kind, evidence):
         assert display_role(get("Category", "combobox")) == "combobox"
         studio.toggle_live()
         wait_for(lambda: studio.live_seen)
+        seen = len(studio.live_seen)
+        assert studio.table_summary.text().startswith("Canlı · {} ".format(seen))
+        capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled)
+        wait_for(lambda: len(studio.live_seen) > seen)
+        seen = len(studio.live_seen)
+        assert studio.table_summary.text().startswith("Canlı · {} ".format(seen))
+        capture.open_fixture_tab(session, "Settings Window", "Lists", cancelled)
+        wait_for(lambda: studio.open_tabs.get(title) == "Lists")
+        assert len(studio.live_seen) == seen
         studio.stop_live()
         wait_for(lambda: studio.job is None)
     else:
         studio.run_scan(title)
         wait_for(lambda: studio.job is None)
     assert any(record["alias"] == table["alias"] for record in studio.catalog.records)
+    if kind == "javafx":
+        root = studio.navigation.topLevelItem(0)
+        assert root.text(1) == "window" and all(root.child(i).text(1) == "tab" for i in range(root.childCount()))
+        studio.collapse_button.click()
+        studio.rebuild()
+        assert not studio.navigation.topLevelItem(0).isExpanded()
+        studio.expand_button.click()
+        studio.rebuild()
+        assert studio.navigation.topLevelItem(0).isExpanded()
+        assert studio.pages.tabText(0) == "Nesneler"
+        assert {"textbox", "combobox", "comboboxlist", "tab"} <= {
+            studio.role.itemText(i) for i in range(studio.role.count())
+        }
+        studio.raise_()
+        studio.activateWindow()
+        QTest.qWait(100)
+        QTest.mouseClick(studio.role, C.Qt.LeftButton,
+                         pos=C.QPoint(studio.role.width() - 12, studio.role.height() // 2))
+        view = studio.role.view()
+        wait_for(view.isVisible)
+        anchor = studio.role.mapToGlobal(C.QPoint(0, studio.role.height()))
+        assert view.viewport().mapToGlobal(C.QPoint()).y() >= anchor.y()
+        scroll = view.verticalScrollBar()
+        assert studio.role.count() > 10 and scroll.isVisible() and scroll.maximum() > 0, (
+            studio.role.count(), scroll.isVisible(), scroll.maximum())
+        visible = sum(view.visualRect(studio.role.model().index(row, 0)).intersects(view.viewport().rect())
+                      for row in range(studio.role.count()))
+        assert 1 <= visible <= 10
+        if evidence:
+            assert view.window().grab().save(str(evidence / "type-filter.png"))
+        view.scrollToBottom()
+        assert scroll.value() > 0
+        studio.role.hidePopup()
+        studio.switch_language("en")
+        assert studio.pages.tabText(0) == "Objects" and studio.role.findText("textbox") >= 0
+        assert studio.collapse_button.toolTip() == "Collapse all branches"
+        studio.switch_language("tr")
     if evidence:
         studio.select_key(capture.key(table))
         studio.inspector.setCurrentWidget(studio.data_page)
@@ -291,6 +342,10 @@ def check(studio, kind, evidence):
     assert Path(value(window, "root_directory")).is_dir()
     studio.select_key(capture.key(window))
     assert studio.rename_scope_button.isVisible() and studio.inspector.currentWidget() is studio.properties
+    assert studio.reveal_button.isEnabled()
+    studio.reveal_button.click()
+    wait_for(lambda: studio.job is None and studio.statusBar().currentMessage().startswith("Gösteriliyor · "))
+    outline_image(window, "window-outline")
     with patch.object(studio, "prompt_text", return_value=("Inventory Lab", True)):
         studio.rename_scope_button.click()
     updated, = [row for row in studio.catalog.records if capture.key(row) == capture.key(window)]

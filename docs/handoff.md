@@ -9,7 +9,7 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 ## Kullanım
 
 - Windows’ta `start.bat`, Linux grafik oturumunda `./start.sh`. Çevrimdışı arşivler hazır çalışma ortamı ve derlenmiş Java örnekleri içerir. [Paketler](offline_packages.md)
-- **Örneği Aç** ile başlayın. Ctrl+1 tek bileşen, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
+- **Örneği Aç** ile başlayın. Ctrl+1 tek nesne, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
 - Sol alttaki düğme ağaç ve tabloyu değiştirir. Tablo ilk açılışta %60, ayrıntılar %40 yer kaplar. Görünümlerin en son ayırıcı konumları ayrı saklanır.
 - **Katalog kontrolü** alt çubukta tüm kataloğu, önizlemede seçilen kayıtları kapsar. Uyarılar kayıt başına sayılır. Aynı adı kullanan iki kayıt iki uyarı üretir. **Bileşene Git** arama ve tür filtrelerini temizler. Ad sorununda düzenleyiciyi, seçici çakışmasında teknik seçiciyi açar. Kimliği belirsiz satırlarda canlı işlem ve vurgu devre dışıdır. Denetim kayıtlı gözlemlere dayanır. Eksik gözlemi doğrulamak için ilgili örneği tekrar tarayın.
 - **Ad Öner** eksik katalog etiketi veya geçersiz Python adı için kullanılır. Katalog etiketi özgün erişilebilir etiketten ayrı saklanır. **Göster** açık Qt veya Swing örneğinde gerekli sekme yolunu açar ve bileşeni yeniden doğrulayıp vurgular.
@@ -21,6 +21,16 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 - Qt **Graphics** sekmesindeki **Geometry canvas**, çizim yüzeyinden dört renk değeri sağlar. Daire rengini değiştirip yeniden okuyarak kontrol edin. **Reset Shapes** başlangıç görüntüsünü geri getirir. Panel içindeki şekiller ayrı erişilebilirlik düğümleri değildir.
 
 ## Doğrulama
+
+### Kontrol sonucu, pencere vurgusu ve nesne listesi
+
+- **Kontrol** eşleştiğinde okunan değeri gösterir. Süre dolduğunda beklenen değer ile son başarılı okuma görünür. Başarılı okuma yoksa **Okunamadı** gösterilir. Seçici ve işlem hataları ayrı raporlanır. Önceki `TimeoutError` sözleşmesi alt sınıf yoluyla korunur.
+- Qt ve JavaFX pencere kayıtlarında **Göster**, pencerenin istemci alanını sarı çerçeveyle vurgular. Qt ikincil pencereyi de test eder. Sekme ve denetim vurguları mevcut tekil eşleşme doğrulamasını kullanır.
+- Sol panelin tür adları `textbox`, `combobox`, `comboboxlist`, `tab` gibi teknik değerlerdir. Türkçe ve İngilizcede aynıdır. Tür seçicisi aşağı açılır ve en fazla 10 satır gösterir. Dalları topluca daraltma ve genişletme tercihi yeniden taramada korunur.
+- Canlı sayaç, filtre ve katalog toplamından bağımsız olarak o oturumda görünür gözlenen tekil nesne sayısını verir. JavaFX modelinde kapalı sekmelere ait kayıtlar baştan gelebilir. Görünür olduklarında sayaca eklenirler. Var olan bir sekmeye dönmek tekrar sayılmaz.
+- Windows’ta Qt UI Automation ve JavaFX sentetik modeliyle masaüstü senaryoları geçti. Vurgu kenarları gerçek pencere görüntüsünden ölçüldü. JavaFX akışında eşleşme, zaman aşımı, canlı sayaç, filtre kaydırma, ağaç kontrolleri ve iki dil sınandı. [Windows günlüğü](../.evidence/object-inspector-win/smoke.log) · [Qt pencere çerçevesi](../.evidence/object-inspector-win/qt-window-outline.png) · [JavaFX pencere çerçevesi](../.evidence/object-inspector-win/javafx-window-outline.png)
+- Ubuntu WSL grafik oturumunda JavaFX senaryosu ve Qt’nin ana/ikincil pencere vurgu testi geçti. Python 3.6, 3.11 ve WSL’de 33’er birim test geçti. Kullanıcı, önceki sürümün CentOS testlerini başarılı bildirdi. Bu değişiklikler CentOS/RHEL üzerinde bu çalışma sırasında yeniden çalıştırılmadı. [Linux günlüğü](../.evidence/object-inspector-linux/smoke.log) · [Tür filtresi](../.evidence/object-inspector-linux/type-filter.png)
+- SikuliX 2.0.5 içindeki Jython, belgede yer alan `@staticmethod` örneğini çalıştırdı. Yeniden dışa aktarılan gerçek Qt örnek seçicileriyle metni yazdı, Apply’a tıkladı ve uygulanan `Sample check` değerini okudu. [SikuliX otomasyonu](sikulix_automation.md) · [Jython günlüğü](../.evidence/object-inspector-win/jython.log)
 
 | Kontrol | Durum ve kanıt |
 |---|---|

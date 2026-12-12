@@ -23,7 +23,7 @@ ROLES = {
     "spinbox": "Sayı alanı", "date": "Tarih seçici", "canvas": "Çizim alanı", "cell": "Hücre", "menu": "Menü",
     "menuitem": "Menü öğesi", "listitem": "Liste öğesi", "header": "Başlık", "image": "Görsel",
     "link": "Bağlantı", "hyperlink": "Bağlantı", "slider": "Kaydırıcı", "tree": "Ağaç",
-    "treeitem": "Ağaç öğesi", "split_button": "Bölünmüş düğme", "custom": "Özel bileşen",
+    "treeitem": "Ağaç öğesi", "split_button": "Bölünmüş düğme", "custom": "Özel nesne",
     "document": "Belge", "progressbar": "İlerleme çubuğu",
 }
 STATES = {
@@ -42,8 +42,8 @@ REVIEW = {
     "missing_label": ("Eksik etiket", "Sağlayıcı etiket vermedi. Katalog etiketi oluşturmak için Ad Öner’e basın."),
     "missing_alias": ("Eksik Python adı", "Ad Öner’i kullanın veya Python adını girin."),
     "invalid_alias": ("Geçersiz Python adı", "Küçük harf veya alt çizgiyle başlayan bir Python adı girin."),
-    "duplicate_alias": ("Aynı Python adı", "Bu adı birden fazla kayıt kullanıyor. Bileşene benzersiz bir Python adı verin."),
-    "ambiguous": ("Belirsiz seçici", "Birden fazla bileşen eşleşiyor. Pencereyi, sekmeyi ve grubu karşılaştırın. Adı değiştirmek seçiciyi değiştirmez."),
+    "duplicate_alias": ("Aynı Python adı", "Bu adı birden fazla kayıt kullanıyor. Nesneye benzersiz bir Python adı verin."),
+    "ambiguous": ("Belirsiz seçici", "Birden fazla nesne eşleşiyor. Pencereyi, sekmeyi ve grubu karşılaştırın. Adı değiştirmek seçiciyi değiştirmez."),
     "unavailable": ("Erişilemeyen kayıt", "İlgili pencereyi ve sekmeyi açıp canlı taramayı tekrarlayın."),
     "partial_options": ("Eksik liste kapsamı", "Listenin tamamı doğrulanamadı. Listeyi açıp yeniden okuyun."),
     "duplicate_options": ("Tekrarlanan seçenek", "Aynı metinde birden fazla seçenek var. Seçenekleri ve sıralarını kontrol edin."),
@@ -64,7 +64,7 @@ SOURCES = {
     "No accessible color value": "Erişilebilirlik kaynağı renk değeri sunmadı.",
     "Approximate sRGB color family": "Yaklaşık sRGB renk ailesi",
     "Rendered fixture canvas": "Örnek çizim yüzeyinden okundu",
-    "Painted shapes have no accessible nodes": "Çizilen şekiller ayrı bileşen olarak okunamıyor.",
+    "Painted shapes have no accessible nodes": "Çizilen şekiller ayrı nesne olarak okunamıyor.",
     "Accumulated accessibility observations": "Tarama sırasında gözlemlenen seçenekler",
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
 }
@@ -74,7 +74,7 @@ FIELDS = {
     "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
-    "caption_tooltip": "Etiket ipucu", "tooltip": "Bileşen ipucu",
+    "caption_tooltip": "Etiket ipucu", "tooltip": "Nesne ipucu",
     "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
     "background": "Arka plan rengi", "border": "Kenarlık",
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
@@ -83,7 +83,7 @@ FIELDS = {
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",
     "availability": "Gözlem durumu",
-    "control_variant": "Bileşen alt türü",
+    "control_variant": "Nesne alt türü",
     "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
@@ -100,20 +100,20 @@ ERRORS = {
     "JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.":
         "JavaFX çalışma ortamı eksik. Platform arşivini açın veya OBJECT_STUDIO_RUNTIME_DIR değişkenini ayarlayın.",
     "The selected fixture exited. Launch a new session.": "Örnek uygulama kapandı. Örneği yeniden açın.",
-    "The accessibility backend returned no fixture components.": "Erişilebilir bileşen bulunamadı.",
-    "No accessible fixture element is present at this point.": "Tıklanan konumda erişilebilir bileşen yok.",
+    "The accessibility backend returned no fixture components.": "Erişilebilir nesne bulunamadı.",
+    "No accessible fixture element is present at this point.": "Tıklanan konumda erişilebilir nesne yok.",
     "Multiple accessible elements overlap this point. Scan the window to inspect them.":
-        "Bu konumda birden fazla bileşen var. Bileşenleri ayırt etmek için pencereyi tarayın.",
-    "The backend did not expose a fixture accessibility tree.": "Örnek pencerenin bileşenleri okunamadı.",
+        "Bu konumda birden fazla nesne var. Nesneleri ayırt etmek için pencereyi tarayın.",
+    "The backend did not expose a fixture accessibility tree.": "Örnek pencerenin nesneleri okunamadı.",
     "The JavaFX fixture did not publish its model.": "JavaFX örneği veri modelini zamanında yayınlamadı.",
     "Fixture window is closed, unavailable or ambiguous.": "Seçilen pencere kapalı, erişilemiyor veya ayırt edilemiyor.",
     "Accessibility scan timed out.": "Tarama zaman aşımına uğradı. Yeniden deneyin.",
     "Accessibility scan failed.": "Pencere taranamadı.",
-    "A Java accessibility node became unavailable during scan.": "Tarama sırasında bir Java bileşenine erişim kesildi.",
-    "Java accessibility tree exceeded the scan limit.": "Java bileşen ağacı tarama sınırını aştı.",
-    "AT-SPI tree exceeded the scan limit.": "AT-SPI bileşen ağacı tarama sınırını aştı.",
-    "An AT-SPI node disappeared during scan. Scan again.": "Tarama sırasında bir bileşen kayboldu. Yeniden tarayın.",
-    "An AT-SPI child became unavailable.": "AT-SPI bir alt bileşeni okuyamadı.",
+    "A Java accessibility node became unavailable during scan.": "Tarama sırasında bir Java nesnesine erişim kesildi.",
+    "Java accessibility tree exceeded the scan limit.": "Java nesne ağacı tarama sınırını aştı.",
+    "AT-SPI tree exceeded the scan limit.": "AT-SPI nesne ağacı tarama sınırını aştı.",
+    "An AT-SPI node disappeared during scan. Scan again.": "Tarama sırasında bir nesne kayboldu. Yeniden tarayın.",
+    "An AT-SPI child became unavailable.": "AT-SPI bir alt nesneyi okuyamadı.",
     "X11 pointer is unavailable.": "X11 işaretçisinin konumu okunamadı.",
     "The fixture process no longer owns this window.": "Pencere artık örnek uygulamaya ait değil.",
     "Fixture PID did not match the window.": "Pencere örnek uygulamanın işlemiyle eşleşmedi.",
@@ -128,9 +128,9 @@ ERRORS = {
     "BLOCKED · fixture picking requires an X11 display.": "Tıklayarak seçim yapmak için X11 oturumu gerekiyor.",
     "BLOCKED · the X11 display could not be opened.": "X11 ekranına erişilemedi.",
     "Unsupported Object Studio catalog format.": "Bu dosya desteklenen bir Object Studio kataloğu değil.",
-    "Catalog components must be a list.": "Katalogdaki bileşenler bir liste olmalıdır.",
-    "Invalid fixture component in catalog.": "Katalogda geçersiz bir örnek bileşen var.",
-    "Select at least one fixture component.": "En az bir bileşen seçin.",
+    "Catalog components must be a list.": "Katalogdaki nesneler bir liste olmalıdır.",
+    "Invalid fixture component in catalog.": "Katalogda geçersiz bir örnek nesne var.",
+    "Select at least one fixture component.": "En az bir nesne seçin.",
     "The existing Python file needs one intact Object Studio generated section.":
         "Mevcut Python dosyasında Object Studio’nun oluşturduğu bölüm veya bölüm işaretleri eksik.",
     "Use an export destination without redirected files.": "Yönlendirilmiş dosya içermeyen bir kayıt klasörü seçin.",
@@ -140,7 +140,7 @@ ERRORS = {
         "Dosya seçili alanları içeriyor. Katalog açmak için Temel alanlar veya Tüm alanlar ile dışa aktarılmış bir dosya seçin.",
 }
 ALIAS_ERRORS = {
-    "locator matches multiple elements": "seçici birden fazla bileşenle eşleşiyor",
+    "locator matches multiple elements": "seçici birden fazla nesneyle eşleşiyor",
     "enter a valid snake_case alias": "küçük harf, rakam ve alt çizgiyle geçerli bir Python adı yazın",
     "invalid option alias": "seçeneğin Python adı geçersiz",
 }
@@ -152,7 +152,7 @@ EXPORT_FIELD_NAMES = {
     "ambiguous": "Eşleşme belirsizliği", "identity_candidates": "Kimlik adayları",
     "accessible_name": "Erişilebilir ad", "ancestor_names": "Üst öğelerin adları", "fixture_key": "Örnek anahtarı",
     "bounds": "Ekran sınırları", "provider_bounds": "Sağlayıcı sınırları", "runtime_id": "Oturum kimliği",
-    "tree_path": "Ağaç yolu", "ancestors": "Üst bileşenler", "child_count": "Alt öğe sayısı", "focused": "Odak",
+    "tree_path": "Ağaç yolu", "ancestors": "Üst nesneler", "child_count": "Alt öğe sayısı", "focused": "Odak",
     "options": "Seçenekler", "cells": "Tablo hücreleri", "headers": "Sütun başlıkları",
     "visible_options": "Görünen seçenekler", "ambiguous_options": "Yinelenen seçenekler",
     "caption": "İlişkili etiket", "tab_order": "Sekme sırası", "layout_order": "Ekran sırası",
@@ -174,22 +174,22 @@ EXPORT_FIELD_TIPS = {
     "app_version": ("Sentetik örneğin bildirdiği uygulama sürümü.", "Application version reported by the fixture."),
     "root_directory": ("Örneğin başlatıldığı yerel çalışma dizini.",
                        "Local working directory used to launch the fixture."),
-    "alias": ("Kodda bileşeni adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
-              "Names the component in code. It is separate from the accessibility locator."),
-    "label": ("Kaynağın bildirdiği özgün etiket. Bileşeni okuyarak tanımaya yarar.",
-              "Original label supplied by the source. Use it to recognize the component."),
+    "alias": ("Kodda nesneyi adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
+              "Names the object in code. It is separate from the accessibility locator."),
+    "label": ("Kaynağın bildirdiği özgün etiket. Nesneyi okuyarak tanımaya yarar.",
+              "Original label supplied by the source. Use it to recognize the object."),
     "display_label": ("Katalogda gösterilen etiket. Eski kataloglardan gelebilir.",
                       "Display label carried by some older catalogs."),
     "description": ("Katalogda eklenen kullanıcı notu.", "User-authored note in the catalog."),
-    "fixture": ("Bileşenin geldiği örnek ve araç takımı. Aynı ada sahip kayıtları ayırmaya yardım eder.",
+    "fixture": ("Nesnenin geldiği örnek ve araç takımı. Aynı ada sahip kayıtları ayırmaya yardım eder.",
                 "Identifies the sample and toolkit. It helps distinguish records with the same name."),
-    "window": ("Bileşenin ait olduğu pencere. Seçici kapsamını daraltır.",
-               "Window that owns the component. It narrows the locator's scope."),
-    "tab": ("Bileşenin görüldüğü sekme yolu. İç içe sekmeler sırasıyla gösterilir.",
-            "Path of the tab where the component was observed, including nested tabs."),
-    "panel": ("Bileşenin ait olduğu grup veya panel. Benzer etiketleri ayırmaya yarar.",
-              "Group or panel containing the component. It helps distinguish similar labels."),
-    "role": ("Bileşenin işlevsel türü. Hangi davranışların beklenebileceğini anlamaya yarar.",
+    "window": ("Nesnenin ait olduğu pencere. Seçici kapsamını daraltır.",
+               "Window that owns the object. It narrows the locator's scope."),
+    "tab": ("Nesnenin görüldüğü sekme yolu. İç içe sekmeler sırasıyla gösterilir.",
+            "Path of the tab where the object was observed, including nested tabs."),
+    "panel": ("Nesnenin ait olduğu grup veya panel. Benzer etiketleri ayırmaya yarar.",
+              "Group or panel containing the object. It helps distinguish similar labels."),
+    "role": ("Nesnenin işlevsel türü. Hangi davranışların beklenebileceğini anlamaya yarar.",
              "Functional control type. It helps identify which behaviors to expect."),
     "source": ("Verinin nereden okunduğunu gösterir.", "Identifies the source that supplied the data."),
     "observed_at": ("Kaydın gözlem zamanı. Eski bir gözlemi ayırt etmeye yarar.",
@@ -200,7 +200,7 @@ EXPORT_FIELD_TIPS = {
                   "Indicates whether the locator may match multiple elements."),
     "identity_candidates": ("Gözlemdeki kimlik adayları ve eşleşme sayıları. Seçiciyi değerlendirmek için kullanılır.",
                             "Candidate identifiers and match counts at capture time. Use them to assess the locator."),
-    "accessible_name": ("Sağlayıcının bileşen için verdiği erişilebilir ad. Seçici girdisi olarak kullanılabilir.",
+    "accessible_name": ("Sağlayıcının nesne için verdiği erişilebilir ad. Seçici girdisi olarak kullanılabilir.",
                         "Provider-assigned accessible name. It can be an input to locator matching."),
     "fixture_key": ("Sentetik örneğin bildirdiği teknik anahtar. Tekil eşleşme kontrolüne yardımcı olur.",
                     "Technical key published by the sample. It helps verify a unique match."),
@@ -210,23 +210,23 @@ EXPORT_FIELD_TIPS = {
                    "Temporary provider identifier for the runtime session. Use it for diagnostics."),
     "object_path": ("Sağlayıcının anlık nesne yolu. Oturum teşhisinde kullanılır.",
                     "Provider object path at capture time. Use it for session diagnostics."),
-    "bounds": ("Bileşenin gözlem anındaki ekran konumu ve boyutu.",
-               "Screen position and size of the component at capture time."),
+    "bounds": ("Nesnenin gözlem anındaki ekran konumu ve boyutu.",
+               "Screen position and size of the object at capture time."),
     "provider_bounds": ("Sağlayıcının bildirdiği konum ve boyut. Gözlenen sınırlarla karşılaştırılabilir.",
                         "Position and size reported by the provider. Compare with the observed bounds."),
     "ancestor_names": ("Üst kapsayıcıların adları. Seçicinin hiyerarşik kapsamını açıklar.",
                        "Names of parent containers. They describe the locator's hierarchical scope."),
-    "ancestors": ("Gözlem anında erişilebilirlik ağacında bulunan üst bileşenler.",
-                  "Parent components in the accessibility tree at capture time."),
+    "ancestors": ("Gözlem anında erişilebilirlik ağacında bulunan üst nesneler.",
+                  "Parent objects in the accessibility tree at capture time."),
     "child_count": ("Sağlayıcının bildirdiği doğrudan alt öğe sayısı.",
                     "Number of immediate child elements reported by the provider."),
-    "focused": ("Gözlem sırasında bileşende odak olup olmadığını bildirir.",
-                "Shows whether the component had focus at capture time."),
-    "class": ("Sağlayıcının bildirdiği denetim sınıfı. Bileşenin uygulamasını ayırt etmeye yarar.",
+    "focused": ("Gözlem sırasında nesnede odak olup olmadığını bildirir.",
+                "Shows whether the object had focus at capture time."),
+    "class": ("Sağlayıcının bildirdiği denetim sınıfı. Nesnenin uygulamasını ayırt etmeye yarar.",
               "Control class reported by the provider. It helps identify the implementation."),
     "value": ("Gözlemlenen alan değeri. Metin, sayı veya sağlayıcıya özgü veri olabilir.",
               "Observed field value. It can be text, a number or provider-specific data."),
-    "enabled": ("Bileşenin gözlem sırasında etkin olup olmadığı.", "Whether the component was enabled at capture time."),
+    "enabled": ("Nesnenin gözlem sırasında etkin olup olmadığı.", "Whether the object was enabled at capture time."),
     "visible": ("Sağlayıcının bildirdiği görünürlük. Gözlem kapsamını değerlendirmeye yarar.",
                 "Visibility reported by the provider. Use it to assess observation coverage."),
     "read_only": ("Sağlayıcının alanı salt okunur olarak bildirip bildirmediği.",
@@ -257,13 +257,13 @@ EXPORT_FIELD_TIPS = {
     "background_family": ("Arka plan renginin yaklaşık renk ailesi.", "Approximate background color family."),
     "rendered_colors": ("Örnek çizim yüzeyinden ölçülen piksel renkleri.",
                         "Pixel colors sampled from the rendered sample canvas."),
-    "caption": ("Bileşenle ilişkilendirilen etiket. Alanın ne anlama geldiğini açıklamaya yarar.",
-                "Label associated with the component. It helps explain the field's purpose."),
+    "caption": ("Nesneyle ilişkilendirilen etiket. Alanın ne anlama geldiğini açıklamaya yarar.",
+                "Label associated with the object. It helps explain the field's purpose."),
     "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
                        "How the relationship between the label and the control was established."),
     "caption_tooltip": ("İlişkili etiketin örnek uygulamadan okunan ipucu.",
                         "Tooltip read from the associated label in the sample application."),
-    "tooltip": ("Bileşenin ipucu. Girdi biçimi veya izin verilen değerler burada açıklanabilir.",
+    "tooltip": ("Nesnenin ipucu. Girdi biçimi veya izin verilen değerler burada açıklanabilir.",
                 "Control tooltip. It may describe the input format or allowed values."),
     "option_aliases": ("Özgün açılır liste seçeneklerini benzersiz Python adlarıyla eşler.",
                        "Maps original combo-box choices to unique Python names."),
@@ -274,8 +274,8 @@ EXPORT_FIELD_TIPS = {
     "shapes": ("Çizim alanında ayrı erişilebilir şekillerin bulunup bulunmadığını gösterir.",
               "Indicates whether individual shapes are exposed as accessible elements."),
     "tab_order": ("Gözlemdeki sekme sırası. Liste sunumunu düzenler.", "Observed tab order used to arrange listings."),
-    "layout_order": ("Gözlemdeki göreli ekran sırası. Bileşenleri sıralamak için kullanılır.",
-                     "Relative screen order at capture time. It is used to order components."),
+    "layout_order": ("Gözlemdeki göreli ekran sırası. Nesneleri sıralamak için kullanılır.",
+                     "Relative screen order at capture time. It is used to order objects."),
     "automationid": ("UI Automation sağlayıcısının bildirdiği otomasyon kimliği. Kapsamda tekilliği kontrol edilmelidir.",
                      "Automation identifier reported by UI Automation. Verify uniqueness within the scope."),
     "boundingrectangle": ("Sağlayıcının bildirdiği ekran sınırları.", "Screen bounds reported by the provider."),
@@ -343,15 +343,16 @@ def error_text(message):
 
 HELP = """
 <h2>Object Studio kullanım rehberi</h2>
-<p>Solda bulduğunuz bileşenler, sağda seçili bileşenin ayrıntıları yer alır. Katalog,
-bulduğunuz bileşenlerin etiketlerini, konumlarını ve okunabilen verilerini saklar.</p>
+<p>Solda bulduğunuz nesneler, sağda seçili nesnenin ayrıntıları yer alır. Katalog,
+bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini saklar.</p>
 
-<h3>1. İlk bileşeninizi bulun</h3>
+<h3>1. İlk nesnenizi bulun</h3>
 <p><b>Qt örnek uygulaması</b> seçiliyken <b>Örneği Aç</b>’a basın.
 Object Studio’da <b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
-sekmesindeki <b>Name</b> metin kutusuna tıklayın. Bileşen ilk kez bulunuyorsa kataloğa
+sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
 eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
-penceresinde ilgili sekmeyi açar ve doğrulanan bileşeni sarı çerçeveyle işaretler.
+penceresinde ilgili sekmeyi açar ve doğrulanan nesneyi sarı çerçeveyle işaretler.
+Pencerenin tamamını işaretlemek için ağaçta pencerenin adını seçip <b>Göster</b>’e basın.
 Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
 
@@ -359,18 +360,21 @@ değiştirebilirsiniz.</p>
 <p><b>Canlı Tarama</b>’ya (Ctrl+2) basıp örneğin ana penceresine tıklayın. <b>Lists</b>
 ve <b>Advanced</b> gibi sekmeleri ve içlerindeki sekmeleri açın. <b>General</b>’daki
 <b>Open Secondary Window</b> düğmesiyle açılan ikinci pencereyi de gezin.
-Bulunan bileşenler listeye eklenirken alt çubuktaki sayı güncellenir. İşiniz bitince
-<b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı bileşenler sekme ilk açıldığında oluşur.</p>
+Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İşiniz bitince
+<b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
 <p><b>JavaFX örnek uygulaması</b> için <b>Örneği Aç → Canlı Tarama</b> yeterlidir.
 Bu akış sentetik örnek modelinden okur. <b>Göster</b> ilgili sekmeyi açıp örneğin
 içinde sarı çerçeve çizer. Konuma göre tıklayarak seçme model modunda kapalıdır.</p>
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
-menüsünden bir tür seçerek sonucu daraltın. Sol alttaki <b>Tablo Görünümü</b> ve
+menüsünden bir tür seçerek sonucu daraltın. Türler Python adlarıyla uyumlu olarak
+<code>textbox</code>, <code>combobox</code>, <code>comboboxlist</code> ve <code>tab</code>
+gibi teknik adlarla görünür. Tür seçicisinin yanındaki oklarla ağaçtaki tüm dalları
+daraltın veya genişletin. Sol alttaki <b>Tablo Görünümü</b> ve
 <b>Ağaç Görünümü</b> düğmesiyle düzeni değiştirin. Ayırıcı konumu her görünüm için saklanır. Ctrl ile ayrı
 kayıtlar, Shift ile aralık seçebilirsiniz.</p>
-<p><b>Etiket</b> örnekten okunan addır. <b>Seçici</b> bileşeni tekrar bulmak için pencere,
+<p><b>Etiket</b> örnekten okunan addır. <b>Seçici</b> nesneyi tekrar bulmak için pencere,
 sekme, tür ve erişilebilirlik bilgilerini kullanır. <b>Python adı</b> ise katalogda
 seçtiğiniz takma addır. F2 ile ad alanına geçin. Turuncu metin kaydedilmemiş değişikliği
 gösterir. Onay simgesi veya Enter kaydeder, geri alma simgesi veya Esc taslağı bırakır.
@@ -378,26 +382,27 @@ Aynı adı başka kayıt kullanıyorsa alan kısa süre kırmızı olur ve neden
 Kopyalama simgesi kayıtlı adı alır. Pencere veya sekme adını değiştirmek için ağaçta
 sağ tıklayıp <b>Yeniden Adlandır</b>’ı seçin.</p>
 <p><b>Özellikler</b> sekmesinde değerleri ve kaynaklarını inceleyin. Örneğin bir
-renk koduyla birlikte yaklaşık renk ailesi görünür. <b>Gizli</b> bileşen o anda ekranda
+renk koduyla birlikte yaklaşık renk ailesi görünür. <b>Gizli</b> nesne o anda ekranda
 görünmez. <b>Bilinmiyor</b> bir değerin doğrulanamadığını, <b>Desteklenmiyor</b> kaynağın
 o bilgiyi sunmadığını gösterir.</p>
 
 <h3>4. Okuyun, değiştirin ve sonucu doğrulayın</h3>
-<p>Tarama bittikten sonra <b>Name</b> bileşenine dönün. Sağ üstteki <b>Yaz</b> ile
+<p>Tarama bittikten sonra <b>Name</b> nesnesine dönün. Sağ üstteki <b>Yaz</b> ile
 bir metin girip <b>Metni Uygula</b>’ya basın. <b>Oku</b> ile kutunun güncel değerini
-bileşen başlığının altında görün. <b>Apply</b> düğmesini seçip <b>Tıkla</b>’yı kullanın,
+nesne başlığının altında görün. <b>Apply</b> düğmesini seçip <b>Tıkla</b>’yı kullanın,
 sonra <b>Status</b> alanını okuyun. <b>Applied:</b> ile başlayan sonuç örneğin
 değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değiştirir, örnekteki
-<b>Apply</b> düğmesi ise ayarı onaylar. Beklediğiniz bir sonucu sınamak için bileşeni
+<b>Apply</b> düğmesi ise ayarı onaylar. Beklediğiniz bir sonucu sınamak için nesneyi
 seçip <b>Kontrol</b>’e basın. Okunacak alanı ve beklenen değeri yazın. Süre varsayılan
 olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</b> alanını
 seçin. Kontrol sürerken hedef örnekte değişiklik yapabilir veya Inspector’da başka
-bir bileşeni inceleyebilirsiniz. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
+bir nesneyi inceleyebilirsiniz. Sonuç, eşleşen değeri veya süre dolduğunda beklenen
+ve son okunan değerleri gösterir. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
 <p>Girdi alanında <b>Enter</b> değişikliği uygular. <b>Shift+Enter</b> yeni satır ekler.
 Geçici uyarılar beş saniye sonra kaybolur. Ayrıntılar <b>İşlem Geçmişi</b>’nde kalır.</p>
-<p>Sağ üstteki komutlar seçili bileşene göre değişir. Örneğin metin kutusunda <b>Sil</b>,
+<p>Sağ üstteki komutlar seçili nesneye göre değişir. Örneğin metin kutusunda <b>Sil</b>,
 onay kutusunda <b>İşaretle</b> ve <b>Kaldır</b>, listede <b>Seç</b> kullanılabilir.
-Bilinen sekme kapalıysa Inspector gereken sekmeyi açıp bileşeni tekrar doğrular.
+Bilinen sekme kapalıysa Inspector gereken sekmeyi açıp nesneyi tekrar doğrular.
 Pasif veya birden fazla hedefle eşleşen kayıtlar değiştirilemez.
 Bir işlem sırasında sorun olursa <b>İşlem Geçmişi</b>’ndeki uyarıyı inceleyin.</p>
 
@@ -414,15 +419,15 @@ kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.
 
 <h3>6. Kataloğu kaydedin ve yeniden açın</h3>
 <p>Alt çubuktaki <b>uyarı sayısına</b> tıklayın. Tür seçerek sonuçları daraltın.
-<b>Bileşene Git</b> ile ilgili kaydı açın. Ad çakışmasında yeni adı yazıp Enter’a basın.
-Eksik etiket veya Python adı için <b>Ad Öner</b> bileşenin bağlamını kullanır.
+<b>Nesneye Git</b> ile ilgili kaydı açın. Ad çakışmasında yeni adı yazıp Enter’a basın.
+Eksik etiket veya Python adı için <b>Ad Öner</b> nesnenin bağlamını kullanır.
 Belirsiz seçicide pencere, sekme ve grup bilgisini inceleyin. Önizlemedeki uyarılar
-yalnızca dışa aktaracağınız bileşenleri gösterir. Düzeltmeden sonra önizlemeyi yenileyin.</p>
+yalnızca dışa aktaracağınız nesneleri gösterir. Düzeltmeden sonra önizlemeyi yenileyin.</p>
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
 <b>Klasör Seç</b> ile dosya değişikliklerini inceleyin ve <b>Kaydet</b>’e basın.
 Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
-dosyasını oluşturur. Her bileşen kendi Python değişkenine atanır. Alanlar girintili satırlarda
-yer alır. <b>Bileşene git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
+dosyasını oluşturur. Her nesne kendi Python değişkenine atanır. Alanlar girintili satırlarda
+yer alır. <b>Nesneye git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
 ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
 <p>Açtığınız JSON veya Object Studio Python kataloğundaki değişiklikleri aynı dosyaya yazmak için
@@ -440,11 +445,11 @@ Qt <b>Graphics</b> sekmesindeki <b>Geometry canvas</b>, dört renk örneğini ç
 kendisinden bildirir. Daire rengini değiştirip farkı incelemek için çizim alanına tıklayın.</p>
 
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
-<p>Qt bileşenleri Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okunur.
+<p>Qt nesneleri Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okunur.
 JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir.</p>
 <p><b>Oku</b> güncel bir tarama yapar. Değiştirme işlemlerinde Object Studio önce
 tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
-Qt veya JavaFX örneği kendi bileşenini değiştirir. Object Studio ardından açık örnek
+Qt veya JavaFX örneği kendi nesnesini değiştirir. Object Studio ardından açık örnek
 pencerelerini yeniden okuyarak sonuçları günceller. Uygun bağımlılıklar hazırlandığında
 bu akış ağsız makinede çalışır. Canlı işlemlerin kapsamı Object Studio’nun başlattığı
 proje içi sentetik test örnekleridir.</p>
@@ -453,49 +458,53 @@ proje içi sentetik test örnekleridir.</p>
 <p><b>Ctrl+1</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+2</b> Canlı taramayı başlat veya durdur<br>
 <b>Ctrl+F</b> Aramaya geç &nbsp; · &nbsp; <b>Ctrl+O</b> Katalog aç &nbsp; · &nbsp;
 <b>Ctrl+E</b> Dışa aktarmayı önizle<br>
-<b>F2</b> Seçili bileşenin Python adını düzenle &nbsp; · &nbsp; <b>Enter</b> Adı kaydet<br>
+<b>F2</b> Seçili nesnenin Python adını düzenle &nbsp; · &nbsp; <b>Enter</b> Adı kaydet<br>
 <b>Esc</b> Ad taslağını, bekleyen seçimi veya taramayı iptal et &nbsp; · &nbsp; <b>F1</b> Yardımı aç</p>
 """
 
 HELP_EN = """
 <h2>Object Studio user guide</h2>
-<p>The left panel lists the components you have found. The right panel shows the selected
-component's data, available actions and locator. Change the interface language from the
+<p>The left panel lists the objects you have found. The right panel shows the selected
+object's data, available actions and locator. Change the interface language from the
 gear icon in the title bar.</p>
-<h3>1. Find your first component</h3>
+<h3>1. Find your first object</h3>
 <p>Choose the <b>Qt sample app</b> and click <b>Open Sample</b>. In Object Studio choose
 <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
 The catalog adds it or selects its existing record. In an open Qt sample,
 <b>Highlight</b> opens the corresponding tab and outlines the verified match.
+Select the window in the tree and click <b>Highlight</b> to outline the entire window.
 You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
 <p>Start <b>Live Capture</b> (Ctrl+2), click the main sample window, and browse
 <b>Lists</b>, <b>Advanced</b> and their nested tabs. Open a secondary window with
-<b>Open Secondary Window</b> on <b>General</b>. The status bar shows the number of
-components found. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
+<b>Open Secondary Window</b> on <b>General</b>. The footer counts distinct objects
+observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
 <p>For the <b>JavaFX sample app</b>, choose <b>Open Sample → Live Capture</b>.
 The synthetic fixture model supplies the data. <b>Highlight</b> opens the relevant tab and
 draws a yellow outline in the sample window. Pointer picking is disabled in model mode.</p>
 <h3>3. Inspect and name a record</h3>
-<p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results and
+<p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results
+by technical type, such as <code>textbox</code>, <code>combobox</code>, <code>comboboxlist</code>
+or <code>tab</code>. Use the adjacent arrows to collapse or expand every branch. Choose
 <b>Table View</b> or <b>Tree View</b> in the lower-left panel to switch layouts. Drag the
-divider to resize either panel. Hold Ctrl or Shift to select multiple components.</p>
-<p>The <b>label</b> comes from the sample. The <b>locator</b> identifies the component in
+divider to resize either panel. Hold Ctrl or Shift to select multiple objects.</p>
+<p>The <b>label</b> comes from the sample. The <b>locator</b> identifies the object in
 its observed scope. The <b>Python name</b> is its catalog alias. Press F2 to edit, Enter
 to save or Esc to discard a draft. Orange text marks a draft and a brief red highlight
 explains an invalid or duplicate name. Use the copy icon to copy the saved name. Right-click
 a window or tab in the tree to rename it in the catalog.</p>
 <p>Open <b>Properties</b> to inspect values, approximate color families and their sources.
-<b>Hidden</b> means the component is currently out of view. <b>Unknown</b> means the data
+<b>Hidden</b> means the object is currently out of view. <b>Unknown</b> means the data
 could not be verified. <b>Unsupported</b> means the provider does not expose the data.</p>
 <h3>4. Read, change and verify</h3>
 <p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
 <b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
 and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
-and includes your text. Use <b>Check</b> on a component and enter the property, expected
+and includes your text. Use <b>Check</b> on an object and enter the property, expected
 value and timeout. The default timeout is two seconds. Choose <b>Last confirmed value</b>
 to check what the sample committed. While the check runs, you can edit the sample or
-browse other components. Cancel or start another action to stop waiting.
+browse other objects. The result shows the matching value or, at timeout, the expected
+and last read values. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
 <p>Press <b>Enter</b> to submit an edit and <b>Shift+Enter</b> to insert a line break.
 Temporary warnings clear after five seconds. The Activity tab keeps the details.</p>
@@ -507,13 +516,13 @@ enter the original one-based row and column and click <b>Go</b>. Copy individual
 the displayed table as CSV or JSON.</p>
 <h3>6. Export and reopen a catalog</h3>
 <p>Click the <b>warning count</b> at the bottom and filter by warning type.
-Use <b>Go to Component</b> to inspect a record. For duplicate names, type a new name and press Enter.
-Use <b>Suggest Name</b> to fill a missing label or Python name from the component's context.
-For ambiguous locators, compare windows, tabs and groups. Preview warnings list only components
+Use <b>Go to Object</b> to inspect a record. For duplicate names, type a new name and press Enter.
+Use <b>Suggest Name</b> to fill a missing label or Python name from the object's context.
+For ambiguous locators, compare windows, tabs and groups. Preview warnings list only objects
 included in the export. Refresh the preview after editing.</p>
 <p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
 A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
-Each component is assigned to a Python variable with indented fields. Choose <b>Go to component…</b>
+Each object is assigned to a Python variable with indented fields. Choose <b>Go to object…</b>
 to jump to its block in the preview. After saving, the file path and <b>Open Saved Folder</b> appear.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
 <p>Use <b>Save Catalog</b> (Ctrl+S) to write changes to the opened JSON or Object Studio

@@ -375,7 +375,7 @@ def main():
             top = widget.mapTo(studio, C.QPoint(0, 0))
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
         assert studio.details.isVisible() and studio.list_view.currentWidget() is studio.empty
-        assert studio.empty_title.text() == "Bileşen listesi boş"
+        assert studio.empty_title.text() == "Nesne listesi boş"
         if not scaled_layout:
             font_name = studio.font_family
             font_size = studio.font_size
@@ -468,14 +468,14 @@ def main():
             native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.job is None and not studio.pick_armed)
             assert len(studio.catalog.records) == 1 and studio.active_record["label"] == "Name"
-            assert "Bileşen eklendi" in studio.statusBar().currentMessage()
+            assert "Nesne eklendi" in studio.statusBar().currentMessage()
             first_identity = key(studio.active_record)
             show_studio(studio)
             click(studio.pick_button)
             native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.job is None and not studio.pick_armed)
             assert len(studio.catalog.records) == 1 and key(studio.active_record) == first_identity
-            assert "Bileşen seçildi" in studio.statusBar().currentMessage()
+            assert "Nesne seçildi" in studio.statusBar().currentMessage()
             print("PASS Pick on open fixture · add once, select existing, preserve focus when armed")
             show_studio(studio)
             started = perf_counter()
@@ -727,7 +727,7 @@ def main():
             assert combo_filter >= 0
             studio.role.setCurrentIndex(combo_filter)
             assert {row["label"] for row in studio.items} == {"Inventory Option"}
-            assert studio.role.currentText() == "Kaydırılabilir açılır liste"
+            assert studio.role.currentText() == "comboboxlist"
             studio.role.setCurrentIndex(0)
             native_click(qt, title, ("Validation", "TabItem"))
             wait_until(lambda: studio.live and
@@ -805,7 +805,7 @@ def main():
                 "qt_settings_window_advanced_profiles_mode_textbox", "qt_settings_window_advanced_defaults_mode_textbox"}
             studio.select_key(key(next(row for row in nested if row["tab"].endswith("Defaults"))))
             capture_image(studio, evidence, "windows-inspector-nested-mode.png")
-            assert studio.live_status.text().startswith("Canlı · ")
+            assert studio.table_summary.text().startswith("Canlı · ")
             assert len(studio.live_seen) > 0
             native_click(qt, title, ("Remove / Recreate", "Button"))
             wait_until(lambda: any(row["panel"] == "Panel B" and row["role"] == "textbox" and
@@ -1119,7 +1119,7 @@ def main():
                 C.QTimer.singleShot(100, choose_english)
                 click(offline.settings_button)
                 assert offline.language == "en" and offline.settings.value("language") == "en"
-                assert offline.pages.tabText(0) == "Components"
+                assert offline.pages.tabText(0) == "Objects"
                 assert offline.table.horizontalHeaderItem(ALIAS_COLUMN).text() == "Python name"
                 assert offline.active_record["label"] == component_label
                 assert offline.view_button.text() == "Table View"
@@ -1140,7 +1140,7 @@ def main():
                 use_field_dialog(offline, review_english_fields)
                 assert offline.export_field_selection is None
                 offline.switch_language("tr")
-                assert offline.pages.tabText(0) == "Bileşenler"
+                assert offline.pages.tabText(0) == "Nesneler"
                 assert offline.active_record["label"] == component_label
                 print("PASS Turkish/English live language switch · selection, help and source label")
                 check_catalog_review(offline, evidence)

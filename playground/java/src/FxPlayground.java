@@ -548,12 +548,13 @@ public class FxPlayground extends Application {
         stage.requestFocus();
         stage.getScene().getRoot().layout();
         Bounds bounds = overlay.sceneToLocal(target.localToScene(target.getBoundsInLocal()));
-        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) return false;
+        double inset = target == stage.getScene().getRoot() ? 3 : 0;
+        if (bounds.getWidth() <= 2 * inset || bounds.getHeight() <= 2 * inset) return false;
         outlineTimer.stop();
-        outline.setX(bounds.getMinX());
-        outline.setY(bounds.getMinY());
-        outline.setWidth(bounds.getWidth());
-        outline.setHeight(bounds.getHeight());
+        outline.setX(bounds.getMinX() + inset);
+        outline.setY(bounds.getMinY() + inset);
+        outline.setWidth(bounds.getWidth() - 2 * inset);
+        outline.setHeight(bounds.getHeight() - 2 * inset);
         outline.setVisible(true);
         outlineTimer.setDuration(Duration.millis(milliseconds));
         outlineTimer.playFromStart();

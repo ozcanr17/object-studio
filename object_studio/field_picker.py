@@ -61,7 +61,7 @@ class FieldPicker(W.QWidget):
             node.setCheckState(0, C.Qt.Checked if selected is None or path in selected else C.Qt.Unchecked)
             node.setToolTip(0, description)
             node.setToolTip(1, key_path + "\n" + description)
-            node.setToolTip(2, tr_text("Sayı, alanın kapsamda kaç bileşende bulunduğunu gösterir."))
+            node.setToolTip(2, tr_text("Sayı, alanın kapsamda kaç nesnede bulunduğunu gösterir."))
             self.tree.addTopLevelItem(node)
             self.entries.append((path, node, search_text(" ".join((name, key_path, description)))))
         self.query.textChanged.connect(self.filter_fields)

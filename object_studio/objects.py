@@ -250,7 +250,7 @@ def component_literal(entry, assignments, index_line):
     if isinstance(entry, ast.Name):
         matches = assignments.get(entry.id, [])
         if len(matches) != 1 or matches[0].lineno >= index_line:
-            raise ValueError("Bileşen değişkeni bulunamadı veya yineleniyor.")
+            raise ValueError("Nesne değişkeni bulunamadı veya yineleniyor.")
         entry = matches[0].value
     if (isinstance(entry, ast.Call) and isinstance(entry.func, ast.Name)
             and entry.func.id == LARGE_LITERAL and len(entry.args) == 1 and not entry.keywords):

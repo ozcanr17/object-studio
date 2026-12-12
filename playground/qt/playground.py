@@ -382,8 +382,12 @@ class Playground(W.QWidget):
             self.outline.setStyleSheet("border: 3px solid #ffdb39; background: transparent;")
         elif self.outline.parentWidget() is not window:
             self.outline.setParent(window)
-        origin = widget.mapTo(window, rect.topLeft())
-        self.outline.setGeometry(C.QRect(origin, rect.size()).adjusted(-2, -2, 2, 2).intersected(window.rect()))
+        if widget is window:
+            bounds = window.rect().adjusted(2, 2, -2, -2)
+        else:
+            origin = widget.mapTo(window, rect.topLeft())
+            bounds = C.QRect(origin, rect.size()).adjusted(-2, -2, 2, 2).intersected(window.rect())
+        self.outline.setGeometry(bounds)
         self.outline.show()
         self.outline.raise_()
         self.outline_timer.start(milliseconds)
@@ -631,9 +635,15 @@ def self_test(fixture):
     assert not fixture.outline.isVisible()
     assert fixture.apply_inspector_action(fixture.windowTitle(), "", "Mode", "textbox", "reveal", "120")
     assert fixture.outline.isVisible()
+    for window in (fixture, fixture.secondary):
+        window.show()
+        title = window.windowTitle()
+        assert fixture.apply_inspector_action(title, "", title, "window", "reveal", "120")
+        assert fixture.outline.parentWidget() is window
+        assert fixture.outline.geometry() == window.rect().adjusted(2, 2, -2, -2)
     fixture.hide_outline()
     print("PASS Qt fixture oracle: window, text, checkbox, radio, toggle, combo, list, table, validation, lazy, canvas, reset")
-    print("PASS Qt fixture oracle: nested tab and component outline")
+    print("PASS Qt fixture oracle: nested tab, component and whole-window outlines")
 
 
 if __name__ == "__main__":
