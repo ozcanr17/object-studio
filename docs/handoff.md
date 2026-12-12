@@ -42,6 +42,8 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
+CentOS Linux 8 test VM’si için `setup-linux.sh --online` etkin depolardan, `--centos-vault` resmî CentOS Linux 8.5 arşivinden eksik RPM’leri arar. WSL’de taklit DNF ve oturum servisleriyle başarılı depo araması, eksik paket, depo hatası, imza doğrulama seçenekleri ve AT-SPI zaman aşımı akışları sınandı. Gerçek DNF kurulumu ve canlı tarama hedef VM’de doğrulanmalıdır.
+
 Linux canlı tarama teşhisi için `bash setup-linux.sh` kullanın. Betik paket ve sistem Python ortamlarını ayrı inceler, AT-SPI oturum veri yolunu sorgular ve uygun yorumlayıcıyla `--launch` seçeneğini sunar. `--rpm-dir` ile onaylı yerel RPM’ler kurulabilir. Ubuntu WSL’de Bash sözdizimi, eksik modül uyarısı, erişilebilirlik veri yolu teşhisi ve arşivden çalışma kontrol edildi. RHEL/CentOS üzerinde gerçek RPM kurulumu ve canlı keşif doğrulaması bekliyor. [Linux hazırlık adımları](offline_setup.md)
 
 1. RHEL 8.10 ve CentOS üzerinde Qt başlangıcını, AT-SPI erişimini ve her Java/GTK örneğini ayrı doğrulayın. Bir köprü bulunmadığında bunu desteklenmeyen özellikten ayırın.

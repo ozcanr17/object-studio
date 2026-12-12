@@ -5,6 +5,17 @@ caller=$PWD
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$(pwd -P)
 
+blue= green= yellow= red= reset=
+if [[ -t 1 && "${TERM:-dumb}" != dumb && -z "${NO_COLOR+x}" ]]; then
+    blue=$'\e[1;34m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+fi
+section() { printf '\n%s=== %s ===%s\n' "$blue" "$1" "$reset"; }
+status() {
+    local tone=$1 label=$2
+    shift 2
+    printf '%s%-12s%s %s\n' "$tone" "$label" "$reset" "$*"
+}
+
 usage() {
     cat <<'EOF'
 Object Studio · Linux çevrimdışı hazırlık
@@ -12,6 +23,8 @@ Object Studio · Linux çevrimdışı hazırlık
   bash setup-linux.sh                        Sistem ve erişilebilirlik teşhisi
   bash setup-linux.sh --launch               Uygun Python ile Object Studio'yu aç
   bash setup-linux.sh --rpm-dir /yol/rpmler   Onaylı yerel RPM'leri kur ve tekrar denetle
+  bash setup-linux.sh --online              Eksik EL8 RPM'lerini etkin DNF depolarından kur
+  bash setup-linux.sh --centos-vault        CentOS Linux 8 için resmî 8.5.2111 arşivini kullan
 
 Kurulum için yalnızca hedef dağıtım ve mimariye uygun RPM'leri ve
 bağımlılıklarını içeren bir klasör verin. DNF işlem özeti gösterip onay ister.
@@ -21,11 +34,13 @@ EOF
 
 launch=0
 rpm_dir=
+online=
 case "${1:-}" in
     '') ;;
     --help|-h) usage; exit 0 ;;
     --launch) [[ $# == 1 ]] || { usage; exit 64; }; launch=1 ;;
     --rpm-dir) [[ $# == 2 && -n "$2" ]] || { usage; exit 64; }; rpm_dir=$2 ;;
+    --online|--centos-vault) [[ $# == 1 ]] || { usage; exit 64; }; online=$1 ;;
     *) usage >&2; exit 64 ;;
 esac
 
@@ -33,14 +48,92 @@ if [[ $(uname -s) != Linux ]]; then
     printf '%s\n' 'Bu betiği Linux VM içinde çalıştırın.' >&2
     exit 1
 fi
-printf '\n=== Sistem ===\n'
+section '1 · Sistem'
+ID= VERSION_ID= NAME= PRETTY_NAME=
 if [[ -r /etc/os-release ]]; then
-    ( . /etc/os-release; printf '%s\n' "${PRETTY_NAME:-Linux}" )
+    . /etc/os-release
 fi
+printf '%s\n' "${PRETTY_NAME:-Linux}"
 printf 'Mimari: %s | Oturum: %s | DISPLAY: %s | WAYLAND_DISPLAY: %s\n' \
     "$(uname -m)" "${XDG_SESSION_TYPE:-bilinmiyor}" "${DISPLAY:-yok}" "${WAYLAND_DISPLAY:-yok}"
 
-if [[ -n "$rpm_dir" ]]; then
+missing=()
+if [[ "${VERSION_ID%%.*}" == 8 ]] && command -v rpm >/dev/null; then
+    section '2 · EL8 paketleri ve görevleri'
+    while IFS='|' read -r package purpose; do
+        if version=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' "$package" 2>/dev/null); then
+            status "$green" 'KURULU' "$package · $purpose · $version"
+        else
+            status "$yellow" 'EKSİK' "$package · $purpose"
+            missing+=("$package")
+        fi
+    done <<'EOF'
+python36|Sistem Python 3.6
+python3-pyqt5-sip|Python ve Qt arasındaki SIP bağı
+python3-qt5|Object Studio ve Qt örneğinin arayüzü
+python3-gobject-base|Python gi ve AT-SPI bağları
+python3-pyatspi|Python erişilebilirlik istemcisi
+at-spi2-core|Masaüstünün AT-SPI veri yolu ve kayıt servisi
+EOF
+fi
+
+privilege=()
+if (( EUID != 0 )); then privilege=(sudo); fi
+if [[ -n "$online" ]]; then
+    if [[ "${VERSION_ID%%.*}" != 8 || $(uname -m) != x86_64 ]] || ! command -v dnf >/dev/null || ! command -v rpm >/dev/null; then
+        status "$red" 'DURDU' 'Çevrimiçi kurulum için x86_64 EL8, DNF ve RPM gerekli.'
+        exit 1
+    fi
+    dnf_args=(--setopt=timeout=15 --setopt=retries=1)
+    if [[ "$online" == --centos-vault ]]; then
+        key=/etc/pki/rpm-gpg/RPM-GPG-KEY-centosofficial
+        if [[ "$ID" != centos || "$NAME" != 'CentOS Linux' || ! -r "$key" ]]; then
+            status "$red" 'DURDU' 'Vault modu CentOS Linux 8 ve dağıtımla gelen resmî imza anahtarını gerektirir.'
+            exit 1
+        fi
+        dnf_args+=(--noplugins '--disablerepo=*')
+        for repo in BaseOS AppStream; do
+            alias="object-studio-vault-${repo,,}"
+            dnf_args+=(--repofrompath="$alias,https://vault.centos.org/8.5.2111/$repo/x86_64/os/"
+                --enablerepo="$alias" --setopt="$alias.gpgcheck=1" --setopt="$alias.gpgkey=file://$key")
+        done
+    fi
+    section '3 · Depo kontrolü ve kurulum'
+    if (( ${#missing[@]} == 0 )); then
+        status "$green" 'HAZIR' 'Gerekli RPM’ler kurulu. Python ve oturum doğrulamasına geçiliyor.'
+    else
+        status "$blue" 'ARANIYOR' "${missing[*]}"
+        if ! available=$(dnf "${dnf_args[@]}" --refresh -q repoquery --available --qf '%{name}' "${missing[@]}"); then
+            status "$red" 'DEPO HATASI' 'Depo metaverisi okunamadı. Yukarıdaki DNF çıktısını kontrol edin.'
+            if [[ "$ID" == centos && "$NAME" == 'CentOS Linux' && "$online" == --online ]]; then
+                printf '%s\n' 'CentOS Linux 8 için bash setup-linux.sh --centos-vault seçeneğini deneyin.'
+            fi
+            exit 1
+        fi
+        unavailable=0
+        for package in "${missing[@]}"; do
+            if grep -Fxq -- "$package" <<< "$available"; then
+                status "$green" 'BULUNDU' "$package"
+            else
+                status "$red" 'DEPODA YOK' "$package"
+                unavailable=1
+            fi
+        done
+        if (( unavailable )); then
+            if [[ "$ID" == centos && "$NAME" == 'CentOS Linux' && "$online" == --online ]]; then
+                printf '%s\n' 'CentOS Linux 8 için bash setup-linux.sh --centos-vault seçeneğini deneyin.'
+            fi
+            exit 1
+        fi
+        [[ -t 0 ]] || { status "$red" 'DURDU' 'DNF onayı için etkileşimli terminal gerekli.'; exit 1; }
+        status "$blue" 'KURULUM' 'DNF önce işlem özetini gösterir ve onay ister. Kurulum sırasını bağımlılıklar belirler.'
+        if ! "${privilege[@]}" dnf "${dnf_args[@]}" --setopt=assumeyes=False install "${missing[@]}"; then
+            status "$red" 'DURDU' 'İşlem iptal edildi veya DNF kurulumu tamamlayamadı.'
+            exit 1
+        fi
+        status "$green" 'TAMAMLANDI' 'Python içe aktarımları ve grafik oturumu şimdi doğrulanıyor.'
+    fi
+elif [[ -n "$rpm_dir" ]]; then
     command -v dnf >/dev/null || { printf '%s\n' 'Yerel kurulum için DNF gerekli.' >&2; exit 1; }
     [[ "$rpm_dir" == /* ]] || rpm_dir="$caller/$rpm_dir"
     rpm_dir=$(cd -- "$rpm_dir" && pwd -P) || exit 1
@@ -55,9 +148,7 @@ if [[ -n "$rpm_dir" ]]; then
         printf '%s\n' 'DNF onayı için kurulumu etkileşimli bir terminalden başlatın.' >&2
         exit 1
     fi
-    privilege=()
-    if (( EUID != 0 )); then privilege=(sudo); fi
-    printf '\n=== Yerel kurulum · %s RPM ===\n' "${#rpms[@]}"
+    section "3 · Yerel kurulum · ${#rpms[@]} RPM"
     if ! "${privilege[@]}" dnf --noplugins --disablerepo='*' \
         --setopt=localpkg_gpgcheck=1 install "${rpms[@]}"; then
         printf '%s\n' 'Kurulum tamamlanmadı. DNF çıktısındaki bağımlılık, imza veya dağıtım uyumu hatasını kontrol edin.' >&2
@@ -65,22 +156,23 @@ if [[ -n "$rpm_dir" ]]; then
     fi
 fi
 
-printf '\n=== Python ve bağımlılıklar ===\n'
+section 'Python ve bağımlılıklar'
 check_python() {
     local candidate=$1
     shift
     printf '\n%s\n' "$candidate"
-    PYTHONIOENCODING=utf-8 "$@" - <<'PY'
+    PYTHONIOENCODING=utf-8 "$@" - "$green" "$red" "$reset" <<'PY'
 import sys
 
 print("  Python {}".format(sys.version.split()[0]))
+green, red, reset = sys.argv[1:]
 ok = sys.version_info >= (3, 6)
 for name in ("PyQt5.QtWidgets", "gi", "pyatspi"):
     try:
         module = __import__(name, fromlist=["__file__"])
-        print("  OK  {} ({})".format(name, getattr(module, "__file__", "?")))
+        print("  {}OK{}  {} ({})".format(green, reset, name, getattr(module, "__file__", "?")))
     except Exception as error:
-        print("  EKSİK / YÜKLENEMEDİ  {}: {}".format(name, error))
+        print("  {}EKSİK / YÜKLENEMEDİ{}  {}: {}".format(red, reset, name, error))
         ok = False
 sys.exit(0 if ok else 1)
 PY
@@ -104,28 +196,30 @@ for candidate in "${OBJECT_STUDIO_PYTHON:-}" "$root/.venv/bin/python" python3.6 
     fi
 done
 
-printf '\n=== Grafik oturumu ve AT-SPI ===\n'
+section 'Grafik oturumu ve AT-SPI'
 session_ok=1
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
     printf '%s\n' 'EKSİK · Linux grafik masaüstünden bir Terminal açın.'
     session_ok=0
 fi
 if command -v gdbus >/dev/null; then
-    if result=$(gdbus call --session --timeout 5 --dest org.a11y.Bus \
+    if result=$(gdbus call --session --timeout 10 --dest org.a11y.Bus \
         --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress 2>&1) && [[ "$result" == *unix:* ]]; then
-        printf '%s\n' 'OK · Oturum D-Bus üzerinden AT-SPI veri yolu yanıt verdi.'
+        status "$green" 'OK' 'Oturum D-Bus üzerinden AT-SPI veri yolu yanıt verdi.'
     else
-        printf 'EKSİK · AT-SPI veri yolu yanıtı: %s\n' "$result"
+        status "$red" 'YANIT YOK' "$result"
+        printf '%s\n' 'Masaüstünden çıkıp tekrar giriş yapın ve grafik oturumundaki terminalde betiği yeniden çalıştırın.'
+        printf '%s\n' 'Sürerse oturum günlüğünü inceleyin: journalctl --user -b | grep -Ei "at-spi|a11y|dbus"'
         session_ok=0
     fi
 else
     printf '%s\n' 'BELİRSİZ · gdbus bulunamadı. AT-SPI veri yolu sorgulanamadı.'
 fi
 
-printf '\n=== Sonuç ===\n'
+section 'Sonuç'
 if [[ -z "$selected" && "$bundled" == 0 ]]; then
     printf '%s\n' 'PyQt5, PyGObject (gi) ve PyAT-SPI aynı Python ortamında yüklenemedi.' \
-        'RHEL 8 için hedef depoda python36, python3-qt5, python3-pyqt5-sip, python3-gobject,' \
+        'EL8 için hedef depoda python36, python3-qt5, python3-pyqt5-sip, python3-gobject-base,' \
         'python3-pyatspi ve at-spi2-core paketlerini ve bağımlılıklarını kontrol edin.' \
         'Ayrıntılar: requirements/linux-rhel8-rpm.txt ve docs/offline_setup.md'
 fi

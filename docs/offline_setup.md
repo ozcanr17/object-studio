@@ -45,6 +45,19 @@ bash setup-linux.sh --launch
 
 Betiğe verdiğiniz klasördeki RPM’lerin tamamı DNF işlemine dahil edilir. DNF depoları ve eklentileri kapatır, yerel RPM imzalarını sistemin güvendiği anahtarlarla doğrular ve işlem için onay ister. Bağımlılık eksikse DNF çıktısında belirtilen RPM’leri aynı hedef dağıtımın setine ekleyip tekrar deneyin. İmza hatasında onaylı anahtar ve paket kaynağını kontrol edin.
 
+### İnternete bağlı EL8 test makinesi
+
+```bash
+bash setup-linux.sh --online
+bash setup-linux.sh --launch
+```
+
+`--online` önce kurulu RPM’leri ve görevlerini gösterir, ardından yalnızca eksikleri etkin DNF depolarında arar. DNF bağımlılıkları çözer, sırayı belirler ve kurulum özetini onaya sunar. Son aşamada Python içe aktarımları ve grafik oturumu tekrar denetlenir. çevrimdışı ortamde normal teşhis veya `--rpm-dir` kullanılır. Renkleri kapatmak için `NO_COLOR=1` eklenebilir.
+
+CentOS **Linux** 8’in normal aynaları kapandıysa test VM’sinde `bash setup-linux.sh --centos-vault` çalıştırın. Bu mod, yalnızca çalıştırılan DNF işlemleri için resmî CentOS Linux 8.5.2111 BaseOS ve AppStream arşivlerini seçer, dağıtımın RPM anahtarını ve imza doğrulamasını kullanır. Sistem depo dosyaları düzenlenmez. CentOS Stream ve RHEL makinelerinde kendi etkin depolarını kullanın. [CentOS arşiv duyurusu](https://www.centos.org/centos-linux-eol/)
+
+Python modülleri hazırken AT-SPI zaman aşımına uğrarsa grafik oturumundan çıkıp yeniden girin ve masaüstündeki terminalde teşhisi tekrarlayın. Sorun sürerse `journalctl --user -b | grep -Ei 'at-spi|a11y|dbus'` ile oturum başlangıcını inceleyin.
+
 Önce `bash tools/check_environment.sh` ile X11 oturumunu, PyQt5 ve PyAT-SPI içe aktarımlarını, Java 11’i ve RPM sürümlerini ölçün. Python 3.6 için [RPM envanterini](../requirements/linux-rhel8-rpm.txt) hedef dağıtımın onaylı çevrimdışı deposunda çözümleyin. CentOS sürümünü ve türev paket adlarını ayrıca doğrulayın. Swing için yüklenmiş Java–ATK köprüsünü envantere ekleyin.
 
 ```bash
