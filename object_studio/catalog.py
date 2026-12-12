@@ -17,7 +17,7 @@ FIXTURE_TABS = {
     "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
     "awt": (),
     "gtk": ("General", "Appearance"),
-    "javafx": ("General", "Lists", "Validation", "Advanced"),
+    "javafx": ("General", "Lists", "Validation", "Advanced", "Temperature"),
 }
 RESERVED = set(keyword.kwlist) | {
     "print", "exec", "none", "true", "false", "async", "await",

@@ -80,6 +80,7 @@ FIELDS = {
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
     "selected": "Seçili", "selection": "Seçim", "read_only": "Salt okunur", "rows": "Satır sayısı",
     "expanded": "Açık dallar", "table_visible": "Görünen tablo kapsamı", "region": "Grup bölgesi",
+    "measurement_unit": "Geçerli ölçü birimi", "unit_selector": "Birim seçici", "unit_for": "Birim şu değere ait",
     "columns": "Sütun sayısı",
     "caption_method": "Etiket ilişkisinin kaynağı", "apply_confirmation": "Apply doğrulaması",
     "applied_value": "Doğrulanan son değer",

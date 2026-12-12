@@ -47,7 +47,7 @@ public class FxPlayground extends Application {
     public void start(Stage stage) {
         this.stage = stage;
         tabs.getTabs().addAll(tab("General", general()), tab("Lists", lists()),
-                tab("Validation", validation()), tab("Advanced", advanced()));
+                tab("Validation", validation()), tab("Advanced", advanced()), tab("Temperature", temperature()));
         Label heading = new Label("Studio Inventory Lab");
         heading.getStyleClass().add("heading");
         Label detail = new Label("Synthetic catalog  /  Settings");
@@ -290,6 +290,43 @@ public class FxPlayground extends Application {
         return nested;
     }
 
+    private Node temperature() {
+        String tab = "Temperature";
+        Label value = add(tab, "label", "Temperature", new Label());
+        value.getStyleClass().add("measurement");
+        ComboBox<String> units = add(tab, "combobox", "Temperature Unit",
+                new ComboBox<>(FXCollections.observableArrayList("°C", "°F", "K")));
+        units.getStyleClass().add("measurement-unit");
+        units.getSelectionModel().selectFirst();
+        units.setTooltip(new Tooltip("Change the unit for the temperature to the left."));
+        value.getProperties().put("unit_selector", "Temperature Unit");
+        units.getProperties().put("unit_for", "Temperature");
+
+        Slider input = add(tab, "slider", "Simulated temperature", new Slider(-30, 50, 20));
+        input.setShowTickLabels(true);
+        input.setMajorTickUnit(20);
+        ProgressBar gauge = new ProgressBar();
+        gauge.setMaxWidth(Double.MAX_VALUE);
+        Runnable update = () -> {
+            String unit = units.getValue();
+            double celsius = input.getValue();
+            double reading = "°F".equals(unit) ? celsius * 9 / 5 + 32 : "K".equals(unit) ? celsius + 273.15 : celsius;
+            value.setText(String.format(Locale.ROOT, "%.2f", reading));
+            value.getProperties().put("measurement_unit", unit);
+            gauge.setProgress((celsius - input.getMin()) / (input.getMax() - input.getMin()));
+        };
+        units.valueProperty().addListener((observable, previous, current) -> update.run());
+        input.valueProperty().addListener((observable, previous, current) -> update.run());
+        update.run();
+
+        HBox reading = new HBox(10, new Label("Temperature"), value, units);
+        reading.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        VBox view = new VBox(14, reading, gauge, caption("Simulated temperature", input), input);
+        view.setPadding(new Insets(20));
+        view.setMaxWidth(510);
+        return view;
+    }
+
     private static GridPane form() {
         GridPane form = new GridPane();
         form.setHgap(12);
@@ -364,7 +401,8 @@ public class FxPlayground extends Application {
             data.put("applied_value", appliedNumber);
             data.put("apply_confirmation", number.getText().equals(appliedNumber) ? "confirmed" : "pending");
         }
-        for (String field : Arrays.asList("foreground", "background", "border", "validation_state")) {
+        for (String field : Arrays.asList("foreground", "background", "border", "validation_state",
+                "measurement_unit", "unit_selector", "unit_for")) {
             if (node.getProperties().containsKey(field)) data.put(field, node.getProperties().get(field));
         }
         if (node == draft) {

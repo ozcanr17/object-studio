@@ -233,8 +233,8 @@ def wait_for_applied(session, title, record, expected, timeout, cancelled):
 
 def check_fields(record):
     props = record["properties"]
-    candidates = ("value", "selected", "selection", "display_text", "foreground", "background", "border",
-                  "validation_state")
+    candidates = ("value", "selected", "selection", "measurement_unit", "display_text", "foreground", "background",
+                  "border", "validation_state")
     fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
     if props.get("apply_confirmation") and record["role"] == "textbox":
         fields.append("applied_value")

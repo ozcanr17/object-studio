@@ -169,6 +169,7 @@ def button(text, handler, tooltip="", primary=False):
 def caption_button(name, handler, close=False):
     control = button("", handler, name)
     control.setAutoDefault(False)
+    control.setFocusPolicy(C.Qt.TabFocus)
     control.setAccessibleName(name)
     control.setObjectName("captionClose" if close else "captionButton")
     control.setFixedSize(34, 30)
@@ -626,11 +627,20 @@ class Studio(W.QMainWindow):
 
     def build_workspace(self):
         shell = W.QWidget(objectName="shell")
+        self.capture_toolbar = None
         self.setCentralWidget(shell)
         layer = W.QVBoxLayout(shell)
         layer.setContentsMargins(16, 8, 16, 8)
         layer.setSpacing(8)
-        layer.addWidget(self.build_header())
+        self.header = self.build_header()
+        layer.addWidget(self.header)
+        self.capture_overflow = W.QWidget()
+        self.capture_overflow_layout = W.QHBoxLayout(self.capture_overflow)
+        self.capture_overflow_layout.setContentsMargins(0, 0, 0, 0)
+        self.capture_overflow_layout.addStretch()
+        layer.addWidget(self.capture_overflow)
+        self.capture_toolbar = self.build_capture_toolbar()
+        self.capture_overflow_layout.insertWidget(0, self.capture_toolbar)
         self.pages = W.QTabWidget(objectName="workspace")
         self.components_page = self.build_components()
         self.export_page = self.build_output()
@@ -640,31 +650,48 @@ class Studio(W.QMainWindow):
                            (self.history_page, tr_text("İşlem Geçmişi")), (self.help_page, tr_text("Yardım"))):
             self.pages.addTab(page, name)
         layer.addWidget(self.pages, 1)
+        self.header_title.setFocus(C.Qt.OtherFocusReason)
+        self.arrange_capture_toolbar()
 
     def build_header(self):
         bar = CaptionBar(self)
         heading = W.QHBoxLayout(bar)
         heading.setContentsMargins(0, 0, 0, 0)
         heading.setSpacing(4)
+        self.header_brand = W.QWidget()
+        self.header_brand.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        brand = W.QHBoxLayout(self.header_brand)
+        brand.setContentsMargins(0, 0, 0, 0)
+        brand.setSpacing(6)
         logo = W.QLabel()
         logo.setAttribute(C.Qt.WA_TransparentForMouseEvents)
         logo.setPixmap(self.windowIcon().pixmap(23, 23))
-        heading.addWidget(logo, alignment=C.Qt.AlignVCenter)
-        title = label("Object Studio", "brand")
-        title.setAttribute(C.Qt.WA_TransparentForMouseEvents)
-        heading.addWidget(title)
+        brand.addWidget(logo, alignment=C.Qt.AlignVCenter)
+        self.header_title = label("Object Studio", "brand")
+        self.header_title.setFocusPolicy(C.Qt.ClickFocus)
+        self.header_title.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        brand.addWidget(self.header_title)
+        heading.addWidget(self.header_brand)
+        self.header_inline = W.QHBoxLayout()
+        self.header_inline.setContentsMargins(12, 0, 0, 0)
+        heading.addLayout(self.header_inline)
         heading.addStretch()
+        self.header_actions = W.QWidget()
+        actions = W.QHBoxLayout(self.header_actions)
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.setSpacing(4)
+        heading.addWidget(self.header_actions)
         self.open_button = caption_button(tr_text("Katalog Aç · Ctrl+O"), self.open_catalog)
         self.save_catalog_button = button(tr_text("Kataloğu Kaydet"), self.save_catalog)
         self.theme_button = caption_button(tr_text("Açık Tema"), self.toggle_theme)
         self.settings_button = caption_button(tr_text("Görünüm Ayarları"), self.show_settings)
         for control in (self.open_button, self.save_catalog_button, self.theme_button, self.settings_button):
-            heading.addWidget(control)
-        heading.addSpacing(4)
+            actions.addWidget(control)
+        actions.addSpacing(4)
         divider = W.QFrame(objectName="captionDivider")
         divider.setFixedSize(1, 19)
-        heading.addWidget(divider, alignment=C.Qt.AlignVCenter)
-        heading.addSpacing(4)
+        actions.addWidget(divider, alignment=C.Qt.AlignVCenter)
+        actions.addSpacing(4)
         W.QShortcut(G.QKeySequence(G.QKeySequence.Open), bar, activated=self.open_button.click)
         W.QShortcut(G.QKeySequence(G.QKeySequence.Save), bar, activated=self.save_catalog_button.click)
         self.caption_controls = {}
@@ -672,7 +699,7 @@ class Studio(W.QMainWindow):
                                        ("maximize", self.toggle_maximized, tr_text("Büyüt")),
                                        ("close", self.close, tr_text("Kapat"))):
             control = caption_button(purpose, action, close=icon == "close")
-            heading.addWidget(control)
+            actions.addWidget(control)
             self.caption_controls[icon] = control
         return bar
 
@@ -685,6 +712,19 @@ class Studio(W.QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.update_window_shape()
+        if getattr(self, "capture_toolbar", None) is not None:
+            self.arrange_capture_toolbar()
+
+    def arrange_capture_toolbar(self):
+        needed = (self.header_brand.sizeHint().width() + self.capture_toolbar.sizeHint().width()
+                  + self.header_actions.sizeHint().width() + 40)
+        margins = self.centralWidget().layout().contentsMargins()
+        inline = self.width() - margins.left() - margins.right() >= needed
+        target = self.header_inline if inline else self.capture_overflow_layout
+        if target.indexOf(self.capture_toolbar) < 0:
+            target.insertWidget(0, self.capture_toolbar)
+            self.capture_toolbar.show()
+        self.capture_overflow.setVisible(not inline)
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -728,12 +768,12 @@ class Studio(W.QMainWindow):
                     return True, hit
         return super().nativeEvent(event_type, message)
 
-    def build_components(self):
-        frame = W.QWidget()
-        layout = W.QVBoxLayout(frame)
-        layout.setContentsMargins(0, 10, 0, 0)
-        layout.setSpacing(10)
-        capture_bar = W.QHBoxLayout()
+    def build_capture_toolbar(self):
+        toolbar = W.QWidget()
+        capture_bar = W.QHBoxLayout(toolbar)
+        capture_bar.setContentsMargins(0, 0, 0, 0)
+        capture_bar.setSpacing(6)
+        capture_bar.addWidget(label(tr_text("Hedef"), "muted"))
         self.fixture = W.QComboBox()
         self.fixture.setAccessibleName(tr_text("Örnek uygulama"))
         kinds = ["qt", "javafx"]
@@ -748,8 +788,13 @@ class Studio(W.QMainWindow):
                                   tr_text("Örnek pencereye tıklayın, ardından sekmeler ve açılan pencerelerde gezinin. Ctrl+2"), True)
         for widget in (self.fixture, self.launch, self.pick_button, self.live_button):
             capture_bar.addWidget(widget)
-        capture_bar.addStretch()
-        layout.addLayout(capture_bar)
+        return toolbar
+
+    def build_components(self):
+        frame = W.QWidget()
+        layout = W.QVBoxLayout(frame)
+        layout.setContentsMargins(0, 5, 0, 0)
+        layout.setSpacing(10)
 
         explorer, browse = panel()
         explorer.setMinimumWidth(265)
@@ -845,9 +890,6 @@ class Studio(W.QMainWindow):
         browse.addWidget(self.repository_button, 0, C.Qt.AlignLeft)
         navigation_footer = W.QHBoxLayout()
         self.order_button = button(tr_text("Ekran Sırası"), self.reset_order, tr_text("Tabloyu ekran sırasına döndür."))
-        order_size = self.order_button.sizePolicy()
-        order_size.setRetainSizeWhenHidden(True)
-        self.order_button.setSizePolicy(order_size)
         self.order_button.hide()
         self.view_button = button(tr_text("Tablo Görünümü"), self.switch_component_view,
                                   tr_text("Nesneleri sekmelere göre ağaçta veya tek tabloda gösterin."))
@@ -1342,6 +1384,7 @@ class Studio(W.QMainWindow):
             "p {{ color:{text}; line-height:136%; }} h2 {{ color:{text}; font-size:21px; }}"
             "h3 {{ color:{accent}; font-size:15px; margin-top:14px; }}".format(**theme))
         self.help_text.setHtml(help_html())
+        self.arrange_capture_toolbar()
 
     def toggle_theme(self):
         self.dark = not self.dark
@@ -1709,6 +1752,7 @@ class Studio(W.QMainWindow):
 
     def launch_fixture(self):
         self.cancel_value_check(announce=False)
+        self.pages.setCurrentWidget(self.components_page)
         try:
             if self.session is not None:
                 self.session.close()
@@ -1935,6 +1979,7 @@ class Studio(W.QMainWindow):
 
     def begin_live(self):
         self.cancel_value_check(announce=False)
+        self.pages.setCurrentWidget(self.components_page)
         self.live = True
         self.clear_export()
         self.live_log = []
@@ -2919,6 +2964,8 @@ class Studio(W.QMainWindow):
             if selection.get("status") == "supported":
                 values = selection["value"]
                 results.append(tr_text("Seçili seçenek · ") + ", ".join(values) if values else tr_text("Seçim yok"))
+            if props.get("unit_for", {}).get("status") == "supported":
+                results.append(tr_text("Birim şu değere ait") + " · " + property_text(props["unit_for"]))
             if results:
                 return ("" if summary else tr_text("Okundu · ")) + " · ".join(results)
         cells = props.get("cells", {})
@@ -2930,7 +2977,11 @@ class Studio(W.QMainWindow):
         for field in ("value", "selected", "selection"):
             data = props.get(field, {})
             if data.get("status") == "supported":
-                return (tr_text("Değer · ") if summary else tr_text("Okunan değer · ")) + property_text(data)
+                value = property_text(data)
+                unit = props.get("measurement_unit", {})
+                if field == "value" and unit.get("status") == "supported":
+                    value += " " + property_text(unit)
+                return (tr_text("Değer · ") if summary else tr_text("Okunan değer · ")) + value
         return tr_text("Okunabilir değer bulunamadı.")
 
     def reveal_window(self):
@@ -3006,16 +3057,14 @@ class Studio(W.QMainWindow):
                 cursor = focus.textCursor()
                 cursor.clearSelection()
                 focus.setTextCursor(cursor)
-            if isinstance(focus, (W.QLineEdit, W.QPlainTextEdit, W.QTextEdit,
-                                  W.QComboBox, W.QAbstractSpinBox, W.QAbstractButton)):
-                focus.clearFocus()
+            self.header_title.setFocus(C.Qt.MouseFocusReason)
         return super().eventFilter(watched, event)
 
     @staticmethod
     def is_blank_surface(widget):
         if isinstance(widget, W.QLabel):
             return widget.textInteractionFlags() == C.Qt.NoTextInteraction
-        return (type(widget) in (Studio, W.QWidget, W.QFrame)
+        return (type(widget) in (Studio, CaptionBar, W.QWidget, W.QFrame)
                 and not isinstance(widget.parentWidget(), W.QAbstractScrollArea))
 
     def reset_order(self):

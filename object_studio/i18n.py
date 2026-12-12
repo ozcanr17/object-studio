@@ -1,6 +1,10 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Hedef": "Target",
+    "Geçerli ölçü birimi": "Current measurement unit",
+    "Birim seçici": "Unit selector",
+    "Birim şu değere ait": "Unit for",
     "Dalı Aç": "Expand Branch",
     "Dalı Kapat": "Collapse Branch",
     "Örnek uygulamanın ağacı": "Sample application's tree",

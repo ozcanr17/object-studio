@@ -22,6 +22,12 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 
 ## Doğrulama
 
+### Birim ilişkisi ve üst çubuk
+
+- JavaFX örneğindeki **Temperature** sekmesinde sayının sağındaki birim metni açılır seçim olarak çalışır. Simüle edilen sıcaklık birim değişince yeniden biçimlendirilir. Gözlem kaydında `measurement_unit` geçerli birimi, `unit_selector` seçicinin etiketini, `unit_for` seçicinin bağlı olduğu değeri taşır. İlişkiyi sentetik örnek bildirir. Yalnızca nesnelerin yan yana durması ilişki kurmak için yeterli sayılmaz.
+- Hedef seçimi ve tarama komutları geniş pencerede başlıkla aynı satırda, dar pencerede ikinci satırda görünür. Başlangıç ve boş alana tıklama odağı başlığa taşır. Klasör simgesi Tab ve Ctrl+O ile erişilebilir kalır.
+- Windows Qt ve JavaFX masaüstü testleri, CentOS X11 UID 0 JavaFX testi ve Python 3.6/3.11’de 33’er birim test geçti. °C, °F ve K dönüşümü, kaydırıcıyla güncellenen değer ve Inspector özeti doğrulandı. 960 pikselde ikinci satır, 1600 pikselde başlık içi yerleşim ve boş alanda odak geçişi ayrıca sınandı. CentOS’ta JavaFX kapanırken önceki testlerdeki D-Bus bağlantı uyarısı görüldü. Koşum çıkış kodu 0 oldu. [Windows günlüğü](../.evidence/units-header/windows.log) · [CentOS günlüğü](../.evidence/units-header/centos.log) · [Inspector](../.evidence/units-header/temperature-inspector.png) · [JavaFX örneği](../.evidence/units-header/temperature-fixture.png)
+
 ### Ağaç, grup ve tarama süresi
 
 - **Deployment Tree** ayrıntılarda tüm dalları açık bir ağaç olarak gösterilir. Örnek uygulamadaki açma ve kapatma işlemi ayrı kalır. Qt otomatik adı `qt_settings_window_advanced_defaults_tree_deployment_tree` biçimindedir. Eski otomatik adlar katalog açıldığında güncellenir. El ile verilmiş adlar korunur.

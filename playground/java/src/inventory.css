@@ -23,3 +23,22 @@
 .table-view, .list-view {
     -fx-background-insets: 0;
 }
+.measurement {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-min-width: 86px;
+}
+.measurement-unit {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-radius: 4px;
+}
+.measurement-unit:hover, .measurement-unit:focused, .measurement-unit:showing {
+    -fx-border-color: #57bfae;
+}
+.measurement-unit > .arrow-button {
+    -fx-padding: 0;
+}
+.measurement-unit > .arrow-button > .arrow {
+    -fx-padding: 0;
+}

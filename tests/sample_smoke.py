@@ -50,6 +50,35 @@ def check(studio, kind, evidence):
         return capture.perform_action(session, record, action, value, cancelled)
 
     if kind == "javafx":
+        capture.open_fixture_tab(session, "Settings Window", "Temperature", cancelled)
+        reading = get("Temperature", "label")
+        units = get("Temperature Unit", "combobox")
+        assert value(reading) == "20.00" and value(reading, "measurement_unit") == "°C"
+        assert value(reading, "unit_selector") == "Temperature Unit"
+        assert value(units, "unit_for") == "Temperature"
+        assert value(units, "options") == ["°C", "°F", "K"]
+        assert " °C" in studio.read_feedback(reading, summary=True)
+        act(units, "select", "°F")
+        reading = get("Temperature", "label")
+        assert value(reading) == "68.00" and value(reading, "measurement_unit") == "°F"
+        assert "68.00 °F" in studio.read_feedback(reading, summary=True)
+        act(get("Simulated temperature", "slider"), "value", "25")
+        assert value(get("Temperature", "label")) == "77.00"
+        act(units, "select", "K")
+        assert value(get("Temperature", "label")) == "298.15"
+        assert value(get("Temperature", "label"), "measurement_unit") == "K"
+        studio.run_scan(title)
+        wait_for(lambda: studio.job is None)
+        studio.select_key(capture.key(reading))
+        assert "298.15 K" in studio.summary_text.text()
+        if evidence:
+            W.QApplication.processEvents()
+            studio.grab().save(str(evidence / "temperature-inspector.png"))
+            if sys.platform == "win32":
+                handle = capture.adapter().windows(session)[title]
+                assert W.QApplication.primaryScreen().grabWindow(handle).save(str(evidence / "temperature-fixture.png"))
+        print("PASS javafx: linked inline units, scale conversions and dynamic temperature reading", flush=True)
+        capture.open_fixture_tab(session, "Settings Window", "General", cancelled)
         studio.run_scan(title)
         wait_for(lambda: studio.job is None)
         name = get("Name", "textbox")
@@ -66,7 +95,8 @@ def check(studio, kind, evidence):
         studio.action_text.setFocus()
         studio.action_text.selectAll()
         QTest.mouseClick(studio.breadcrumb, C.Qt.LeftButton)
-        assert not studio.action_text.textCursor().hasSelection() and not studio.action_text.hasFocus()
+        assert not studio.action_text.textCursor().hasSelection() and not studio.action_text.hasFocus(), (
+            studio.action_text.textCursor().hasSelection(), W.QApplication.focusWidget())
         assert capture.key(studio.active_record) == capture.key(name)
 
         def fill_dialog():
@@ -461,7 +491,14 @@ def main():
     app.setStyle("Fusion")
     with TemporaryDirectory() as temporary:
         studio = Studio(C.QSettings(str(Path(temporary) / "settings.ini"), C.QSettings.IniFormat))
+        studio.resize(1280, 720)
         studio.show()
+        W.QApplication.setActiveWindow(studio)
+        app.processEvents()
+        assert studio.capture_toolbar.parentWidget() is studio.header and not studio.open_button.hasFocus()
+        studio.search.setFocus()
+        QTest.mouseClick(studio.empty_message, C.Qt.LeftButton)
+        assert studio.header_title.hasFocus() and not studio.open_button.hasFocus()
         assert not studio.windowIcon().pixmap(24, 24).isNull()
         helper = studio.help_page.findChild(W.QTextBrowser)
         assert helper and "qt_settings_window_advanced_tab_profiles" in helper.toPlainText()
