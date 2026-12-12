@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from io import BytesIO
+from itertools import chain
 from pathlib import Path, PurePosixPath
 import stat
 import re
@@ -33,6 +34,38 @@ def wheels(platform):
                     yield ".runtime/qt/" + member, wheel.read(member)
 
 
+def javafx_files(platform):
+    archive = TOOLS / "javafx" / ("openjfx-11.0.2-" + platform + ".zip")
+    with zipfile.ZipFile(str(archive)) as sdk:
+        for info in sdk.infolist():
+            parts = PurePosixPath(info.filename).parts
+            if not info.is_dir() and len(parts) > 2 and parts[1] in ("lib", "bin", "legal"):
+                yield ".runtime/javafx/" + "/".join(parts[1:]), sdk.read(info)
+
+
+def build_javafx():
+    java, = (TOOLS / "java11").glob("jdk-11*/")
+    sdk = TOOLS / "javafx/windows"
+    with zipfile.ZipFile(str(TOOLS / "javafx/openjfx-11.0.2-windows.zip")) as archive:
+        for info in archive.infolist():
+            parts = PurePosixPath(info.filename).parts
+            if not info.is_dir() and len(parts) == 3 and parts[1] in ("lib", "bin"):
+                target = sdk.joinpath(*parts[1:])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(info))
+    source = ROOT / "playground/java/src"
+    output = source.parent / "build"
+    classes = output / "fx-classes"
+    classes.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call([str(java / "bin/javac.exe"), "--release", "11", "-encoding", "UTF-8",
+                           "--module-path", str(sdk / "lib"), "--add-modules", "javafx.controls",
+                           "-d", str(classes), str(source / "FxPlayground.java")])
+    jar = output / "fx-playground.jar"
+    subprocess.check_call([str(java / "bin/jar.exe"), "--create", "--file", str(jar),
+                           "-C", str(classes), ".", "-C", str(source), "inventory.css"])
+    return jar
+
+
 def write_windows(path, shared):
     python = TOOLS / "python311" / "tools"
     java, = sorted((TOOLS / "java11").glob("jdk-11*/"))
@@ -44,7 +77,7 @@ def write_windows(path, shared):
                 parts = source.relative_to(root).parts
                 if (source.is_file() and "__pycache__" not in parts and "site-packages" not in parts):
                     output.write(str(source), NAME + "/.runtime/" + name + "/" + source.relative_to(root).as_posix())
-        for name, payload in wheels("windows"):
+        for name, payload in chain(wheels("windows"), javafx_files("windows")):
             output.writestr(NAME + "/" + name, payload)
 
 
@@ -74,7 +107,7 @@ def write_linux(path, shared):
         for name in ("python", "jre"):
             upstream = TOOLS / "offline-runtime" / ("linux-" + name + ".tar.gz")
             linux_runtime(output, upstream, "python" if name == "python" else "java")
-        for name, payload in wheels("linux"):
+        for name, payload in chain(wheels("linux"), javafx_files("linux")):
             item = tarfile.TarInfo(NAME + "/" + name)
             item.size = len(payload)
             output.addfile(item, BytesIO(payload))
@@ -119,6 +152,7 @@ def main():
         parser.error("Provide a verified playground_objects.py fixture export.")
     shared = [(path, path.relative_to(ROOT).as_posix()) for path in deliverable_files()]
     shared += [(sample, "examples/playground_objects.sikuli/playground_objects.py"),
+               (build_javafx(), ".runtime/javafx/playground.jar"),
                (ROOT / "playground/java/build/playground.jar", "playground/java/build/playground.jar")]
     OUTPUT.mkdir(exist_ok=True, parents=True)
     artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),

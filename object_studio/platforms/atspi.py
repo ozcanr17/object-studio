@@ -106,6 +106,14 @@ def snapshot(session, title, cancelled):
                 role = "edit"
         except NotImplementedError:
             pass
+        if role in ("slider", "spin button", "spinbutton", "spinner"):
+            try:
+                value = node.queryValue()
+                for field, reading in (("value", value.currentValue), ("minimum", value.minimumValue),
+                                       ("maximum", value.maximumValue)):
+                    props[field] = supported(reading)
+            except (AttributeError, NotImplementedError):
+                pass
         try:
             table = node.queryTable()
             props["rows"] = supported(table.nRows)

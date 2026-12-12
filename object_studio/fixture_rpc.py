@@ -75,7 +75,7 @@ def execute(session, request):
     operation = request.get("operation")
     cancelled = Acquisition(request.get("timeout"))
     if operation == "scan":
-        return [row for title, handle in capture.adapter().windows(session).items() if handle
+        return [row for title, handle in capture.session_windows(session).items() if handle
                 for row, _, _ in capture.scan(session, title, cancelled)[0]]
     if operation == "tab":
         capture.open_fixture_tab(session, "Settings Window", request.get("path"), cancelled)
@@ -98,7 +98,8 @@ def execute(session, request):
         if any(type(value) is not int or not -(2 ** 31) <= value < 2 ** 31 for value in (x, y)):
             raise ValueError("Window coordinates must be whole, signed 32-bit screen coordinates.")
         return mover(session, title, x, y)
-    if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value", "component_region"):
+    if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
+                         "increment", "decrement", "verify", "component_region"):
         raise ValueError("Unsupported fixture request.")
     locator = request.get("locator")
     if not isinstance(locator, dict) or locator.get("fixture") != session.kind:
@@ -126,7 +127,10 @@ def execute(session, request):
     if not isinstance(value, str):
         raise ValueError("The fixture value must be text.")
     cancelled.check()
-    capture.perform_action(session, record, operation, value, Event(), snapshot=snapshot)
+    result = capture.perform_action(session, record, operation, value, Event(), snapshot=snapshot)
+    if operation == "verify":
+        return next(row["properties"]["applied_value"]["value"]
+                    for row, _, _ in result[0] if row["locator"] == locator)
     return None
 
 
@@ -135,14 +139,13 @@ def send(response):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("qt", "swing"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("qt", "swing", "javafx"):
         return 2
     session = None
     try:
         session = capture.FixtureSession(sys.argv[1], quiet=True)
         deadline = time.monotonic() + 12
-        platform = capture.adapter()
-        while not platform.windows(session).get(session.titles[0]):
+        while not capture.session_windows(session).get(session.titles[0]):
             if time.monotonic() >= deadline:
                 raise RuntimeError("Fixture window did not appear.")
             time.sleep(0.05)

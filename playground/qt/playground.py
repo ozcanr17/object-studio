@@ -108,6 +108,7 @@ class Playground(W.QWidget):
         self.extended = W.QRadioButton("Extended")
         self.toggle = W.QPushButton("Toggle")
         self.toggle.setCheckable(True)
+        self.toggle.toggled.connect(self.describe_switch)
         for widget in (self.standard, self.extended, self.toggle):
             general.addRow(widget)
         self.status = self.field(general, "Status", W.QLineEdit())
@@ -121,10 +122,14 @@ class Playground(W.QWidget):
         self.theme.addItems(["Dark Mode", "Light Mode", "System Default"])
         self.font = self.field(appearance, "Font Size", W.QSpinBox())
         self.font.setRange(8, 36)
+        self.scale = self.field(appearance, "Preview scale", W.QSlider(C.Qt.Horizontal))
+        self.scale.setRange(50, 150)
+        self.scale.setValue(100)
         self.delivery = self.field(appearance, "Delivery Date", W.QDateEdit())
         self.delivery.setDisplayFormat("yyyy-MM-dd")
         self.delivery.setCalendarPopup(True)
         self.font.valueChanged.connect(self.describe_values)
+        self.scale.valueChanged.connect(self.describe_values)
         self.delivery.dateChanged.connect(self.describe_values)
         self.color = tag(W.QLabel("Foreground sample"), "Foreground sample")
         self.color_index = 0
@@ -189,6 +194,7 @@ class Playground(W.QWidget):
         self.reset()
         self.describe_collections()
         self.describe_values()
+        self.describe_switch()
         action_path = os.environ.get("OBJECT_STUDIO_FIXTURE_ACTION")
         if action_path:
             self.action_path = Path(action_path)
@@ -223,7 +229,8 @@ class Playground(W.QWidget):
             ("click", "radio"): W.QRadioButton, ("click", "toggle"): W.QAbstractButton,
             ("select", "combobox"): W.QComboBox, ("select", "list"): W.QListWidget,
             ("check", "checkbox"): W.QCheckBox, ("uncheck", "checkbox"): W.QCheckBox,
-            ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit,
+            ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit, ("value", "slider"): W.QSlider,
+            ("increment", "spinbox"): W.QSpinBox, ("decrement", "spinbox"): W.QSpinBox,
         }
         if action == "navigate" and role == "tabitem" and title == self.windowTitle() and self.isVisible():
             parts = label.split(" › ")
@@ -272,8 +279,12 @@ class Playground(W.QWidget):
         elif action in ("check", "uncheck"):
             if widget.isChecked() != (action == "check"):
                 widget.click()
-        elif action == "value":
+        elif action in ("increment", "decrement"):
             if widget.isReadOnly():
+                return False
+            widget.stepBy(1 if action == "increment" else -1)
+        elif action == "value":
+            if hasattr(widget, "isReadOnly") and widget.isReadOnly():
                 return False
             if isinstance(widget, W.QDateEdit):
                 date = C.QDate.fromString(value, "yyyy-MM-dd")
@@ -318,9 +329,16 @@ class Playground(W.QWidget):
     def describe_values(self):
         if not self.inspector_path:
             return
-        self.inspector_data["Font Size"] = "os-value:" + json.dumps(self.font.value())
+        for widget in (self.font, self.scale):
+            self.inspector_data[widget.accessibleName()] = "os-range:" + json.dumps({
+                "value": widget.value(), "minimum": widget.minimum(), "maximum": widget.maximum()})
         self.inspector_data["Delivery Date"] = "os-value:" + json.dumps(self.delivery.date().toString("yyyy-MM-dd"))
         self.publish_inspector_data()
+
+    def describe_switch(self):
+        if self.inspector_path:
+            self.inspector_data["Toggle"] = "os-switch:" + json.dumps(self.toggle.isChecked())
+            self.publish_inspector_data()
 
     def describe_canvas(self):
         if not self.inspector_path or not self.canvas.isVisible():

@@ -2,18 +2,16 @@
 set -eu
 cd "$(dirname "$0")"
 studio_root="$(pwd -P)"
-if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1 && [ -x .runtime/java/bin/java ]; then
-    export JAVA_HOME="$studio_root/.runtime/java"
-fi
+runtime="${OBJECT_STUDIO_RUNTIME_DIR:-$studio_root/.runtime}"
 if [ -n "${OBJECT_STUDIO_PYTHON:-}" ]; then
     exec "$OBJECT_STUDIO_PYTHON" main.py "$@"
 fi
-if [ -x .runtime/python/bin/python3 ]; then
-    export PYTHONPATH="$studio_root/.runtime/qt${PYTHONPATH:+:$PYTHONPATH}"
-    if [ -d .runtime/x11 ]; then
-        export LD_LIBRARY_PATH="$studio_root/.runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ -x "$runtime/python/bin/python3" ]; then
+    export PYTHONPATH="$runtime/qt${PYTHONPATH:+:$PYTHONPATH}"
+    if [ -d "$runtime/x11" ]; then
+        export LD_LIBRARY_PATH="$runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     fi
-    exec .runtime/python/bin/python3 main.py "$@"
+    exec "$runtime/python/bin/python3" main.py "$@"
 fi
 if [ -x .venv/bin/python ]; then
     exec .venv/bin/python main.py "$@"

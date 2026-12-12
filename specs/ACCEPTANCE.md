@@ -64,3 +64,9 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 - Qt ve Swing sentetik örneklerinde Advanced › Profiles ve Advanced › Defaults ayrı dallarda görünür. Her dalda ilişkili Mode etiketi ile giriş alanı tek kayıt oluşturur. Seçici ve Python adı tam sekme yolunu içerir.
 - Açılır listenin Python adı kapsam, `combobox` ve ilişkili etiketten oluşur. Seçenek adı listenin Python adına `_item_` ve seçenek metninden çıkarılan tanımlayıcıyı ekler. Özgün metin ayrı alanda korunur. Birden fazla kez görülen aynı seçenek metni tekil kabul edilmez.
 - Qt ve Swing Validation örneğindeki Numeric Value alanında etiket ve girdi ipuçları ayrı gözlenir. Girdi ipucundaki kabul koşulu kaynak metin olarak kalır.
+
+## Qt ve JavaFX hızlı masaüstü kontrolü
+
+- Ana seçimde Qt ve JavaFX görünür. JavaFX, platform arşivindeki SDK kitaplıkları ve hazır JAR ile çevrimdışı açılır. Yerel JavaFX modeli ile işletim sistemi erişilebilirlik kaynağı ayırt edilir.
+- Kısa açılır liste ve kaydırılabilir açılır liste farklı tür adları kullanır. Kaydırılabilir örnekte son seçeneğe doğrudan ulaşılır. Onay kutusu, radyo düğmesi ve iki durumlu anahtar ayrı gösterilir. Kaydırıcı değer alır. Sayı alanına değer girilebilir ve oklarla değiştirilebilir.
+- Apply doğrulaması düzenlenen değer ve uygulanan değeri ayırır. Süre sonunda eşleşme görülmezse zaman aşımı raporlanır.

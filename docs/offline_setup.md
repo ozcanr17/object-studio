@@ -62,7 +62,7 @@ Python modülleri hazırken AT-SPI zaman aşımına uğrarsa grafik oturumundan 
 
 Önce `bash tools/check_environment.sh` ile X11 oturumunu, PyQt5 ve PyAT-SPI içe aktarımlarını, Java 11’i ve RPM sürümlerini ölçün. Python 3.6 için [RPM envanterini](../requirements/linux-rhel8-rpm.txt) hedef dağıtımın onaylı çevrimdışı deposunda çözümleyin. CentOS sürümünü ve türev paket adlarını ayrıca doğrulayın. Swing için yüklenmiş Java–ATK köprüsünü envantere ekleyin.
 
-**Yalnızca Qt örneği açılıyorsa** `bash setup-linux.sh --check` çıktısındaki **Sentetik örneklerin çalışma ortamı** bölümüne bakın. Swing ve AWT aynı `playground/java/build/playground.jar` dosyasını kullanır. Kaynak klasöründe JAR yoksa JDK 11 ile aşağıdaki derleme komutunu kullanın. Çevrimdışı arşivde JAR hazırdır. Başlatıcı `JAVA_HOME` verilmişse onu, aksi halde sistemdeki Java’yı kullanır ve gerektiğinde paket içindeki JRE’ye düşer. Swing/AWT için pencerenin açılması ve Linux Java–ATK köprüsüyle taranabilmesi ayrı kontrollerdir. GTK örneği için GTK 3 ve seçilen Python’da PyGObject gerekir.
+**Yalnızca Qt örneği açılıyorsa** `bash setup-linux.sh --check` çıktısındaki **Sentetik örneklerin çalışma ortamı** bölümüne bakın ve aşağıdaki JavaFX adımlarını izleyin. Swing, AWT ve GTK kaynakları önceki testler için depoda durur. Uygulama seçicisinde Qt ve JavaFX bulunur.
 
 ```bash
 bash tools/check_environment.sh
@@ -84,14 +84,19 @@ bash start.sh
 
 PyAT-SPI ve PyGObject içe aktarımlarını her yorumlayıcıda ayrı doğrulayın. Sistem Python 3.6 paketlerinin 3.11 ortamında çalışacağı varsayılmaz. Qt ile Linux keşfinin çalışması için oturum erişilebilirlik veri yolu ve Qt AT-SPI sağlayıcısı hazır olmalıdır. Yeniden dağıtım için PyQt GPL veya ticari lisans koşulları ayrıca değerlendirilir.
 
-### İsteğe bağlı JavaFX örneği
+### JavaFX ve VMware paylaşılan kaynak klasörü
 
-Yerel JavaFX 11 SDK’sının işletim sistemi ve mimariye uygun `lib` dizini ile javac içeren bir JDK 11 kullanın. JavaFX SDK çevrimdışı arşive eklenmez. [OpenJFX SDK kılavuzu](https://openjfx.io/openjfx-docs/install-javafx)
+Güncel Linux arşivini VM’de bir kez `~/object-studio-test` dizinine çıkarın. Arşivde Linux JavaFX kitaplıkları, Java 11 ve hazır JAR vardır. Arşiv içindeki **Object-Studio** klasöründe `bash start.sh` yeterlidir. VMware’de Windows kaynak klasörüne bağlı geliştirmeye devam etmek için Linux çalışma ortamını şu şekilde gösterin:
 
 ```bash
-export JAVA_HOME=/yerel/jdk-11
-export OBJECT_STUDIO_JAVAFX_LIB=/yerel/javafx-sdk-11/lib
-bash setup-linux.sh --launch
+cd /mnt/hgfs/object_studio
+export OBJECT_STUDIO_RUNTIME_DIR="$HOME/object-studio-test/Object-Studio/.runtime"
+bash setup-linux.sh --check
+OBJECT_STUDIO_PYTHON=/usr/bin/python3.6 bash start.sh
 ```
 
-Listeden **JavaFX örnek uygulaması → Örneği Aç** ile sentetik örneği başlatın. Windows’ta UI Automation, Linux’ta yalnızca sağlayıcının gerçekten sunduğu AT-SPI düğümleri kullanılır. Bir JavaFX penceresinin açılması, bileşen ağacının erişilebilir olduğu anlamına gelmez. Java–ATK köprüsü veya Windows JAB sonuçları JavaFX için destek kanıtı sayılmaz. JavaFX örneği okuma ve keşif denemesidir.
+Son komut CentOS sistem Python’unda PyQt5 zaten varsa Qt ve AT-SPI için onu seçer. Sistem PyQt5 yoksa `OBJECT_STUDIO_PYTHON` vermeden `bash start.sh` ile arşivdeki Python/PyQt5’i ve JavaFX’i kullanın. Bu durumda Qt erişilebilirlik taraması ayrıca sistem paketleri gerektirebilir. Paylaşılan klasörde Python değişiklikleri uygulamayı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
+
+Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
+
+Listeden **JavaFX örnek uygulaması → Örneği Aç → Canlı Tarama** ile sentetik örneği başlatın. Kaynak etiketinde **Sentetik · JavaFX örnek modeli** görünür. Bu mod gerçek JavaFX kontrollerini, pencerenin kendi yerel test kanalı üzerinden okur. Koordinata dayalı seçme ve vurgu bu modda kapalıdır. Sağlayıcıyı ayrı sınamak için başlatırken `OBJECT_STUDIO_JAVAFX_NATIVE=1` verin. Windows’ta UI Automation, Linux’ta AT-SPI kullanılır ve sağlayıcının sunduğu alanlar ayrı gözlenir.

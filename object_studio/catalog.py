@@ -17,7 +17,7 @@ FIXTURE_TABS = {
     "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
     "awt": (),
     "gtk": ("General", "Appearance"),
-    "javafx": ("Validation", "Advanced"),
+    "javafx": ("General", "Lists", "Validation", "Advanced"),
 }
 RESERVED = set(keyword.kwlist) | {
     "print", "exec", "none", "true", "false", "async", "await",
@@ -58,7 +58,8 @@ def valid_alias(alias):
 def suggestion(window, tab, panel, role, label):
     if not label.strip():
         return ""
-    name = (role, label) if role == "combobox" else (label, role)
+    token = {"radio": "radio_button", "toggle": "switch_button"}.get(role, role)
+    name = (token, label) if role in ("combobox", "comboboxlist", "list", "table", "label") else (label, token)
     value = snake_case(" ".join(filter(None, (window, tab, panel) + name)))
     if not valid_alias(value):
         value = "component_" + value
@@ -116,16 +117,17 @@ def observed(row, fixture, source):
                "role": role, "accessible_name": label, "ancestor_names": row.get("ancestors", [])}
     if row.get("fixture_key"):
         locator["fixture_key"] = row["fixture_key"]
-    return {
+    record = {
         "source": source, "fixture": fixture, "window": window, "tab": tab, "panel": panel,
         "role": role, "label": label, "locator": locator, "properties": props,
         "observation": copy.deepcopy(row.get("observation", {})),
         "tab_order": row.get("tab_order", []), "layout_order": row.get("layout_order", []),
-        "alias": suggestion(fixture + " " + window, tab, panel, role,
-                            naming_label(label, props, row.get("fixture_key", ""))), "description": "",
+        "description": "",
         "availability": "hidden" if visible.get("value") is False else "observed",
         "observed_at": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
     }
+    record["alias"] = default_alias(record)
+    return record
 
 
 def key(record):
@@ -157,7 +159,20 @@ def default_alias(record):
     label = record.get("display_label") if not record["label"].strip() else None
     label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
     return suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                      record["panel"], record["role"], label)
+                      record["panel"], display_role(record), label)
+
+
+def generated_aliases(record):
+    """Recognize the automatic names written before control type tokens were updated."""
+    role = record["role"]
+    label = naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
+    prefix = " ".join((record["fixture"], scope_title(record), display_tab(record), record["panel"]))
+    result = {default_alias(record)}
+    if label and role in ("combobox", "list", "table", "label", "radio", "toggle"):
+        result.add(snake_case(" ".join((prefix, label, role))))
+        if role == "combobox":
+            result.add(snake_case(" ".join((prefix, role, label))))
+    return result
 
 
 def suggest_missing_names(record, records, role_name):
@@ -181,7 +196,7 @@ def suggest_missing_names(record, records, role_name):
     alias = record["alias"]
     if not valid_alias(alias):
         stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                          record["panel"], record["role"], label)
+                          record["panel"], display_role(record), label)
         alias = stem
         taken = {other["alias"] for other in records}
         index = 2
@@ -310,11 +325,10 @@ class Catalog:
                 record["description"] = old["description"]
                 if old.get("display_label"):
                     record["display_label"] = old["display_label"]
-                legacy_combo = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                                          record["panel"], "", naming_label(record["label"], record["properties"],
-                                                                             record["locator"].get("fixture_key", "")))
-                if old["alias"] and not (record["role"] == "combobox" and old["alias"] == legacy_combo + "_combobox"):
+                if old["alias"] and old["alias"] not in generated_aliases(old):
                     record["alias"] = old["alias"]
+                else:
+                    record["alias"] = default_alias(record)
                 previous_options = old["properties"].get("options", {}).get("value", [])
                 new_options = record["properties"].get("options", {}).get("value", [])
                 exact = record["properties"].get("options_coverage", {}).get("value") == "complete"

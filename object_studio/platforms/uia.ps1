@@ -88,6 +88,8 @@ function Visit($node, [int]$parent, [int]$depth) {
     if ($range) {
         $props.value = Value $range.Current.Value
         $props.read_only = Value $range.Current.IsReadOnly
+        $props.minimum = Value $range.Current.Minimum
+        $props.maximum = Value $range.Current.Maximum
     }
     $item = Pattern $node ([Windows.Automation.SelectionItemPattern]::Pattern)
     if ($item) { $props.selected = Value $item.Current.IsSelected }

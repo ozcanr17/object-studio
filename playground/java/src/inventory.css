@@ -1,0 +1,25 @@
+.root {
+    -fx-base: #232d35;
+    -fx-background: #171e25;
+    -fx-control-inner-background: #202931;
+    -fx-accent: #57bfae;
+    -fx-focus-color: #57bfae;
+    -fx-faint-focus-color: transparent;
+    -fx-font-size: 13px;
+}
+.header {
+    -fx-padding: 16 18;
+    -fx-background-color: #202a32;
+    -fx-border-color: transparent transparent #33414b transparent;
+}
+.heading {
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+}
+.accent {
+    -fx-background-color: #57bfae;
+    -fx-text-fill: #112824;
+}
+.table-view, .list-view {
+    -fx-background-insets: 0;
+}

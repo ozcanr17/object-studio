@@ -1,7 +1,21 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Artır": "Increase",
+    "Azalt": "Decrease",
+    "Uygulamayı Doğrula": "Verify applied value",
+    "Bekleme süresi (saniye, 1–120)": "Timeout (seconds, 1–120)",
+    "Doğrulama için 1–120 saniye seçin.": "Choose a verification timeout from 1 to 120 seconds.",
+    "Beklenen değerin uygulandığı verilen sürede doğrulanamadı.": "The expected value was not confirmed before the timeout.",
+    "Uygulanan değer doğrulandı · ": "Applied value verified · ",
+    "Uygulanan değer bekleniyor…": "Waiting for the applied value…",
+    "Sentetik · JavaFX örnek modeli": "Synthetic · JavaFX fixture model",
+    "En düşük değer": "Minimum value",
+    "En yüksek değer": "Maximum value",
     "JavaFX örnek uygulaması": "JavaFX sample application",
+    "JavaFX çalışma ortamı eksik. Platform arşivini açın veya OBJECT_STUDIO_RUNTIME_DIR değişkenini ayarlayın.":
+        "JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.",
+    "JavaFX örneği veri modelini zamanında yayınlamadı.": "The JavaFX fixture did not publish its model in time.",
     "Java örneklerini açmak için Java 11 gerekiyor.": "Java 11 is required to launch the Java samples.",
     "JAVA_HOME geçerli bir Java çalışma ortamını göstermiyor.": "JAVA_HOME does not point to a Java runtime.",
     "OBJECT_STUDIO_JAVAFX_LIB değişkenini JavaFX SDK içindeki lib klasörüne ayarlayın.":

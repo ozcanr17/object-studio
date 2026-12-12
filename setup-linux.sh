@@ -4,6 +4,7 @@ set -euo pipefail
 caller=$PWD
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$(pwd -P)
+runtime="${OBJECT_STUDIO_RUNTIME_DIR:-$root/.runtime}"
 
 blue= green= yellow= red= reset=
 if [[ -t 1 && "${TERM:-dumb}" != dumb && -z "${NO_COLOR+x}" ]]; then
@@ -78,6 +79,7 @@ python3-qt5|Object Studio ve Qt örneğinin arayüzü
 python3-gobject-base|Python gi ve AT-SPI bağları
 python3-pyatspi|Python erişilebilirlik istemcisi
 at-spi2-core|Masaüstünün AT-SPI veri yolu ve kayıt servisi
+gtk3|Linux JavaFX grafik sistemi
 EOF
 fi
 
@@ -235,11 +237,11 @@ PY
 
 selected=
 bundled=0
-if [[ -x .runtime/python/bin/python3 ]]; then
+if [[ -x "$runtime/python/bin/python3" ]]; then
     if check_python 'Paketteki Python' env \
-        PYTHONPATH="$root/.runtime/qt${PYTHONPATH:+:$PYTHONPATH}" \
-        LD_LIBRARY_PATH="$root/.runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-        .runtime/python/bin/python3; then
+        PYTHONPATH="$runtime/qt${PYTHONPATH:+:$PYTHONPATH}" \
+        LD_LIBRARY_PATH="$runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+        "$runtime/python/bin/python3"; then
         bundled=1
     fi
 fi
@@ -253,33 +255,34 @@ done
 
 section 'Sentetik örneklerin çalışma ortamı'
 java=
-if [[ -n "${JAVA_HOME:-}" ]]; then
+if [[ -x "$runtime/java/bin/java" ]]; then
+    java="$runtime/java/bin/java"
+elif [[ -n "${JAVA_HOME:-}" ]]; then
     java="$JAVA_HOME/bin/java"
 elif command -v java >/dev/null; then
     java=$(command -v java)
-elif [[ -x .runtime/java/bin/java ]]; then
-    java="$root/.runtime/java/bin/java"
 fi
 if [[ -n "$java" && -x "$java" ]]; then
     status "$green" 'JAVA' "$java"
     "$java" -version 2>&1 || true
 else
-    status "$yellow" 'JAVA EKSİK' 'Swing ve AWT için JDK/JRE 11 gerekir. JAVA_HOME ve PATH değerlerini kontrol edin.'
-fi
-if [[ ! -f playground/java/build/playground.jar ]]; then
-    status "$yellow" 'JAR EKSİK' 'Kaynak klasöründe Swing/AWT örneklerini JDK 11 ile bash playground/java/build.sh komutuyla hazırlayın.'
+    status "$yellow" 'JAVA EKSİK' 'Platform paketindeki Java 11 çalışma ortamını kullanın.'
 fi
 if command -v rpm >/dev/null; then
     if rpm -q gtk3 >/dev/null 2>&1; then
-        status "$green" 'GTK3' 'GTK 3 RPM kurulu. GTK örneği ayrıca seçilen Python’da gi kullanır.'
+        status "$green" 'GTK3' 'JavaFX için GTK 3 RPM kurulu.'
     else
-        status "$yellow" 'GTK3 EKSİK' 'GTK örneği için hedef dağıtımın GTK 3 kütüphanesi ve typelib dosyaları gerekir.'
+        status "$yellow" 'GTK3 EKSİK' 'Linux JavaFX örneği GTK 3 sistem kütüphanesini kullanır.'
     fi
 fi
-if [[ -n "${OBJECT_STUDIO_JAVAFX_LIB:-}" && -f "$OBJECT_STUDIO_JAVAFX_LIB/javafx.controls.jar" ]]; then
-    status "$green" 'JAVAFX SDK' "$OBJECT_STUDIO_JAVAFX_LIB · AT-SPI desteği ayrıca sınanır."
+javafx_lib="${OBJECT_STUDIO_JAVAFX_LIB:-$runtime/javafx/lib}"
+if [[ -f "$javafx_lib/javafx.controls.jar" ]]; then
+    status "$green" 'JAVAFX' "Çalışma ortamı bulundu · $javafx_lib"
+    if [[ ! -f "$runtime/javafx/playground.jar" && ! -f playground/java/build/fx-playground.jar ]]; then
+        status "$yellow" 'JAR EKSİK' 'JavaFX örneğinin hazır JAR dosyası güncel platform arşivinde bulunur.'
+    fi
 else
-    status "$yellow" 'JAVAFX' 'İsteğe bağlı örnek için OBJECT_STUDIO_JAVAFX_LIB ile JavaFX SDK lib dizinini gösterin.'
+    status "$yellow" 'JAVAFX EKSİK' 'Güncel Linux arşivini açın. Paylaşılan kaynak için OBJECT_STUDIO_RUNTIME_DIR ile arşivdeki .runtime klasörünü gösterin.'
 fi
 
 section 'Grafik oturumu ve AT-SPI'
@@ -310,7 +313,16 @@ if [[ -z "$selected" && "$bundled" == 0 ]]; then
         'python3-pyatspi ve at-spi2-core paketlerini ve bağımlılıklarını kontrol edin.' \
         'Ayrıntılar: requirements/linux-rhel8-rpm.txt ve docs/offline_setup.md'
 fi
-if (( ! session_ok )) || [[ -z "$selected" && "$bundled" == 0 ]]; then exit 1; fi
+if (( ! session_ok )) || [[ -z "$selected" && "$bundled" == 0 ]]; then
+    if (( launch )) && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+        status "$yellow" 'SINIRLI' 'Qt erişilebilirlik denetimi tamamlanmadı. JavaFX sentetik örneğini deneyebilirsiniz.'
+        if [[ -n "$selected" ]]; then
+            OBJECT_STUDIO_PYTHON="$selected" exec bash start.sh
+        fi
+        exec bash start.sh
+    fi
+    exit 1
+fi
 
 if [[ -n "$selected" ]]; then
     printf 'Başlatma: OBJECT_STUDIO_PYTHON=%q bash start.sh\n' "$selected"

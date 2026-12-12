@@ -12,14 +12,15 @@ except NameError:
 
 class Fixture(object):
     def __init__(self, checkout, kind, python_executable=None):
-        if kind not in ("qt", "swing"):
-            raise ValueError("Use the bundled 'qt' or 'swing' fixture.")
+        if kind not in ("qt", "swing", "javafx"):
+            raise ValueError("Choose a bundled Qt, Swing or JavaFX fixture.")
         self.checkout = os.path.abspath(checkout)
         self.kind = kind
-        runtime = os.path.join(self.checkout, ".runtime")
-        windows = (os.name == "nt"
-                   or os.path.isdir(os.path.join(self.checkout, ".venv", "Scripts"))
-                   or os.path.isfile(os.path.join(runtime, "python", "python.exe")))
+        runtime = os.environ.get("OBJECT_STUDIO_RUNTIME_DIR") or os.path.join(self.checkout, ".runtime")
+        windows = os.name == "nt"
+        if os.name == "java":
+            from java.lang import System
+            windows = System.getProperty("os.name").lower().startswith("win")
         local = os.path.join(self.checkout, ".venv", "Scripts/python.exe" if windows else "bin/python")
         bundled = os.path.join(runtime, "python", "python.exe" if windows else "bin/python3")
         self.python_executable = (python_executable or os.environ.get("OBJECT_STUDIO_PYTHON")
@@ -82,7 +83,8 @@ class Fixture(object):
 
     def operate(self, component, operation, value="", region=None, timeout=None):
         """Use an exported fixture locator, with a pre-action bounds and time guard."""
-        if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value"):
+        if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
+                             "increment", "decrement", "verify"):
             raise ValueError("Unsupported fixture component operation.")
         if operation == "value" and not isinstance(value, string_types):
             value = str(value)
@@ -146,7 +148,7 @@ class Fixture(object):
             return self.set_checked(component, value, region, timeout)
         if role in ("list", "combobox"):
             return self.select(component, value, region, timeout)
-        if role in ("spinbox", "date"):
+        if role in ("spinbox", "date", "slider"):
             return self.set_value(component, value, region, timeout)
         raise ValueError("No direct setter for this fixture component type.")
 
@@ -167,6 +169,10 @@ class Fixture(object):
 
     def uncheck(self, component, region=None, timeout=None):
         return self.set_checked(component, False, region, timeout)
+
+    def verify_applied(self, component, seconds=5):
+        """Return the confirmed value once the synthetic sample has committed the current draft."""
+        return self.operate(component, "verify", str(seconds))
 
     def switch(self, tab_path):
         return self.open_tab(tab_path)

@@ -51,6 +51,7 @@ SOURCES = {
     "AWT AccessibleComponent": "Erişilebilirlik · AWT",
     "AWT Choice": "Örnek modeli · AWT Choice",
     "Local fixture model": "Örnek uygulamanın yerel veri modeli",
+    "JavaFX fixture model": "Sentetik · JavaFX örnek modeli",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
@@ -62,6 +63,7 @@ SOURCES = {
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
 }
 FIELDS = {
+    "minimum": "En düşük değer", "maximum": "En yüksek değer",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Bileşen ipucu",
     "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
     "background": "Arka plan rengi", "border": "Kenarlık",
@@ -85,12 +87,15 @@ ERRORS = {
     "Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.":
         "OBJECT_STUDIO_JAVAFX_LIB değişkenini JavaFX SDK içindeki lib klasörüne ayarlayın.",
     "The JavaFX sample requires a JDK with javac.": "JavaFX örneği için javac içeren bir JDK gerekiyor.",
+    "JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.":
+        "JavaFX çalışma ortamı eksik. Platform arşivini açın veya OBJECT_STUDIO_RUNTIME_DIR değişkenini ayarlayın.",
     "The selected fixture exited. Launch a new session.": "Örnek uygulama kapandı. Örneği yeniden açın.",
     "The accessibility backend returned no fixture components.": "Erişilebilir bileşen bulunamadı.",
     "No accessible fixture element is present at this point.": "Tıklanan konumda erişilebilir bileşen yok.",
     "Multiple accessible elements overlap this point. Scan the window to inspect them.":
         "Bu konumda birden fazla bileşen var. Bileşenleri ayırt etmek için pencereyi tarayın.",
     "The backend did not expose a fixture accessibility tree.": "Örnek pencerenin bileşenleri okunamadı.",
+    "The JavaFX fixture did not publish its model.": "JavaFX örneği veri modelini zamanında yayınlamadı.",
     "Fixture window is closed, unavailable or ambiguous.": "Seçilen pencere kapalı, erişilemiyor veya ayırt edilemiyor.",
     "Accessibility scan timed out.": "Tarama zaman aşımına uğradı. Yeniden deneyin.",
     "Accessibility scan failed.": "Pencere taranamadı.",
@@ -320,7 +325,7 @@ bulduğunuz bileşenlerin etiketlerini, konumlarını ve okunabilen verilerini s
 <p><b>Qt örnek uygulaması</b> seçiliyken <b>Örneği Aç</b>’a basın.
 Object Studio’da <b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Bileşen ilk kez bulunuyorsa kataloğa
-eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt veya Swing
+eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
 penceresinde ilgili sekmeyi açar ve doğrulanan bileşeni sarı çerçeveyle işaretler.
 Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
@@ -331,6 +336,8 @@ ve <b>Advanced</b> gibi sekmeleri ve içlerindeki sekmeleri açın. <b>General</
 <b>Open Secondary Window</b> düğmesiyle açılan ikinci pencereyi de gezin.
 Bulunan bileşenler listeye eklenirken alt çubuktaki sayı güncellenir. İşiniz bitince
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı bileşenler sekme ilk açıldığında oluşur.</p>
+<p><b>JavaFX örnek uygulaması</b> için <b>Örneği Aç → Canlı Tarama</b> yeterlidir.
+Bu akış sentetik örnek modelinden okur. Konuma dayalı seçme ve vurgu model modunda kapalıdır.</p>
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
@@ -349,17 +356,14 @@ renk koduyla birlikte yaklaşık renk ailesi görünür. <b>Gizli</b> bileşen o
 görünmez. <b>Bilinmiyor</b> bir değerin doğrulanamadığını, <b>Desteklenmiyor</b> kaynağın
 o bilgiyi sunmadığını gösterir.</p>
 
-<p>AWT örneğinde <b>Mode → Seçenekler</b> altında listeyi arayabilir ve eşleşen satırları
-<b>Listeyi Kopyala</b> ile alabilirsiniz. <b>Status</b> için örnekte Apply’a basıp
-Inspector’da <b>Oku</b>’yu seçin. Özellikler’de renk ailesi İngilizce gösterilir.
-<b>Color canvas</b> için piksel kaynağı örneğin çizim tamponudur.</p>
 <h3>4. Okuyun, değiştirin ve sonucu doğrulayın</h3>
 <p>Tarama bittikten sonra <b>Name</b> bileşenine dönün. Sağ üstteki <b>Yaz</b> ile
 bir metin girip <b>Metni Uygula</b>’ya basın. <b>Oku</b> ile kutunun güncel değerini
 bileşen başlığının altında görün. <b>Apply</b> düğmesini seçip <b>Tıkla</b>’yı kullanın,
 sonra <b>Status</b> alanını okuyun. <b>Applied:</b> ile başlayan sonuç örneğin
 değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değiştirir, örnekteki
-<b>Apply</b> düğmesi ise ayarı onaylar.</p>
+<b>Apply</b> düğmesi ise ayarı onaylar. Ardından <b>Name → Uygulamayı Doğrula</b> ile
+bekleme süresini girin. Uygulanan değer eşleşmezse zaman aşımı bildirilir.</p>
 <p>Sağ üstteki komutlar seçili bileşene göre değişir. Örneğin metin kutusunda <b>Sil</b>,
 onay kutusunda <b>İşaretle</b> ve <b>Kaldır</b>, listede <b>Seç</b> kullanılabilir.
 Pasif, kapalı sekmede kalan veya birden fazla hedefle eşleşen kayıtlar değiştirilemez.
@@ -404,15 +408,14 @@ Qt <b>Graphics</b> sekmesindeki <b>Geometry canvas</b>, dört renk örneğini ç
 kendisinden bildirir. Daire rengini değiştirip farkı incelemek için çizim alanına tıklayın.</p>
 
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
-<p>Object Studio bileşenleri yerel erişilebilirlik ağacından okur. Windows’ta Qt için
-UI Automation, Swing için Java Access Bridge kullanır. Linux’ta bu görev AT-SPI’ye
-aittir. Okunabilen alanlar sağlayıcıya ve bileşene bağlıdır.</p>
+<p>Qt bileşenleri Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okunur.
+JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir.</p>
 <p><b>Oku</b> güncel bir tarama yapar. Değiştirme işlemlerinde Object Studio önce
 tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
-Qt veya Swing örneği kendi bileşenini değiştirir. Object Studio ardından açık örnek
+Qt veya JavaFX örneği kendi bileşenini değiştirir. Object Studio ardından açık örnek
 pencerelerini yeniden okuyarak sonuçları günceller. Uygun bağımlılıklar hazırlandığında
 bu akış ağsız makinede çalışır. Canlı işlemlerin kapsamı Object Studio’nun başlattığı
-proje içi Qt ve Swing test örnekleridir.</p>
+proje içi sentetik test örnekleridir.</p>
 
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+1</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+2</b> Canlı taramayı başlat veya durdur<br>
@@ -430,7 +433,7 @@ gear icon in the title bar.</p>
 <h3>1. Find your first component</h3>
 <p>Choose the <b>Qt sample app</b> and click <b>Open Sample</b>. In Object Studio choose
 <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
-The catalog adds it or selects its existing record. In an open Qt or Swing sample,
+The catalog adds it or selects its existing record. In an open Qt sample,
 <b>Highlight</b> opens the corresponding tab and outlines the verified match.
 You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
@@ -438,6 +441,8 @@ You can change the highlight duration in Settings.</p>
 <b>Lists</b>, <b>Advanced</b> and their nested tabs. Open a secondary window with
 <b>Open Secondary Window</b> on <b>General</b>. The status bar shows the number of
 components found. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
+<p>For the <b>JavaFX sample app</b>, choose <b>Open Sample → Live Capture</b>.
+The synthetic fixture model supplies the data. Pointer picking and highlighting are disabled in model mode.</p>
 <h3>3. Inspect and name a record</h3>
 <p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results and
 <b>Table View</b> or <b>Tree View</b> in the lower-left panel to switch layouts. Drag the
@@ -450,14 +455,12 @@ a window or tab in the tree to rename it in the catalog.</p>
 <p>Open <b>Properties</b> to inspect values, approximate color families and their sources.
 <b>Hidden</b> means the component is currently out of view. <b>Unknown</b> means the data
 could not be verified. <b>Unsupported</b> means the provider does not expose the data.</p>
-<p>In the AWT sample, search <b>Mode → Options</b> and use <b>Copy List</b> to copy matching rows.
-Press Apply in the sample, then select <b>Status → Read</b> in the Inspector.
-Properties shows color families in English. <b>Color canvas</b> samples pixels from the sample's render buffer.</p>
 <h3>4. Read, change and verify</h3>
 <p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
 <b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
 and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
-and includes your text. The available actions depend on the selected component and its current state.
+and includes your text. Use <b>Name → Verify applied value</b> and choose a timeout
+to confirm that the new value was committed. The available actions depend on the selected component and its current state.
 Open <b>Activity</b> to investigate warnings.</p>
 <h3>5. Inspect options and table cells</h3>
 <p>Search captured values in <b>Options</b>. To change the sample's selection, use the
@@ -489,9 +492,9 @@ click <b>Compare</b> to review the previous and current values. The Qt sample's
 <b>Geometry canvas</b> under <b>Graphics</b> reports four sampled colors from its rendered
 surface. Click the canvas to change the circle color and compare the new observation.</p>
 <h3>How reads and changes work</h3>
-<p>Windows uses UI Automation for Qt and Java Access Bridge for Swing. Linux uses AT-SPI
-when available. <b>Read</b> refreshes accessibility data. For changes, Object Studio first
-verifies a unique target, then sends a local request to the launched Qt or Swing sample.
+<p>Qt uses UI Automation on Windows and AT-SPI on Linux. The JavaFX model is identified
+as a separate source. <b>Read</b> refreshes the observation. For changes, Object Studio first
+verifies a unique target, then sends a local request to the launched sample.
 The sample applies the change and Object Studio reads the current state again. This works
 offline with the required dependencies. Live actions are scoped to the bundled samples.</p>
 <h3>Keyboard shortcuts</h3>

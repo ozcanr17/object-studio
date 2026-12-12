@@ -18,6 +18,7 @@ from .catalog import FIXTURE_TABS, generic_label, key, observed, property_value
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
+FX_SOURCE = "JavaFX fixture model"
 SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK", "javafx": "JavaFX"}
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
@@ -45,15 +46,21 @@ def adapter():
     raise RuntimeError("This host has no fixture accessibility adapter.")
 
 
-def fixture_java():
+def fixture_java(prefer_bundle=False):
+    name = "java.exe" if os.name == "nt" else "java"
+    runtime = Path(os.environ.get("OBJECT_STUDIO_RUNTIME_DIR", str(ROOT / ".runtime")))
+    bundled = runtime / "java" / "bin" / name
+    if prefer_bundle and bundled.is_file():
+        return bundled
     if os.environ.get("JAVA_HOME"):
-        name = "java.exe" if os.name == "nt" else "java"
         java = Path(os.environ["JAVA_HOME"]) / "bin" / name
         if not java.is_file():
             raise RuntimeError("JAVA_HOME does not point to a Java runtime.")
         return java
     candidates = sorted((ROOT / ".tools/java11").glob("*/bin/java.exe")) if os.name == "nt" else []
     java = candidates[-1] if candidates else shutil.which("java")
+    if not java and bundled.is_file():
+        return bundled
     if not java:
         raise RuntimeError("Java 11 is required to launch the Java samples.")
     return Path(java)
@@ -71,17 +78,29 @@ class FixtureSession:
         self.inspector_directory = None
         self.inspector_path = None
         self.action_path = None
+        self.uses_fixture_model = kind == "javafx" and os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") != "1"
         environment = None
         if kind == "javafx":
-            lib = os.environ.get("OBJECT_STUDIO_JAVAFX_LIB")
-            if not lib or not (Path(lib) / "javafx.controls.jar").is_file():
-                raise RuntimeError("Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.")
-            self.java = fixture_java()
-            compiler = self.java.with_name("javac.exe" if os.name == "nt" else "javac")
-            if not compiler.is_file():
-                raise RuntimeError("The JavaFX sample requires a JDK with javac.")
-            command = [str(self.java), "--module-path", lib, "--add-modules", "javafx.controls",
-                       str(ROOT / "playground/java/src/FxPlayground.java")]
+            runtime = Path(os.environ.get("OBJECT_STUDIO_RUNTIME_DIR", str(ROOT / ".runtime")))
+            sdk = runtime / "javafx/lib"
+            dev_sdk = ROOT / ".tools/javafx" / ("windows" if os.name == "nt" else "linux") / "lib"
+            if not (sdk / "javafx.controls.jar").is_file():
+                sdk = dev_sdk
+            if os.environ.get("OBJECT_STUDIO_JAVAFX_LIB"):
+                sdk = Path(os.environ["OBJECT_STUDIO_JAVAFX_LIB"])
+            if not (sdk / "javafx.controls.jar").is_file():
+                raise RuntimeError("JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.")
+            self.java = fixture_java(prefer_bundle=True)
+            local = ROOT / "playground/java/build/fx-playground.jar"
+            jar = local if local.is_file() else runtime / "javafx/playground.jar"
+            command = [str(self.java), "--module-path", str(sdk), "--add-modules", "javafx.controls"]
+            if jar.is_file():
+                command.extend(("-cp", str(jar), "FxPlayground"))
+            else:
+                compiler = self.java.with_name("javac.exe" if os.name == "nt" else "javac")
+                if not compiler.is_file():
+                    raise RuntimeError("The JavaFX sample requires a JDK with javac.")
+                command.append(str(ROOT / "playground/java/src/FxPlayground.java"))
         elif kind in ("swing", "awt"):
             jar = ROOT / "playground/java/build/playground.jar"
             if not jar.is_file():
@@ -104,26 +123,34 @@ class FixtureSession:
                 environment = os.environ.copy()
                 environment["PYTHONPATH"] = os.pathsep.join(site.getsitepackages())
             command = [executable, str(ROOT / "playground" / kind / "playground.py")]
-        if kind in ("qt", "swing"):
+        if kind in ("qt", "swing") or self.uses_fixture_model:
             environment = environment if environment is not None else os.environ.copy()
             self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
             directory = Path(self.inspector_directory.name)
             self.action_path = directory / "action.req"
             environment["OBJECT_STUDIO_FIXTURE_ACTION"] = str(self.action_path)
-            if kind == "qt":
+            if kind == "qt" or self.uses_fixture_model:
                 self.inspector_path = directory / "model.json"
                 environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
         try:
-            self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment,
+            self.stderr = tempfile.TemporaryFile() if kind == "javafx" else None
+            self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment, stderr=self.stderr,
                                             stdout=subprocess.DEVNULL if quiet else None)
         except OSError:
             if self.inspector_directory:
                 self.inspector_directory.cleanup()
+            if self.stderr:
+                self.stderr.close()
             raise
         self.pid = self.process.pid
 
     def check(self):
         if self.process.poll() is not None:
+            if self.stderr and not self.stderr.closed:
+                self.stderr.seek(0)
+                detail = self.stderr.read(2000).decode("utf-8", "replace").strip()
+                if detail:
+                    raise RuntimeError("JavaFX: " + detail)
             raise RuntimeError("The selected fixture exited. Launch a new session.")
 
     def close(self):
@@ -136,6 +163,8 @@ class FixtureSession:
                 self.process.wait()
         if self.inspector_directory:
             self.inspector_directory.cleanup()
+        if self.stderr and not self.stderr.closed:
+            self.stderr.close()
 
 
 def available_actions(session, record):
@@ -157,7 +186,7 @@ def record_actions(record, with_tab_navigation=False):
     props = record["properties"]
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in ("value", "selected", "selection", "options", "cells", "rendered_colors")) else ()
-    if record["fixture"] == "javafx":
+    if record["fixture"] == "javafx" and record["source"] != FX_SOURCE:
         # A read takes another provider snapshot and never needs a clickable point.
         return readable if record["availability"] == "observed" else ()
     if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
@@ -168,8 +197,12 @@ def record_actions(record, with_tab_navigation=False):
         return readable
     role = record["role"]
     if role == "textbox" and props.get("read_only", {}).get("value") is False:
-        return ("text", "clear") + readable
-    if role in ("spinbox", "date") and props.get("read_only", {}).get("value") is not True:
+        verification = ("verify",) if "apply_confirmation" in props and "read" in readable else ()
+        return ("text", "clear") + readable + verification
+    if role == "spinbox" and props.get("read_only", {}).get("value") is not True:
+        steps = ("increment", "decrement") if record["fixture"] != "swing" else ()
+        return ("value",) + steps + readable
+    if role in ("slider", "date") and props.get("read_only", {}).get("value") is not True:
         return ("value",) + readable
     if role == "checkbox":
         return ("click", "check", "uncheck") + readable
@@ -178,6 +211,38 @@ def record_actions(record, with_tab_navigation=False):
     if role in ("combobox", "list") and props.get("options", {}).get("value"):
         return ("select",) + readable
     return readable
+
+
+def wait_for_applied(session, title, record, expected, timeout, cancelled):
+    deadline = time.monotonic() + timeout
+    class VerificationScan:
+        def is_set(self):
+            return cancelled.is_set() or time.monotonic() >= deadline
+
+        def wait(self, interval):
+            return cancelled.wait(max(0, min(interval, deadline - time.monotonic()))) or self.is_set()
+
+    verification = VerificationScan()
+    while not verification.is_set():
+        try:
+            snapshot = scan(session, title, verification)
+        except InterruptedError:
+            if verification.is_set():
+                break
+            raise
+        candidates = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
+        if len(candidates) != 1:
+            raise RuntimeError("Bileşen artık bu işleme uygun değil. Pencereyi yeniden tarayın.")
+        props = candidates[0]["properties"]
+        evidence = props.get("applied_value", {})
+        state = props.get("apply_confirmation", {})
+        if (state.get("status") == evidence.get("status") == "supported"
+                and state["value"] == "confirmed" and evidence["value"] == expected and not verification.is_set()):
+            return snapshot
+        verification.wait(0.20)
+    if cancelled.is_set():
+        raise InterruptedError("Capture canceled.")
+    raise TimeoutError("Beklenen değerin uygulandığı verilen sürede doğrulanamadı.")
 
 
 def perform_action(session, record, action, value, cancelled, snapshot=None):
@@ -193,8 +258,13 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
         return before
+    if action == "verify":
+        seconds = int(value)
+        if not 1 <= seconds <= 120:
+            raise ValueError("Doğrulama için 1–120 saniye seçin.")
+        return wait_for_applied(session, title, record, record["properties"]["value"]["value"], seconds, cancelled)
     if action == "value":
-        if record["role"] == "spinbox" and not re.fullmatch(r"-?[0-9]{1,9}", value):
+        if record["role"] in ("spinbox", "slider") and not re.fullmatch(r"-?[0-9]{1,9}", value):
             raise ValueError("Geçerli bir tam sayı girin.")
         if record["role"] == "date":
             try:
@@ -216,7 +286,7 @@ def highlight_snapshot(session, title, record, cancelled):
 
 
 def open_fixture_tab(session, window, path, cancelled):
-    if session.kind not in ("qt", "swing") or not session.action_path:
+    if session.kind not in ("qt", "swing", "javafx") or not session.action_path:
         raise ValueError("Bu örnekte sekme açma desteklenmiyor.")
     title = window + " · " + SUFFIX[session.kind]
     if title != session.titles[0] or not isinstance(path, str):
@@ -355,6 +425,12 @@ def apply_collection_data(item, fixture):
     elif kind == "os-value" and fixture == "qt" and item["role"] in ("spinbox", "date"):
         if type(content) in (str, int):
             props["value"] = property_value(content, "supported", MODEL_SOURCE)
+    elif kind == "os-range" and fixture == "qt" and item["role"] in ("spinbox", "slider"):
+        if isinstance(content, dict) and all(type(content.get(field)) is int for field in ("value", "minimum", "maximum")):
+            props.update({field: property_value(content[field], "supported", MODEL_SOURCE)
+                          for field in ("value", "minimum", "maximum")})
+    elif kind == "os-switch" and fixture == "qt" and item["role"] == "toggle" and isinstance(content, bool):
+        props["selected"] = property_value(content, "supported", MODEL_SOURCE)
 
 
 def pair_labels(raw, observations, source, fixture):
@@ -552,12 +628,14 @@ def normalize(raw, fixture, window, source):
             props["tooltip"] = hint
         if label == "Geometry canvas":
             role = "canvas"
+        if fixture == "qt" and role in ("button", "checkbox") and row.get("fixture_data", "").startswith("os-switch:"):
+            role = "toggle"
         if fixture in ("qt", "swing") and label == "Delivery Date" and role in ("spinbox", "textbox"):
             role = "date"
         path, panel, ancestors, list_id, table_id, ignored = scope.get(
             row["parent"], ((), "", [], None, None, False))
         separate_window = index > 0 and role in ("window", "frame") and " · " in label
-        descendant_ignored = (ignored or separate_window or role in ("spinbox", "date") or
+        descendant_ignored = (ignored or separate_window or role in ("spinbox", "date", "slider") or
                               native_role in ("scrollbar", "scroll bar"))
         if role in ("spinbox", "date"):
             pending_scalars[index] = []
@@ -737,6 +815,8 @@ def verify_apply(records, fixture):
 
 
 def scan(session, title, cancelled):
+    if getattr(session, "uses_fixture_model", False):
+        return scan_javafx_model(session, title, cancelled)
     platform = adapter()
     rows, source = platform.snapshot(session, title, cancelled)
     if session.inspector_path and title == session.titles[0]:
@@ -748,7 +828,7 @@ def scan(session, title, cancelled):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
                         "Inventory List": "list", "Inventory Table": "table",
                         "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label",
-                        "Geometry canvas": "canvas"}
+                        "Geometry canvas": "canvas", "Preview scale": "slider", "Toggle": "toggle"}
             matches = {}
             tooltips = models.get("tooltips")
             hints = {}
@@ -762,6 +842,8 @@ def scan(session, title, cancelled):
                 name = row["label"]
                 native_role = row["role"].lower()
                 role = "canvas" if name == "Geometry canvas" else ROLES.get(native_role, native_role)
+                if name == "Toggle" and role in ("button", "checkbox"):
+                    role = "toggle"
                 if controls.get(name) == role and isinstance(models.get(name), str):
                     matches.setdefault(name, []).append(row)
                 if (role, name) in hints:
@@ -776,6 +858,41 @@ def scan(session, title, cancelled):
     if not results:
         raise RuntimeError("The accessibility backend returned no fixture components.")
     return results, coverage, rows[0].get("rect"), source
+
+
+def session_windows(session):
+    if getattr(session, "uses_fixture_model", False):
+        session.check()
+        return {title: title for title in session.titles}
+    return adapter().windows(session)
+
+
+def scan_javafx_model(session, title, cancelled):
+    if title not in session.titles:
+        raise RuntimeError("Fixture window is closed, unavailable or ambiguous.")
+    deadline = time.monotonic() + 8
+    while not session.inspector_path.is_file():
+        session.check()
+        if cancelled.wait(0.05):
+            raise InterruptedError("Capture canceled.")
+        if time.monotonic() >= deadline:
+            raise RuntimeError("The JavaFX fixture did not publish its model.")
+    session.check()
+    rows = json.loads(session.inspector_path.read_text(encoding="utf-8"))
+    results, coverage = [], {""}
+    siblings = {"Profiles": 0, "Defaults": 1}
+    for index, row in enumerate(rows):
+        fields = row["fields"]
+        parts = row["tab"].split(" › ")
+        order = [FIXTURE_TABS["javafx"].index(parts[0])] + [siblings[part] for part in parts[1:]]
+        record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
+                               properties={name: property_value(value, "supported", FX_SOURCE)
+                                           for name, value in fields.items()}), "javafx", FX_SOURCE)
+        if fields["visible"]:
+            coverage.add(parts[0])
+            coverage.add(row["tab"])
+        results.append((record, None, len(parts)))
+    return results, coverage, None, FX_SOURCE
 
 
 def pick(results, point):

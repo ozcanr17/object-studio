@@ -350,6 +350,8 @@ def main():
     with tempfile.TemporaryDirectory() as temporary:
         destination = Path(temporary)
         studio = Studio(C.QSettings(str(destination / "settings.ini"), C.QSettings.IniFormat))
+        studio.fixture.addItem("Swing test fixture", "swing")
+        studio.fixture.addItem("AWT test fixture", "awt")
         scaled_layout = "--scaled-layout" in sys.argv
         expected = C.QSize(1180, 620) if scaled_layout else C.QSize(1280, 720)
         studio.resize(expected)
@@ -877,7 +879,7 @@ def main():
                     print("PASS option search and popup · max 10 visible, wheel scroll and last of 64 applied")
                 else:
                     studio.select_key(key(target))
-                    assert "qt_settings_window_lists_combobox_inventory_option_item_ornek_04_long_multi_word" in studio.options.item(3).toolTip()
+                    assert "qt_settings_window_lists_comboboxlist_inventory_option_item_ornek_04_long_multi_word" in studio.options.item(3).toolTip()
                     apply_action(studio, target, "select", value)
                 assert component(studio, name, role, "Lists")["properties"]["selection"]["value"] == [value]
                 apply_action(studio, target, "read")
@@ -1195,7 +1197,7 @@ def main():
             capture_image(studio, evidence, "windows-awt-pixels.png")
             print("PASS AWT Choice, status color transition and rendered circle pixel")
             print("PASS standard Java AWT fixture · native JAB tree path, identity candidates, text and checkbox")
-            if os.environ.get("OBJECT_STUDIO_JAVAFX_LIB"):
+            if os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") == "1":
                 studio.fixture.setCurrentIndex(studio.fixture.findData("javafx"))
                 click(studio.launch)
                 javafx = studio.session

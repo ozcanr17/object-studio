@@ -391,6 +391,15 @@ class ObjectExportTests(unittest.TestCase):
         self.assertEqual(props["option_aliases"]["value"], names)
         self.assertIn(label, props["options"]["value"])
 
+    def test_type_specific_names_update_legacy_defaults_and_keep_manual_names(self):
+        row = observed(dict(window="Settings Window", tab="Lists", label="Inventory Option", role="combobox",
+                            properties={"control_variant": property_value("comboboxlist", "supported")}), "qt", "test")
+        self.assertEqual(row["alias"], "qt_settings_window_lists_comboboxlist_inventory_option")
+        for previous in ("qt_settings_window_lists_combobox_inventory_option", "chosen_name"):
+            catalog, _ = Catalog([dict(row, alias=previous)]).merge([row], "qt", "Settings Window")
+            self.assertEqual(catalog.records[0]["alias"], row["alias"] if previous != "chosen_name" else previous)
+            self.assertEqual(key(catalog.records[0]), key(row))
+
 
 if __name__ == "__main__":
     unittest.main()

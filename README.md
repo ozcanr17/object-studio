@@ -10,7 +10,7 @@ Proje klasöründe `start.bat` dosyasına çift tıklayın. PowerShell’de kar�
 .\start.bat
 ```
 
-Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. İsteğe bağlı Swing fixture’ını yeniden derlemek için JDK 11 ile `playground/java/build.ps1` veya `playground/java/build.sh` çalıştırılır.
+Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. Seçicide Qt ve JavaFX bulunur. Platform paketinde JavaFX çalışma ortamı ve hazır örnek JAR’ı vardır.
 
 1. **Qt örnek uygulaması** seçiliyken **Örneği Aç**’a basın. **Tıklayarak Seç** (Ctrl+1) ile açık örnekteki bir bileşeni kataloğa ekleyin veya var olan kaydını seçin.
 2. Birden çok bileşen için **Canlı Tarama**’ya (Ctrl+2) basıp açık örneğin ana penceresine tıklayın. Sekmeleri, iç içe sekmeleri ve ana pencereden açtığınız ikincil pencereleri gezin. Bileşenler tarama sırasında listeye eklenir. Alt çubukta sayacı izleyin. Ctrl+2 ile taramayı durdurun.
@@ -19,7 +19,7 @@ Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md)
 
 Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
 
-Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlemleri gösterir. **Oku** metni, işaret veya seçim durumunu, liste kapsamını ya da tablo boyutunu günceller. **Seçenekler** sekmesinde arama yapıp eşleşme sayısını görebilirsiniz. **Seç** menüsünde en fazla 10 satır görünür ve diğer seçeneklere kaydırarak ulaşılır. Pencere veya sekmeye sağ tıklayıp **Yeniden Adlandır** ile katalog adını düzenleyebilirsiniz.
+Qt ve JavaFX örneklerinde sağ panel seçili bileşenin geçerli işlemlerini gösterir. **Oku** gözlemi yeniler. **Seçenekler** sekmesinde arama yapabilirsiniz. **Seç** menüsünde en fazla 10 satır görünür. Sayı alanında **Artır**, **Azalt** veya **Değer Ata** kullanılabilir. JavaFX örneğinde **Canlı Tarama** kendi modelinden doğrudan başlar.
 
 **Ayarlar → Dil** ile Türkçe ve İngilizce arasında geçin. Tercih sonraki açılış için saklanır. Örneğin özgün etiketleri ve değerleri kendi dilinde kalır. Aynı menüde yazı tipi, ağırlık, boyut ve vurgu süresi ayarlanır.
 
@@ -28,6 +28,8 @@ Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanında
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
 ## Bir değişikliği doğrulayın
+
+Örnekte **Name** alanını değiştirin, ardından **Apply** düğmesine basın. **Name → Uygulamayı Doğrula** ile 1–120 saniye seçin. Araç, örneğin uyguladığı değeri gösterir veya eşleşme zamanında görülmezse zaman aşımını bildirir.
 
 **İşlem Geçmişi → Karşılaştırma** sekmesinde **Referans Al** ile mevcut kataloğu dondurun veya **Referans Aç…** ile daha önce dışa aktardığınız kataloğu açın. Örnekteki işlemi yapıp yeni durumu tekrar okuyun, ardından **Karşılaştır**’a basın. Önceki ve sonraki değerleri bir sonuç satırından inceleyebilir, kanıtı JSON olarak kopyalayabilirsiniz. Karşılaştırma tüm katalog üzerinde çalışır. Son katalogda bulunmayan bir kayıt keşif kapsamı değiştiğinde de görülebilir.
 
@@ -51,7 +53,7 @@ Tür filtresinde **Açılır liste** normal açılır denetimi, **Kaydırılabil
 
 ## Inspector işlemleri nasıl çalışır?
 
-Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır. **Mode → Seçenekler** altında arama yapıp sonuçları **Listeyi Kopyala** ile alın. Örnekte Apply’a basıp **Status → Oku** ile yeni değeri ve rengi kontrol edin. **Color canvas** iki pikseli örneğin çizim tamponundan ölçer. Okunabilen alanlar denetimin erişilebilirlik bağlamına bağlıdır. Özel çizimler ve sağlayıcının sunmadığı renkler erişilebilirlik gözleminden çıkarılmaz.
+Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratuvarı varsayılan olarak **Sentetik · JavaFX örnek modeli** kaynağını gösterir. Değişiklikten önce Inspector tekil eşleşmeyi doğrular ve isteği geçici yerel oturumla kendi örneğine gönderir. Sonucu ayrı bir okumayla günceller.
 
 Projeye ait Qt ve Swing testlerinde Python 2.7/Jython istemcisi `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Kopyalanan metin betiğe döner ve oradan hedef alana gönderilebilir. Görünürlük, ekrandaki sınırlar ve varsa sağlayıcının bildirdiği renkler ekran görüntüsü almadan doğrulanabilir. Özel çizim ve piksel doğrulaması sağlayıcının sunduğu veriye bağlıdır. [Mimari](docs/architecture.md) · [Çevrimdışı test ve kapsam](docs/offline_ai_handoff.md)
 
@@ -69,8 +71,8 @@ Dosyanın çalıştırma izni bulunmuyorsa `bash start.sh` aynı uygulamayı aç
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m tests.windows_gui --objects-evidence
+.\.venv\Scripts\python.exe -m tests.sample_smoke qt javafx
 ```
 
-Windows GUI testi etkileşimli masaüstü ve Swing ile AWT örneklerini içeren derlenmiş Java JAR’ı gerektirir. Yalnız proje fixture’larını başlatır ve ekran görüntülerini yerel `.evidence/` klasörüne alır. Canlı erişim kanıtı ve platform durumları [handoff belgesinde](docs/handoff.md), mimari [architecture.md](docs/architecture.md) dosyasındadır.
+Kısa GUI testi etkileşimli masaüstünde ve hazır JavaFX çalışma ortamıyla çalışır. Ekran görüntüsü için `--evidence .evidence/samples` ekleyin. Canlı erişim kanıtı ve platform durumları [handoff belgesinde](docs/handoff.md), mimari [architecture.md](docs/architecture.md) dosyasındadır.
 

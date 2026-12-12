@@ -45,6 +45,7 @@ ALIAS_HINT = "Python adını ayrıntılarda düzenlemek için çift tıklayın v
 ACTION_TITLES = {
     "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
     "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
+    "increment": "Artır", "decrement": "Azalt", "verify": "Uygulamayı Doğrula",
 }
 ASSETS = Path(__file__).with_name("assets")
 
@@ -426,7 +427,6 @@ class ScanJob(C.QRunnable):
 
     def run(self):
         try:
-            platform = capture.adapter()
             if self.action:
                 record, action, value = self.action
                 if action == "highlight":
@@ -436,11 +436,11 @@ class ScanJob(C.QRunnable):
                     result = None
                 else:
                     result = capture.perform_action(self.session, record, action, value, self.cancelled)
-                if action in ("read", "highlight"):
+                if action in ("read", "highlight", "verify"):
                     self.signals.done.emit(self, [(self.title, result)])
                     return
                 self.applied = True
-            titles = [self.title] if self.title else list(platform.windows(self.session))
+            titles = [self.title] if self.title else list(capture.session_windows(self.session))
             if self.live_scope is not None:
                 titles = [title for title in self.live_scope if title in titles]
             snapshots = []
@@ -448,7 +448,7 @@ class ScanJob(C.QRunnable):
                 try:
                     snapshot = capture.scan(self.session, title, self.cancelled)
                 except (RuntimeError, OSError):
-                    if self.live_scope is None or self.cancelled.is_set() or title in platform.windows(self.session):
+                    if self.live_scope is None or self.cancelled.is_set() or title in capture.session_windows(self.session):
                         raise
                 else:
                     snapshots.append((title, snapshot))
@@ -644,7 +644,7 @@ class Studio(W.QMainWindow):
         capture_bar = W.QHBoxLayout()
         self.fixture = W.QComboBox()
         self.fixture.setAccessibleName(tr_text("Örnek uygulama"))
-        kinds = ["qt", "swing", "awt", "javafx"] + (["gtk"] if sys.platform.startswith("linux") else [])
+        kinds = ["qt", "javafx"]
         for kind in kinds:
             self.fixture.addItem(tr_text(TITLES[kind]), kind)
         self.fixture.setToolTip(tr_text("Bileşenlerini görmek istediğiniz yerel örnek uygulamayı seçin."))
@@ -1182,7 +1182,8 @@ class Studio(W.QMainWindow):
                                            control_height=max(17, font_px + 3),
                                            button_height=max(17, font_px + 2))))
         for action, tool in self.action_tools.items():
-            tool.setIcon(material_icon(action, theme["text"]))
+            icon = {"verify": "check", "increment": "value", "decrement": "value"}.get(action, action)
+            tool.setIcon(material_icon(icon, theme["text"]))
         self.action_header.arrange()
         self.copy_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "copy.svg", theme["text"]))
         self.apply_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "confirm.svg", theme["accent"]))
@@ -1489,10 +1490,11 @@ class Studio(W.QMainWindow):
         busy = self.job is not None or self.pick_armed
         session = self.session is not None
         editing = not self.live
+        model_only = session and self.session.uses_fixture_model
         self.status_activity.setCurrentIndex(int(self.job is not None))
         self.fixture.setEnabled(not busy and editing)
         self.launch.setEnabled(not busy and editing)
-        self.pick_button.setEnabled(session and not busy and editing)
+        self.pick_button.setEnabled(session and not model_only and not busy and editing)
         self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
         self.live_button.setText(tr_text("Taramayı Durdur") if self.live else
                                  tr_text("Seçimi İptal Et") if self.pick_armed else tr_text("Canlı Tarama"))
@@ -1506,7 +1508,7 @@ class Studio(W.QMainWindow):
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
-        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
+        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session and not model_only
                                           and self.session.process.poll() is None
                                           and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
@@ -1544,7 +1546,8 @@ class Studio(W.QMainWindow):
         if selected:
             text += tr_text("  ·  {} seçili").format(selected)
         if self.session:
-            known = {record["tab"] for record in self.catalog.records if record["fixture"] == self.session.kind}
+            known = {record["tab"].split(" › ", 1)[0] for record in self.catalog.records
+                     if record["fixture"] == self.session.kind}
             unseen = [section for section in FIXTURE_TABS[self.session.kind] if section not in known]
             if unseen and self.table.rowCount():
                 text += tr_text("  ·  {} sekme henüz taranmadı").format(len(unseen))
@@ -1564,6 +1567,8 @@ class Studio(W.QMainWindow):
                 self.session = None
                 self.active_title = None
             self.session = capture.FixtureSession(self.fixture.currentData())
+            session = self.session
+            C.QTimer.singleShot(1800, lambda: self.check_fixture_startup(session))
             self.active_title = self.session.titles[0]
             self.source = "Tarama bekleniyor"
             self.open_tabs.clear()
@@ -1572,6 +1577,14 @@ class Studio(W.QMainWindow):
         except (RuntimeError, OSError) as error:
             self.report(str(error))
         self.controls()
+
+    def check_fixture_startup(self, session):
+        if session is not self.session:
+            return
+        try:
+            session.check()
+        except RuntimeError as error:
+            self.report(str(error))
 
     def fixture_changed(self):
         if self.session is not None:
@@ -1663,9 +1676,12 @@ class Studio(W.QMainWindow):
                     action = job.action[1]
                     if action != "navigate":
                         self.select_key(key(job.action[0]))
-                    if action == "read":
+                    if action in ("read", "verify"):
                         actual = next((item for item in catalog.records if key(item) == key(job.action[0])), None)
-                        feedback = self.read_feedback(actual)
+                        if action == "verify" and actual:
+                            feedback = tr_text("Uygulanan değer doğrulandı · ") + str(actual["properties"]["applied_value"]["value"])
+                        else:
+                            feedback = self.read_feedback(actual)
                     elif action == "navigate":
                         feedback = tr_text("Sekme açıldı · ") + job.action[2]
                     else:
@@ -1699,7 +1715,7 @@ class Studio(W.QMainWindow):
             self.controls()
 
     def arm_pick(self, *, for_live=False):
-        if not self.session or self.job or self.live or self.pick_armed:
+        if not self.session or self.session.uses_fixture_model or self.job or self.live or self.pick_armed:
             return
         try:
             platform = capture.adapter()
@@ -1756,7 +1772,10 @@ class Studio(W.QMainWindow):
         elif self.live:
             self.stop_live()
         elif self.session and not self.job:
-            self.arm_pick(for_live=True)
+            if self.session.uses_fixture_model:
+                self.begin_live()
+            else:
+                self.arm_pick(for_live=True)
 
     def begin_live(self):
         self.live = True
@@ -1936,7 +1955,7 @@ class Studio(W.QMainWindow):
         rename = menu.addAction(tr_text("Yeniden Adlandır…"))
         rename.setEnabled(not (self.job or self.live or self.pick_armed))
         navigate = None
-        if scope[2] and self.session and scope[0] == self.session.kind:
+        if scope[2] and self.session and self.session.action_path and scope[0] == self.session.kind:
             navigate = menu.addAction(material_icon("navigate", (DARK if self.dark else LIGHT)["text"]), tr_text("Sekmeyi Aç"))
             navigate.setEnabled(rename.isEnabled())
         decision = menu.exec_(self.navigation.viewport().mapToGlobal(position))
@@ -2363,7 +2382,14 @@ class Studio(W.QMainWindow):
                 self.action_choice.setCurrentText(selected[0] if isinstance(selected, list) else str(selected))
             self.action_button.setText(tr_text("Seçimi Uygula"))
     def choose_action(self, action):
-        if action in ("text", "value"):
+        if action == "verify" and self.active_record:
+            value, accepted = self.prompt_text(tr_text("Uygulamayı Doğrula"), tr_text("Bekleme süresi (saniye, 1–120)"), "5")
+            if accepted:
+                if re.fullmatch(r"[0-9]{1,3}", value) and 1 <= int(value) <= 120:
+                    self.start_action(self.active_record, action, value)
+                else:
+                    self.report(tr_text("Doğrulama için 1–120 saniye seçin."))
+        elif action in ("text", "value"):
             self.action_panel.show()
             self.action_text.setFocus()
             self.action_text.selectAll()
@@ -2393,13 +2419,14 @@ class Studio(W.QMainWindow):
     def start_action(self, record, action, value):
         if not self.session or self.job or self.live or self.pick_armed:
             return
-        if action != "read":
+        if action not in ("read", "verify"):
             self.clear_export()
-        title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action == "read" else None
+        title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action in ("read", "verify") else None
         self.job = ScanJob(self.session, title, (record, action, value))
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
-        self.show_action_feedback(tr_text("Değer okunuyor…") if action == "read" else tr_text("İşlem uygulanıyor…"))
+        self.show_action_feedback(tr_text({"read": "Değer okunuyor…", "verify": "Uygulanan değer bekleniyor…"}
+                                          .get(action, "İşlem uygulanıyor…")))
         self.controls()
         C.QThreadPool.globalInstance().start(self.job)
 
