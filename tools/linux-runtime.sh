@@ -48,6 +48,8 @@ studio_needs_private_session() {
         if [[ -S "$bus_path" ]]; then
             owner=$(stat -c '%u' -- "$bus_path") || return 0
             [[ "$owner" == "$EUID" ]] || return 0
+        elif [[ -n "${DISPLAY:-}" ]]; then
+            return 0
         fi
     fi
     [[ -n "${DISPLAY:-}" && -z "${DBUS_SESSION_BUS_ADDRESS:-}" && ! -S "${XDG_RUNTIME_DIR:-/run/user/$EUID}/bus" ]]

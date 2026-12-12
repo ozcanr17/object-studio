@@ -102,7 +102,7 @@ Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı s
 
 ### Root veya farklı bir kullanıcıyla açılış
 
-X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Örneği aynı UID ile `bash open-qt.sh` veya `bash open-javafx.sh` ile açın. Teşhis, kullanıcı adını ve UID değerini gösterir. Başlatıcı, başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında geçici bir oturum açar.
+X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Örneği aynı UID ile `bash open-qt.sh` veya `bash open-javafx.sh` ile açın. Teşhis, kullanıcı adını ve UID değerini gösterir. Başlatıcı başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında, ya da belirtilen D-Bus soketi artık bulunmadığında geçici bir oturum açar.
 
 Bu yol geçerli `DISPLAY` ve X11 oturumunun yetkilendirmesini kullanır. Oturum değişikliği bunları temizliyorsa yetkili X11 terminalinden başlatın veya hedef kullanıcının kendi grafik oturumunu açın. Wayland’da kullanıcı değiştirildiğinde hedef kullanıcının kendi grafik oturumu gerekir. Ayrı oturum için `dbus-run-session`, `gdbus` ve `at-spi2-core` bulunmalıdır.
 
