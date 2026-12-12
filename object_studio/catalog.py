@@ -72,7 +72,7 @@ def generic_label(label):
 
 def naming_label(label, properties, fixture_key=""):
     caption = properties.get("caption", {}).get("value")
-    return caption or label or fixture_key
+    return caption or (fixture_key if not label.strip() or generic_label(label) else label) or label
 
 
 def option_names(record):
@@ -156,8 +156,24 @@ def display_tab(record):
 
 
 def default_alias(record):
+    if record["role"] == "window":
+        title = record["label"]
+        if "window" in record.get("scope_names", {}):
+            suffix = title.partition(" · ")[2]
+            title = " ".join(filter(None, (scope_title(record), suffix)))
+        name = snake_case(title)
+        return name if valid_alias(name) else "window_" + name
     label = record.get("display_label") if not record["label"].strip() else None
     label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
+    if not label.strip() or generic_label(label):
+        native = record.get("observation", {}).get("provider_properties", {})
+        for field in ("AutomationElementIdentifiers.AutomationIdProperty", "accessible_id"):
+            identity = native.get(field, {})
+            value = identity.get("value")
+            if (identity.get("status") == "supported" and isinstance(value, str)
+                    and re.search(r"[A-Za-z]", value) and not generic_label(value)):
+                label = value
+                break
     tab = display_tab(record)
     if record["role"] == "tabitem" and tab:
         tab, _, label = tab.rpartition(" › ")
@@ -185,6 +201,12 @@ def suggest_missing_names(record, records, role_name):
         candidates.extend(candidate.get("value") for candidate in record.get("identity_candidates", [])
                           if candidate.get("field") in ("AutomationId", "accessible_id",
                                                         "AutomationElementIdentifiers.AutomationIdProperty"))
+        candidates.extend(reversed(record["locator"].get("ancestor_names", [])))
+        known = {record["window"], record["panel"]}
+        known.update(record["tab"].split(" › "))
+        candidates.extend(ancestor.get("label") for ancestor in reversed(record.get("observation", {}).get("ancestors", []))
+                          if ancestor.get("role", "").lower() in ("group", "grouping", "panel", "pane", "section")
+                          and ancestor.get("label") not in known)
         label = next((value for value in candidates if isinstance(value, str)
                       and re.search(r"[^\W\d_]", value) and not generic_label(value)), "")
         if not label:
@@ -198,8 +220,11 @@ def suggest_missing_names(record, records, role_name):
                 index += 1
     alias = record["alias"]
     if not valid_alias(alias):
-        stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                          record["panel"], display_role(record), label)
+        if record["role"] in ("window", "tabitem"):
+            stem = default_alias(record)
+        else:
+            stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+                              record["panel"], display_role(record), label)
         alias = stem
         taken = {other["alias"] for other in records}
         index = 2

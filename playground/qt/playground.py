@@ -10,6 +10,8 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 
 TABS = ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics")
 OPTIONS = ["Örnek {:02d} · Long multi word inventory option".format(i) for i in range(1, 65)]
+FIXTURE_VERSION = "1.0.0"
+NUMBER_MIN, NUMBER_MAX = 10, 100
 
 
 def tag(widget, title):
@@ -72,7 +74,7 @@ class Playground(W.QWidget):
         self.setWindowTitle("Settings Window · Qt")
         self.resize(638, 535)
         self.inspector_path = os.environ.get("OBJECT_STUDIO_FIXTURE_DATA")
-        self.inspector_data = {}
+        self.inspector_data = {"app_version": FIXTURE_VERSION}
         self.outline = None
         self.outline_timer = C.QTimer(self, singleShot=True)
         self.outline_timer.timeout.connect(self.hide_outline)
@@ -109,7 +111,7 @@ class Playground(W.QWidget):
         self.enabled = self.field(general, "Enabled", W.QCheckBox())
         self.standard = W.QRadioButton("Standard")
         self.extended = W.QRadioButton("Extended")
-        self.toggle = W.QPushButton("Toggle")
+        self.toggle = tag(W.QPushButton(), "Toggle")
         self.toggle.setCheckable(True)
         self.toggle.toggled.connect(self.describe_switch)
         for widget in (self.standard, self.extended, self.toggle):
@@ -171,9 +173,11 @@ class Playground(W.QWidget):
 
         validation = self.forms["Validation"]
         self.number = self.field(validation, "Numeric Value", W.QLineEdit())
+        self.number_palette = G.QPalette(self.number.palette())
+        self.applied_number = None
         caption = validation.labelForField(self.number)
         add_tooltip(caption, "Number used by this validation example.")
-        add_tooltip(self.number, "Enter 1–9 digits (0–9). Signs and spaces are rejected.")
+        add_tooltip(self.number, "Enter 1–9 digits (0–9). Accepted range: 10–100.")
         self.inspector_data["tooltips"] = [
             ["label", caption.text(), caption.toolTip()],
             ["textbox", self.number.accessibleName(), self.number.toolTip()],
@@ -181,13 +185,14 @@ class Playground(W.QWidget):
         self.field(validation, "Disabled Field", W.QLineEdit("Disabled example")).setEnabled(False)
         self.field(validation, "Read-only Field", W.QLineEdit("Read-only example")).setReadOnly(True)
         validation.addRow("Reference Note", tag(W.QLineEdit(), "Field"))
-        self.validity = tag(W.QLineEdit(), "Validation Status")
-        self.validity.setReadOnly(True)
+        self.validity = tag(W.QLabel(), "Validation Status")
         validation.addRow(self.validity)
         self.button(validation, "Apply", self.validate_number)
         self.button(validation, "Reset", self.reset)
+        self.number.textChanged.connect(self.refresh_number)
 
         self.dynamic = None
+        self.tabs.currentChanged.connect(self.hide_outline)
         self.tabs.currentChanged.connect(self.tab_changed)
         graphics = self.forms["Graphics"]
         self.canvas = Geometry()
@@ -212,19 +217,36 @@ class Playground(W.QWidget):
         except OSError:
             return
         try:
-            title, panel, label, role, action, value, token = [
-                base64.b64decode(field, validate=True).decode("utf-8") for field in data.splitlines()]
+            fields = [base64.b64decode(field, validate=True).decode("utf-8") for field in data.splitlines()]
+            if len(fields) not in (7, 8):
+                return
+            title, panel, label, role, action, value, token = fields[:7]
+            tab = fields[7] if len(fields) == 8 else None
         except (ValueError, UnicodeError):
             return
         if not re.fullmatch("[a-f0-9]{32}", token):
             return
-        result = self.apply_inspector_action(title, panel, label, role, action, value)
+        result = self.apply_inspector_action(title, panel, label, role, action, value, tab=tab)
         reply = C.QSaveFile(str(self.action_path.with_name(token + ".reply")))
         if reply.open(C.QIODevice.WriteOnly):
             reply.write(b"ok" if result else b"rejected")
             reply.commit()
 
-    def apply_inspector_action(self, title, panel, label, role, action, value):
+    def widget_tab(self, widget):
+        """Read the tab path from the widget's actual parent pages."""
+        path = []
+        parent = widget.parentWidget()
+        while parent is not None:
+            if isinstance(parent, W.QTabWidget):
+                for index in range(parent.count()):
+                    page = parent.widget(index)
+                    if page is widget or page.isAncestorOf(widget):
+                        path.append(parent.tabText(index))
+                        break
+            parent = parent.parentWidget()
+        return " › ".join(reversed(path))
+
+    def apply_inspector_action(self, title, panel, label, role, action, value, *, tab=None):
         kinds = {
             ("text", "textbox"): (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit),
             ("clear", "textbox"): (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit),
@@ -235,7 +257,11 @@ class Playground(W.QWidget):
             ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit, ("value", "slider"): W.QSlider,
             ("increment", "spinbox"): W.QSpinBox, ("decrement", "spinbox"): W.QSpinBox,
         }
+        if action == "reveal":
+            self.hide_outline()
         if action in ("navigate", "reveal") and role == "tabitem" and title == self.windowTitle() and self.isVisible():
+            if tab is not None and tab != label:
+                return False
             parts = label.split(" › ")
             tabs = self.tabs
             for part in parts:
@@ -260,6 +286,8 @@ class Playground(W.QWidget):
                     "slider": W.QSlider, "spinbox": W.QSpinBox, "date": W.QDateEdit,
                     "label": W.QLabel, "canvas": Geometry}.get(role)
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
+        if action == "reveal" and role == "window" and len(windows) == 1 and label == title:
+            return self.show_outline(windows[0], windows[0], windows[0].rect(), value)
         if not kind or len(windows) != 1:
             return False
         window = windows[0]
@@ -268,6 +296,12 @@ class Playground(W.QWidget):
             if (not isinstance(widget, kind) or widget.window() is not window or not widget.isVisible()
                     or (action != "reveal" and not widget.isEnabled()) or (widget.accessibleName() or
                     (widget.text() if isinstance(widget, (W.QAbstractButton, W.QLabel)) else "")) != label):
+                continue
+            if tab is not None and self.widget_tab(widget) != tab:
+                continue
+            if (role == "button" and (isinstance(widget, (W.QRadioButton, W.QCheckBox)) or widget.isCheckable())
+                    or role == "toggle" and not widget.isCheckable()
+                    or role == "textbox" and isinstance(widget.parentWidget(), W.QAbstractSpinBox)):
                 continue
             parent = widget.parentWidget()
             while panel and parent is not None and parent.accessibleName() != panel:
@@ -379,8 +413,16 @@ class Playground(W.QWidget):
         self.publish_inspector_data()
 
     def describe_switch(self):
+        active = self.toggle.isChecked()
+        title, foreground, background = (("Active", "#ffffff", "#16734e") if active
+                                         else ("Inactive", "#d1d7dd", "#515964"))
+        self.toggle.setText(title)
+        self.toggle.setMinimumWidth(92)
+        self.toggle.setStyleSheet("color:{}; background-color:{}; border:1px solid {}; border-radius:3px;"
+                                  .format(foreground, background, background))
         if self.inspector_path:
-            self.inspector_data["Toggle"] = "os-switch:" + json.dumps(self.toggle.isChecked())
+            self.inspector_data["Toggle"] = "os-switch:" + json.dumps({
+                "selected": active, "display_text": title, "foreground": foreground, "background": background})
             self.publish_inspector_data()
 
     def describe_canvas(self):
@@ -432,9 +474,35 @@ class Playground(W.QWidget):
 
     def validate_number(self):
         value = self.number.text()
-        valid = 1 <= len(value) <= 9 and all("0" <= character <= "9" for character in value)
-        self.number.setStyleSheet("" if valid else "color:#bc252f; border:2px solid #bc252f;")
-        self.validity.setText("Valid" if valid else "Invalid · enter 1–9 digits")
+        if self.valid_number(value):
+            self.applied_number = value
+        self.refresh_number()
+
+    @staticmethod
+    def valid_number(value):
+        return bool(re.fullmatch(r"[0-9]{1,9}", value)) and NUMBER_MIN <= int(value) <= NUMBER_MAX
+
+    def refresh_number(self):
+        value = self.number.text()
+        if not self.valid_number(value):
+            state, status, foreground, border = "invalid", "Invalid · enter 10–100", "#bc252f", "#bc252f"
+        elif value == self.applied_number:
+            state, status = "applied", "Applied: " + value
+            foreground = self.number_palette.color(G.QPalette.Text).name()
+            border = self.number_palette.color(G.QPalette.Mid).name()
+        else:
+            state, status, foreground, border = "valid", "Valid · awaiting Apply", "#16734e", "#16734e"
+        self.number.setStyleSheet("color:{}; border:2px solid {};".format(foreground, border))
+        self.validity.setText(status)
+        if self.inspector_path:
+            data = {"value": value, "validation_state": state, "minimum": NUMBER_MIN, "maximum": NUMBER_MAX,
+                    "foreground": foreground, "border": border,
+                    "apply_confirmation": "confirmed" if state == "applied" else "pending"}
+            if self.applied_number is not None:
+                data["applied_value"] = self.applied_number
+            self.inspector_data["Numeric Value"] = "os-validation:" + json.dumps(data)
+            self.inspector_data["Validation Status"] = "os-label:" + json.dumps({"value": status})
+            self.publish_inspector_data()
 
     def apply_appearance(self):
         foreground, background = [
@@ -464,6 +532,7 @@ class Playground(W.QWidget):
         self.toggle_dynamic()
         self.button(form, "Remove / Recreate", self.toggle_dynamic)
         nested = tag(W.QTabWidget(), "Advanced sections")
+        nested.currentChanged.connect(self.hide_outline)
         for title in ("Profiles", "Defaults"):
             page = tag(W.QWidget(), title)
             page.setAccessibleDescription("os-tab-scope:Advanced › " + title)
@@ -555,7 +624,7 @@ def self_test(fixture):
     fixture.reset()
     assert fixture.dynamic is None and not fixture.secondary.isVisible() and not fixture.canvas.alternate
     assert fixture.enabled.isChecked() and fixture.standard.isChecked() and not fixture.toggle.isChecked()
-    assert fixture.name.text() == "Sample" and fixture.validity.text() == "Valid"
+    assert fixture.name.text() == "Sample" and fixture.validity.text() == "Applied: 12"
     assert fixture.apply_inspector_action(fixture.windowTitle(), "", "Advanced › Defaults", "tabitem", "reveal", "120")
     assert fixture.outline.isVisible()
     QTest.qWait(180)

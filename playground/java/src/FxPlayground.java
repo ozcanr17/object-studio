@@ -19,11 +19,17 @@ import javafx.util.Duration;
 
 public class FxPlayground extends Application {
     private static final String TITLE = "Settings Window \u00b7 JavaFX";
+    private static final String VERSION = "1.0.0";
+    private static final int NUMBER_MIN = 10;
+    private static final int NUMBER_MAX = 100;
     private final TabPane tabs = new TabPane();
     private final TabPane nested = new TabPane();
     private final List<Entry> controls = new ArrayList<>();
     private TextField draft;
     private TextField status;
+    private TextField number;
+    private Label validationStatus;
+    private String appliedNumber = "12";
     private String applied;
     private boolean saving;
     private Timeline polling;
@@ -56,6 +62,8 @@ public class FxPlayground extends Application {
         overlay.getChildren().add(outline);
         outlineTimer = new PauseTransition();
         outlineTimer.setOnFinished(event -> outline.setVisible(false));
+        tabs.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) -> outline.setVisible(false));
+        nested.getSelectionModel().selectedItemProperty().addListener((observable, previous, selected) -> outline.setVisible(false));
         Scene scene = new Scene(new StackPane(layout, overlay), 870, 620);
         java.net.URL style = getClass().getResource("/inventory.css");
         if (style != null) scene.getStylesheets().add(style.toExternalForm());
@@ -95,6 +103,9 @@ public class FxPlayground extends Application {
         extended.setToggleGroup(group);
         standard.setSelected(true);
         ToggleButton toggle = add(tab, "toggle", "Live preview", new ToggleButton("Live preview"));
+        toggle.setMinWidth(92);
+        toggle.selectedProperty().addListener((observable, oldState, newState) -> paintSwitch(toggle));
+        paintSwitch(toggle);
         form.addRow(2, new Label("Display"), new HBox(14, enabled, standard, extended, toggle));
         Slider slider = add(tab, "slider", "Preview scale", new Slider(50, 150, 100));
         slider.setShowTickLabels(true);
@@ -169,10 +180,10 @@ public class FxPlayground extends Application {
 
     private Node validation() {
         GridPane form = form();
-        TextField number = add("Validation", "textbox", "Numeric Value", new TextField("12"));
+        number = add("Validation", "textbox", "Numeric Value", new TextField("12"));
         Label label = caption("Numeric Value", number);
         label.setTooltip(new Tooltip("Number chosen for this validation sample."));
-        number.setTooltip(new Tooltip("Enter 1 to 9 digits (0 to 9)."));
+        number.setTooltip(new Tooltip("Enter 1 to 9 digits (0 to 9). Accepted range: 10–100."));
         number.setAccessibleHelp("os-tooltip:" + number.getTooltip().getText());
         form.addRow(0, label, number);
         TextField readOnly = add("Validation", "textbox", "Reference", new TextField("Read-only example"));
@@ -181,7 +192,46 @@ public class FxPlayground extends Application {
         TextField disabled = add("Validation", "textbox", "Disabled Field", new TextField("Unavailable for edits"));
         disabled.setDisable(true);
         form.addRow(2, caption("Disabled Field", disabled), disabled);
+        validationStatus = add("Validation", "label", "Validation Status", new Label());
+        Button apply = add("Validation", "button", "Apply", new Button("Apply"));
+        apply.setOnAction(event -> {
+            if (validNumber()) appliedNumber = number.getText();
+            paintNumber();
+        });
+        number.textProperty().addListener((observable, before, after) -> paintNumber());
+        form.addRow(3, validationStatus, apply);
+        paintNumber();
         return form;
+    }
+
+    private static void paintSwitch(ToggleButton toggle) {
+        boolean active = toggle.isSelected();
+        String background = active ? "#16734e" : "#515964";
+        String foreground = active ? "#ffffff" : "#d1d7dd";
+        toggle.setText(active ? "Active" : "Inactive");
+        toggle.setStyle("-fx-background-color:" + background + "; -fx-text-fill:" + foreground + ";");
+        toggle.getProperties().put("background", background);
+        toggle.getProperties().put("foreground", foreground);
+    }
+
+    private boolean validNumber() {
+        String value = number.getText();
+        if (!value.matches("[0-9]{1,9}")) return false;
+        int parsed = Integer.parseInt(value);
+        return NUMBER_MIN <= parsed && parsed <= NUMBER_MAX;
+    }
+
+    private void paintNumber() {
+        boolean valid = validNumber();
+        boolean saved = valid && number.getText().equals(appliedNumber);
+        String foreground = !valid ? "#fc5a4e" : saved ? "#ffffff" : "#72d6a7";
+        String border = !valid ? "#fc5a4e" : saved ? "#52616e" : "#72d6a7";
+        number.setStyle("-fx-text-fill:" + foreground + "; -fx-border-color:" + border + "; -fx-border-width:2;");
+        number.getProperties().put("foreground", foreground);
+        number.getProperties().put("border", border);
+        number.getProperties().put("validation_state", !valid ? "invalid" : saved ? "applied" : "valid");
+        validationStatus.setText(!valid ? "Invalid · enter 10–100" :
+                saved ? "Applied: " + appliedNumber : "Valid · awaiting Apply");
     }
 
     private Node advanced() {
@@ -243,6 +293,12 @@ public class FxPlayground extends Application {
         Control node = entry.control;
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("visible", entry.tab.equals(currentTab()));
+        if (entry.tab.equals(currentTab())) {
+            Bounds bounds = node.localToScreen(node.getBoundsInLocal());
+            if (bounds != null && bounds.getWidth() > 0 && bounds.getHeight() > 0) {
+                data.put("bounds", Arrays.asList(bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()));
+            }
+        }
         data.put("enabled", !node.isDisabled());
         if (node.getTooltip() != null) data.put("tooltip", node.getTooltip().getText());
         Label label = (Label) node.getProperties().get("caption");
@@ -255,6 +311,16 @@ public class FxPlayground extends Application {
             data.put("value", field.getText());
             data.put("read_only", !field.isEditable());
         }
+        if (node instanceof Label) data.put("value", ((Label) node).getText());
+        if (node == number) {
+            data.put("minimum", NUMBER_MIN);
+            data.put("maximum", NUMBER_MAX);
+            data.put("applied_value", appliedNumber);
+            data.put("apply_confirmation", number.getText().equals(appliedNumber) ? "confirmed" : "pending");
+        }
+        for (String field : Arrays.asList("foreground", "background", "border", "validation_state")) {
+            if (node.getProperties().containsKey(field)) data.put(field, node.getProperties().get(field));
+        }
         if (node == draft) {
             if (applied != null) data.put("applied_value", applied);
             data.put("apply_confirmation", saving ? "pending" : applied == null ? "unconfirmed" :
@@ -262,6 +328,7 @@ public class FxPlayground extends Application {
         }
         if (node instanceof CheckBox) data.put("selected", ((CheckBox) node).isSelected());
         if (node instanceof ToggleButton) data.put("selected", ((ToggleButton) node).isSelected());
+        if ("toggle".equals(entry.role)) data.put("display_text", ((ToggleButton) node).getText());
         if (node instanceof Slider) {
             Slider slider = (Slider) node;
             data.put("value", slider.getValue());
@@ -320,6 +387,13 @@ public class FxPlayground extends Application {
 
     private void publish() {
         List<Map<String, Object>> records = new ArrayList<>();
+        Map<String, Object> window = new LinkedHashMap<>();
+        Map<String, Object> windowFields = new LinkedHashMap<>();
+        window.put("role", "window");
+        window.put("fields", windowFields);
+        windowFields.put("bounds", Arrays.asList(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()));
+        windowFields.put("app_version", VERSION);
+        records.add(window);
         addTabState(records, tabs, "", true);
         addTabState(records, nested, "Advanced \u203a ", currentTab().startsWith("Advanced \u203a "));
         for (Entry entry : controls) {
@@ -360,13 +434,13 @@ public class FxPlayground extends Application {
         try {
             List<String> lines = Files.readAllLines(actions, StandardCharsets.US_ASCII);
             Files.delete(actions);
-            if (lines.size() != 7) return;
+            if (lines.size() != 7 && lines.size() != 8) return;
             String[] fields = lines.stream().map(line -> new String(Base64.getDecoder().decode(line), StandardCharsets.UTF_8))
                     .toArray(String[]::new);
             String token = fields[6];
             if (!token.matches("[a-f0-9]{32}")) return;
             boolean done = TITLE.equals(fields[0]) && fields[1].isEmpty()
-                    && execute(fields[2], fields[3], fields[4], fields[5]);
+                    && execute(fields[2], fields[3], fields[4], fields[5], fields.length == 8 ? fields[7] : null);
             publish();
             write(actions.resolveSibling(token + ".reply"), done ? "ok" : "rejected");
         } catch (IOException | IllegalArgumentException ignored) {
@@ -375,8 +449,13 @@ public class FxPlayground extends Application {
     }
 
     @SuppressWarnings("unchecked")
-    private boolean execute(String label, String role, String action, String value) {
+    private boolean execute(String label, String role, String action, String value, String tab) {
+        if ("reveal".equals(action)) outline.setVisible(false);
+        if ("reveal".equals(action) && "window".equals(role) && TITLE.equals(label)) {
+            return showOutline(stage.getScene().getRoot(), value);
+        }
         if (("navigate".equals(action) || "reveal".equals(action)) && "tabitem".equals(role)) {
+            if (tab != null && !tab.equals(label)) return false;
             String[] path = label.split(" \u203a ");
             if (path.length == 2 && (!"Advanced".equals(path[0]) || !selectTab(nested, path[1]))) return false;
             if (path.length > 2 || !selectTab(tabs, path[0])) return false;
@@ -389,8 +468,10 @@ public class FxPlayground extends Application {
             return headers.size() == 1 && showOutline(headers.iterator().next(), value);
         }
         Entry entry = null;
+        String activeTab = currentTab();
+        if (tab != null && !tab.equals(activeTab)) return false;
         for (Entry candidate : controls) {
-            if (candidate.role.equals(role) && candidate.label.equals(label) && candidate.tab.equals(currentTab())) {
+            if (candidate.role.equals(role) && candidate.label.equals(label) && candidate.tab.equals(activeTab)) {
                 if (entry != null) return false;
                 entry = candidate;
             }

@@ -557,7 +557,7 @@ def main():
             capture_image(studio, evidence, "windows-compact-color-families.png")
             with patch.object(studio, "prompt_text", return_value=("color_sample", True)):
                 click(studio.export_button)
-            assert "33 alan" in studio.export_summary.text()
+            assert "44 alan" in studio.export_summary.text()
             assert 'u"value": u"#ffa347"' in studio.code_payload
             assert 'u"value": u"Orange"' in studio.code_payload
             capture_image(studio, evidence, "windows-core-color-preview.png")

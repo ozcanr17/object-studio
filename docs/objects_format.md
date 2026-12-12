@@ -46,3 +46,10 @@ Windows UI Automation bildirilen özellikleri çalışma anında sorgular. Java 
 - Liste, tablo ve etiket adlarında tür etiketten önce gelir. Seçim düğmelerinde `_radio_button`, iki durumlu anahtarlarda `_switch_button` son eki kullanılır. Önceki otomatik adlar yeniden taramada güncellenir. El ile atanmış farklı adlar korunur.
 - Sekmeler `tabitem` rolüyle ayrı kayıt olur. Örneğin `qt_settings_window_tab_appearance` ve `qt_settings_window_advanced_tab_profiles`. `tab` ve teknik seçicide sekmenin tam yolu kalır.
 - `properties.caption_tooltip` etiketin açıklamasını, `properties.tooltip` bileşenin ipucunu taşır. Kabul edilen metin veya sayı biçimi tooltip içinde gelirse özgün dilde saklanır. İpucu metni doğrulanmış bir şekil veya aralık kuralına dönüştürülmez. Alanların kaynağı saklanır.
+
+## Pencere, anahtar ve girdi durumu
+
+- `window` rolü pencerenin özgün başlığını, son gözlenen sol üst konumunu ve boyutunu taşır. Pencerenin Python adı örnekteki tam başlıktan türetilir. `Settings Window · Qt` için ad `settings_window_qt` olur. Katalogda görünen ad değiştirildiğinde ilgili kapsam ve otomatik alt adlar güncellenir. Teknik seçiciler ve özel Python adları korunur.
+- `application_id` başlatılan sentetik örneğin sabit kimliğidir. Örneğin bildirdiği sürüm `app_version` alanına girer. `root_directory` örneğin yerel çalışma dizinidir ve **Alanları seç** ve **Tüm alanlar** kapsamındadır. Koordinatlar anlık gözlemdir ve kalıcı kimlikten ayrıdır.
+- Anahtarın Boolean durumu `selected`, üzerinde görünen değişken yazı `display_text` alanında saklanır. `foreground`, `background` ve `border` gözlenebildiğinde renk kodu ve renk ailesini taşır.
+- Validation örneklerinde `value` taslağı, `applied_value` son kabul edilen değeri taşır. `validation_state` durumları `invalid`, `valid` ve `applied` olur. Örneğin bildirdiği `minimum` ve `maximum` doğrulama sınırlarını kaydeder. Renk görünümü doğrulama durumuna eşlik eder. Apply sonucu ayrı bir değer ve durum olarak okunur.

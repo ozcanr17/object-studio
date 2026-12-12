@@ -1,8 +1,10 @@
 """Presentation labels, error messages and the two offline help pages."""
 
+from html import escape
 import re
 import unicodedata
 
+from .catalog import observed, option_names, property_value, suggestion
 from .i18n import language, translate
 
 
@@ -12,6 +14,7 @@ def search_text(text):
 
 
 ROLES = {
+    "window": "Pencere",
     "tabitem": "Sekme",
     "button": "Düğme", "label": "Etiket", "textbox": "Metin alanı",
     "textarea": "Çok satırlı metin", "checkbox": "Onay kutusu", "radio": "Seçim düğmesi",
@@ -52,6 +55,8 @@ SOURCES = {
     "AWT AccessibleComponent": "Erişilebilirlik · AWT",
     "AWT Choice": "Örnek modeli · AWT Choice",
     "Local fixture model": "Örnek uygulamanın yerel veri modeli",
+    "Fixture launch settings": "Örnek uygulamanın başlatma bilgileri",
+    "Accessible label": "Erişilebilir etiket",
     "JavaFX fixture model": "Sentetik · JavaFX örnek modeli",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
@@ -64,6 +69,10 @@ SOURCES = {
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
 }
 FIELDS = {
+    "window_title": "Kaynak pencere başlığı", "window_x": "Sol konum (X)", "window_y": "Üst konum (Y)",
+    "window_width": "Pencere genişliği", "window_height": "Pencere yüksekliği",
+    "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
+    "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Bileşen ipucu",
     "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
@@ -150,6 +159,21 @@ EXPORT_FIELD_NAMES = {
     "option_aliases": "Seçeneklerin Python adları",
 }
 EXPORT_FIELD_TIPS = {
+    "display_text": ("Denetimin üzerinde görünen, durumla değişebilen yazı.",
+                     "Text displayed by the control, which may change with its state."),
+    "validation_state": ("Geçersiz, geçerli taslak veya uygulanmış girdi durumu.",
+                         "Invalid, valid draft or applied input state."),
+    "window_title": ("Örnek pencerenin özgün başlığı. Katalogda görünen ad ayrı saklanır.",
+                     "Original fixture window title. The catalog display name is stored separately."),
+    "window_x": ("Son gözlenen pencerenin sol ekran konumu.", "Last observed left screen coordinate."),
+    "window_y": ("Son gözlenen pencerenin üst ekran konumu.", "Last observed top screen coordinate."),
+    "window_width": ("Son gözlenen pencere genişliği.", "Last observed window width."),
+    "window_height": ("Son gözlenen pencere yüksekliği.", "Last observed window height."),
+    "application_id": ("Object Studio’nun başlattığı örneğin sabit kimliği.",
+                       "Stable identity of the sample launched by Object Studio."),
+    "app_version": ("Sentetik örneğin bildirdiği uygulama sürümü.", "Application version reported by the fixture."),
+    "root_directory": ("Örneğin başlatıldığı yerel çalışma dizini.",
+                       "Local working directory used to launch the fixture."),
     "alias": ("Kodda bileşeni adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
               "Names the component in code. It is separate from the accessibility locator."),
     "label": ("Kaynağın bildirdiği özgün etiket. Bileşeni okuyarak tanımaya yarar.",
@@ -510,5 +534,46 @@ offline with the required dependencies. Live actions are scoped to the bundled s
 """
 
 
+def naming_guide():
+    examples = (
+        ("tabitem", "", "Appearance"), ("tabitem", "Advanced", "Profiles"),
+        ("label", "Appearance", "Foreground sample"), ("textbox", "General", "Name"),
+        ("button", "General", "Apply"), ("checkbox", "General", "Enabled"),
+        ("radio", "General", "Extended"), ("toggle", "General", "Toggle"),
+        ("combobox", "Appearance", "Theme"), ("comboboxlist", "Lists", "Inventory Option"),
+        ("list", "Lists", "Inventory List"), ("table", "Lists", "Inventory Table"),
+        ("slider", "Appearance", "Preview scale"), ("spinbox", "Appearance", "Font Size"),
+        ("date", "Appearance", "Delivery Date"), ("canvas", "Graphics", "Geometry canvas"),
+    )
+    window = observed(dict(window="Settings Window", label="Settings Window · Qt", role="window"), "qt", "example")
+    inventory = observed(dict(window="Settings Window", tab="Lists", label="Inventory Option", role="combobox",
+                              properties={"control_variant": property_value("comboboxlist", "supported"),
+                                          "options": property_value(["Örnek 04 · Long multi word inventory option"], "supported")}),
+                         "qt", "example")
+    entries = [(translate("Pencere"), window["alias"])]
+    entries.extend((translate(ROLES[role]), suggestion("qt Settings Window", tab, "", role, name))
+                   for role, tab, name in examples)
+    entries.extend((translate("Açılır liste öğesi"), name) for name in option_names(inventory).values())
+    lines = "".join("<li>{} · <tt>{}</tt></li>".format(escape(title), escape(name)) for title, name in entries)
+    if language() == "en":
+        intro = ("<h3>Window details and Python names</h3>"
+                 "<p>Select a window at the top of the tree to see its title, last position, size and sample identity. "
+                 "Rename a window or tab from its details to update its scope and generated names. Custom aliases are preserved.</p>"
+                 "<p>Component names combine the sample, window, tab, group and label. An associated label or a stable identifier "
+                 "can supply the name. Current values and snapshot coordinates stay separate.</p>"
+                 "<p>In Validation, enter a value from 10 to 100. Red marks invalid input, green a valid draft and "
+                 "the normal theme color a value accepted by Apply.</p>")
+    else:
+        intro = ("<h3>Pencere ayrıntıları ve Python adları</h3>"
+                 "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu ve örnek kimliğini görün. "
+                 "Pencere veya sekmeyi ayrıntılardan yeniden adlandırınca kapsam ve otomatik adlar güncellenir. "
+                 "El ile verilen özel Python adları korunur.</p>"
+                 "<p>Bileşen adı örneği, pencereyi, sekmeyi, grubu ve etiketi kullanır. İlişkili etiket veya "
+                 "sağlayıcının sabit kimliği de adlandırmaya yardımcı olur. Güncel değer ve anlık koordinatlar ayrı kalır.</p>"
+                 "<p>Validation alanına 10 ile 100 arasında bir değer girin. Kırmızı geçersiz girdiyi, "
+                 "yeşil geçerli taslağı ve normal tema rengi Apply ile kabul edilen değeri gösterir.</p>")
+    return intro + "<ul>" + lines + "</ul>"
+
+
 def help_html():
-    return HELP_EN if language() == "en" else HELP
+    return (HELP_EN if language() == "en" else HELP) + naming_guide()

@@ -72,3 +72,5 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 - Apply doğrulaması düzenlenen değer ve uygulanan değeri ayırır. Süre sonunda eşleşme görülmezse zaman aşımı raporlanır.
 - Ana ve iç sekmeler kataloğa kendi Python adlarıyla girer. Kullanıcı hedef örnekte elle sekme değiştirdikten sonra bilinen bir bileşenden işlem isteyebilir. Doğru sekmenin açıldığı ve ilgili seçicinin tekil olduğu doğrulanır.
 - Göster, Qt ve JavaFX örneklerinde ilgili sekmeyi açar ve sarı çerçeveyi örneğin içinde çizer. Kapalı pencere ve belirsiz seçici için başarı bildirilmez.
+- Düz etiket okunur. Anahtarın Boolean durumu, değişen ekran yazısı ve renkleri ayrı alınır. 10–100 doğrulama örneğinde geçersiz girdi, geçerli taslak ve Apply ile kabul edilen girdi renk ve durum olarak ayrılır. Geçersiz girdi son kabul edilen değeri değiştirmez.
+- Pencere kök satırından başlık, son konum, boyut ve bilinen uygulama bilgileri okunur. Ayrıntılardan pencere veya sekme adını değiştirmek otomatik alt adları yeniler ve teknik seçiciyi korur. F1 yardımında desteklenen örnek türlerinin Python adları gösterilir.

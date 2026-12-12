@@ -1,10 +1,12 @@
 """Short desktop check for the two samples available in the Inspector."""
 import argparse
+import ctypes
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic, sleep
+from unittest.mock import patch
 
 from PyQt5 import QtCore as C, QtWidgets as W
 
@@ -46,6 +48,31 @@ def check(studio, kind, evidence):
     def act(record, action, value=""):
         return capture.perform_action(session, record, action, value, cancelled)
 
+    def fixture_image(name):
+        if evidence and sys.platform == "win32":
+            window = capture.adapter().windows(session)[title]
+            pixmap = W.QApplication.primaryScreen().grabWindow(window)
+            assert pixmap.save(str(evidence / (kind + "-" + name + ".png")))
+
+    def outline_image(record, name):
+        if not evidence or sys.platform != "win32":
+            return
+        from ctypes import wintypes
+        window = capture.adapter().windows(session)[title]
+        origin = wintypes.POINT()
+        assert ctypes.windll.user32.ClientToScreen(wintypes.HWND(window), ctypes.byref(origin))
+        image = W.QApplication.primaryScreen().grabWindow(window).toImage()
+        bounds = record["observation"].get("provider_bounds") or record["observation"]["bounds"]
+        x, y, width, height = bounds
+        expected = (x - origin.x, y - origin.y, x + width - origin.x, y + height - origin.y)
+        pixels = [(x, y) for y in range(0, image.height(), 2) for x in range(0, image.width(), 2)
+                  if image.pixelColor(x, y).name() == "#ffdb39"]
+        assert pixels, "No yellow outline"
+        xs, ys = zip(*pixels)
+        measured = (min(xs), min(ys), max(xs), max(ys))
+        assert all(abs(edge - target) <= 6 for edge, target in zip(measured, expected)), (measured, expected)
+        assert image.save(str(evidence / (kind + "-" + name + ".png")))
+
     target = get("Name", "textbox")
     act(target, "text", "Updated synthetic name")
     target = get("Name", "textbox")
@@ -71,8 +98,12 @@ def check(studio, kind, evidence):
     assert value(get("Extended", "radio"), "selected") is True
     switch_name = "Toggle" if kind == "qt" else "Live preview"
     switch = get(switch_name, "toggle")
+    assert value(switch, "display_text") == "Inactive"
     act(switch, "click")
-    assert value(get(switch_name, "toggle"), "selected") is True
+    active = get(switch_name, "toggle")
+    assert value(active, "selected") is True and value(active, "display_text") == "Active"
+    assert value(active, "background") != value(switch, "background")
+    assert value(active, "foreground") == "#ffffff" != value(switch, "foreground")
     if kind == "qt":
         capture.open_fixture_tab(session, "Settings Window", "Appearance", cancelled)
         assert get("Foreground sample", "label")["alias"].endswith("label_foreground_sample")
@@ -138,24 +169,83 @@ def check(studio, kind, evidence):
     assert studio.active_record["role"] == "tabitem"
     studio.select_key(capture.key(mode))
     capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled)
+    try:
+        # Validation and General both have an Apply button with the same name.
+        capture.send_fixture_action(session, title, "", "Apply", "button", "reveal", "900", cancelled, tab="General")
+    except RuntimeError as error:
+        assert "reddetti" in str(error)
+    else:
+        raise AssertionError("A same-name control on the wrong tab was highlighted")
+    studio.highlight_ms = 4000
     studio.reveal_window()
     wait_for(lambda: studio.job is None and studio.statusBar().currentMessage().startswith("Gösteriliyor · "))
     assert studio.open_tabs[title] == "Advanced › Defaults"
-    if evidence and sys.platform == "win32":
-        window = capture.adapter().windows(session)[title]
-        image = W.QApplication.primaryScreen().grabWindow(window).toImage()
-        assert any(image.pixelColor(x, y).name() == "#ffdb39" for y in range(0, image.height(), 2)
-                   for x in range(0, image.width(), 2))
-        image.save(str(evidence / (kind + "-nested-outline.png")))
     fresh = capture.scan(session, title, cancelled)
+    revealed, = [row for row, _, _ in fresh[0] if capture.key(row) == capture.key(mode)]
+    outline_image(revealed, "nested-outline")
+    if kind == "qt":
+        panel_b, = [row for row, _, _ in fresh[0] if row["label"] == "Name" and row["role"] == "textbox"
+                    and row["panel"] == "Panel B" and row["tab"] == "Advanced"]
+        capture.reveal_in_fixture(session, title, panel_b, "4000", cancelled)
+        outline_image(panel_b, "panel-b-outline")
     capture.reveal_in_fixture(session, title, defaults, "900", cancelled)
     if kind == "javafx":
         reference, = [row for row, _, _ in fresh[0] if row["label"] == "Reference"]
         assert capture.available_actions(session, reference, with_tab_navigation=True) == ("read",)
         result = act(reference, "read")
         assert "Validation" in result[1]
+    else:
+        capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled)
+    numeric = get("Numeric Value", "textbox")
+    act(numeric, "text", "101")
+    invalid = get("Numeric Value", "textbox")
+    assert value(invalid, "validation_state") == "invalid"
+    assert value(invalid, "foreground_family") == value(invalid, "border_family") == "Red"
+    fixture_image("invalid-input")
+    plain = get("Validation Status", "label")
+    assert capture.available_actions(session, plain) == ("read",)
+    assert value(next(row for row, _, _ in act(plain, "read")[0] if row["alias"] == plain["alias"])).startswith("Invalid")
+    act(get("Apply", "button"), "click")
+    assert value(get("Numeric Value", "textbox"), "applied_value") == "12"
+    act(numeric, "text", "35")
+    draft = get("Numeric Value", "textbox")
+    assert value(draft, "validation_state") == "valid"
+    assert value(draft, "foreground_family") == value(draft, "border_family") == "Green"
+    fixture_image("valid-draft")
+    act(get("Apply", "button"), "click")
+    accepted, = [row for row, _, _ in act(draft, "verify", "5")[0] if row["alias"] == draft["alias"]]
+    assert value(accepted, "applied_value") == "35" and value(accepted, "validation_state") == "applied"
+    assert value(accepted, "foreground_family") in ("Black", "White")
+    fixture_image("applied-input")
+
+    studio.run_scan(title)
+    wait_for(lambda: studio.job is None)
+    window, = [row for row in studio.catalog.records if row["fixture"] == kind and row["role"] == "window"]
+    assert window["alias"] == "settings_window_" + kind
+    assert value(window, "window_title") == title and value(window, "window_width") > 300
+    assert value(window, "window_height") > 140 and value(window, "app_version") == "1.0.0"
+    assert value(window, "application_id").startswith("object_studio.")
+    assert Path(value(window, "root_directory")).is_dir()
+    studio.select_key(capture.key(window))
+    assert studio.rename_scope_button.isVisible() and studio.inspector.currentWidget() is studio.properties
+    with patch.object(studio, "prompt_text", return_value=("Inventory Lab", True)):
+        studio.rename_scope_button.click()
+    updated, = [row for row in studio.catalog.records if capture.key(row) == capture.key(window)]
+    assert updated["alias"] == "inventory_lab_" + kind
+    tab, = [row for row in studio.catalog.records
+            if row["fixture"] == kind and row["role"] == "tabitem" and row["tab"] == "Validation"]
+    studio.select_key(capture.key(tab))
+    with patch.object(studio, "prompt_text", return_value=("Input Checks", True)):
+        studio.rename_scope_button.click()
+    renamed, = [row for row in studio.catalog.records if capture.key(row) == capture.key(numeric)]
+    assert renamed["alias"] == kind + "_inventory_lab_input_checks_numeric_value_textbox"
+    studio.select_key(capture.key(updated))
+    if evidence:
+        W.QApplication.processEvents()
+        studio.grab().save(str(evidence / (kind + "-window-details.png")))
     print("PASS {}: controls, options, 40 rows, nested scope and Apply verification".format(kind), flush=True)
     print("PASS {}: stale-tab actions, named tabs and fixture-owned outline".format(kind), flush=True)
+    print("PASS {}: plain label, switch text/colors, input validation and window rename".format(kind), flush=True)
 
 
 def main():
@@ -170,6 +260,9 @@ def main():
     with TemporaryDirectory() as temporary:
         studio = Studio(C.QSettings(str(Path(temporary) / "settings.ini"), C.QSettings.IniFormat))
         studio.show()
+        assert not studio.windowIcon().pixmap(24, 24).isNull()
+        helper = studio.help_page.findChild(W.QTextBrowser)
+        assert helper and "qt_settings_window_advanced_tab_profiles" in helper.toPlainText()
         try:
             for kind in args.kinds or ("qt", "javafx"):
                 check(studio, kind, args.evidence)

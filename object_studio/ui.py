@@ -48,6 +48,7 @@ ACTION_TITLES = {
     "increment": "Artır", "decrement": "Azalt", "verify": "Uygulamayı Doğrula", "open_tab": "Sekmeyi Aç",
 }
 ASSETS = Path(__file__).with_name("assets")
+APP_ICON = ASSETS / "object-studio.svg"
 
 
 def stylesheet(theme):
@@ -201,6 +202,8 @@ def property_text(cell):
 
 
 APPLY_STATES = {"confirmed": "Doğrulandı", "pending": "Değişiklik bekliyor", "unconfirmed": "Henüz doğrulanmadı"}
+VALIDATION_STATES = {"valid": "Geçerli taslak", "invalid": "Aralık dışında veya geçersiz",
+                     "applied": "Uygulandı"}
 
 
 def summary_alias(alias):
@@ -470,6 +473,7 @@ class Studio(W.QMainWindow):
         self.settings = settings if settings is not None else C.QSettings()
         self.setWindowFlag(C.Qt.FramelessWindowHint)
         self.setWindowTitle("Object Studio")
+        self.setWindowIcon(G.QIcon(str(APP_ICON)))
         self.resize(1280, 720)
         self.setMinimumSize(960, 570)
         self.catalog = Catalog()
@@ -563,6 +567,10 @@ class Studio(W.QMainWindow):
         heading = W.QHBoxLayout(bar)
         heading.setContentsMargins(0, 0, 0, 0)
         heading.setSpacing(4)
+        logo = W.QLabel()
+        logo.setAttribute(C.Qt.WA_TransparentForMouseEvents)
+        logo.setPixmap(self.windowIcon().pixmap(26, 26))
+        heading.addWidget(logo, alignment=C.Qt.AlignVCenter)
         title = label("Object Studio", "brand")
         title.setAttribute(C.Qt.WA_TransparentForMouseEvents)
         heading.addWidget(title)
@@ -833,6 +841,10 @@ class Studio(W.QMainWindow):
         self.suggest_name_button = button(tr_text("Ad Öner"), self.suggest_names,
                                           tr_text("Eksik adları bileşenin bağlamından önerin."))
         alias_row.addWidget(self.suggest_name_button)
+        self.rename_scope_button = button(tr_text("Katalog adını değiştir…"), self.rename_selected_scope,
+                                          tr_text("Pencere veya sekme adını ve bağlı otomatik Python adlarını güncelleyin."))
+        self.rename_scope_button.hide()
+        alias_row.addWidget(self.rename_scope_button)
         layout.addLayout(alias_row)
         self.action_panel = W.QWidget()
         action_row = W.QHBoxLayout(self.action_panel)
@@ -1511,6 +1523,7 @@ class Studio(W.QMainWindow):
             (not record["label"].strip() and not record.get("display_label", "").strip()) or
             not valid_alias(record["alias"]))))
         self.description.setEnabled(editing and self.active_record is not None)
+        self.rename_scope_button.setEnabled(editing and not busy)
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
@@ -1562,6 +1575,12 @@ class Studio(W.QMainWindow):
             self.table_summary.setToolTip("")
         self.table_summary.setText(text)
         active = self.open_tabs.get(self.active_title)
+        if active and self.session:
+            window = self.active_title.split(" · ")[0]
+            record = next((row for row in self.catalog.records if row["fixture"] == self.session.kind
+                           and row["window"] == window and row["tab"] == active), None)
+            if record:
+                active = display_tab(record)
         self.tab_summary.setText(tr_text("Açık sekme · ") + active if active else "")
         self.live_status.setText(tr_text("Canlı · {} bileşen bulundu").format(len(self.live_seen)) if self.live else "")
         self.source_label.setText(tr_text(SOURCES.get(self.source, self.source)))
@@ -1944,10 +1963,10 @@ class Studio(W.QMainWindow):
                     node.setFont(0, font)
                     groups[path] = node
                 parent = groups[path]
-            if record["role"] == "tabitem" and record["tab"]:
+            if record["role"] == "window" or (record["role"] == "tabitem" and record["tab"]):
                 parent.setFlags(parent.flags() | C.Qt.ItemIsSelectable)
                 parent.setData(0, C.Qt.UserRole, index)
-                parent.setToolTip(0, "{}\n{}".format(display_tab(record), record["alias"]))
+                parent.setToolTip(0, "{}\n{}".format(self.component_name(record), record["alias"]))
                 self.nav_items[index] = parent
                 continue
             name = self.component_name(record)
@@ -1999,6 +2018,11 @@ class Studio(W.QMainWindow):
         self.clear_export()
         self.rebuild()
         self.notify(tr_text("Katalog adı ve otomatik Python adları güncellendi."), True)
+
+    def rename_selected_scope(self):
+        record = self.active_record
+        if record and record["role"] in ("window", "tabitem"):
+            self.rename_scope((record["fixture"], record["window"], record["tab"]))
 
     def navigation_selected(self):
         indices = {item.data(0, C.Qt.UserRole) for item in self.navigation.selectedItems()}
@@ -2054,6 +2078,12 @@ class Studio(W.QMainWindow):
 
     @staticmethod
     def component_name(record):
+        if record["role"] == "window":
+            if "window" not in record.get("scope_names", {}):
+                return record["label"]
+            return scope_title(record) + " · " + capture.SUFFIX[record["fixture"]]
+        if record["role"] == "tabitem" and record["tab"]:
+            return scope_title(record, record["tab"])
         return ((record.get("display_label") if not record["label"].strip() else None)
                 or record["properties"].get("caption", {}).get("value")
                 or record["label"] or record["alias"] or tr_text("(etiketsiz)"))
@@ -2229,6 +2259,7 @@ class Studio(W.QMainWindow):
             selector["identity_candidates"] = record.get("identity_candidates", [])
         self.locator.setPlainText(json.dumps(selector, indent=2, ensure_ascii=False) if selector else "")
         self.detail_title.setText(self.component_name(record) if record else tr_text("Bir bileşen seçin"))
+        self.rename_scope_button.setVisible(bool(record and record["role"] in ("window", "tabitem")))
         self.breadcrumb.setText(" › ".join(filter(None, (scope_title(record), display_tab(record), record["panel"])))
                                 if record else "")
         self.breadcrumb.setVisible(bool(self.breadcrumb.text()))
@@ -2272,6 +2303,8 @@ class Studio(W.QMainWindow):
                                  "adjacent_same_container": tr_text("Aynı kapsayıcıda bitişik etiket")}.get(value, value)
                     elif field == "apply_confirmation":
                         value = tr_text(APPLY_STATES.get(value, value))
+                    elif field == "validation_state":
+                        value = tr_text(VALIDATION_STATES.get(value, value))
                     elif field == "control_variant":
                         value = tr_text(ROLES.get(value, value))
                     source = props[field].get("source", "")
@@ -2341,7 +2374,9 @@ class Studio(W.QMainWindow):
         self.inspector.setTabVisible(self.inspector.indexOf(self.options_page), bool(self.options.count()))
         if changed:
             self.action_feedback.hide()
-            if self.cells.rowCount():
+            if record and record["role"] == "window":
+                self.inspector.setCurrentWidget(self.properties)
+            elif self.cells.rowCount():
                 self.inspector.setCurrentWidget(self.data_page)
             elif self.options.count():
                 self.inspector.setCurrentWidget(self.options_page)
@@ -2462,6 +2497,12 @@ class Studio(W.QMainWindow):
             return tr_text("Okunabilir değer bulunamadı.")
         props = record["properties"]
         role = record["role"]
+        if role == "window":
+            keys = ("window_x", "window_y", "window_width", "window_height")
+            bounds = [props.get(field, {}).get("value") for field in keys]
+            if all(value is not None for value in bounds):
+                return tr_text("Pencere · ({}, {}) · {} × {}").format(*bounds)
+            return props.get("window_title", {}).get("value", record["label"])
         if role == "tabitem" and props.get("selected", {}).get("status") == "supported":
             state = tr_text("Açık sekme") if props["selected"]["value"] else tr_text("Sekme")
             return state if summary else tr_text("Okundu · ") + state
@@ -2478,6 +2519,9 @@ class Studio(W.QMainWindow):
                 state = tr_text("Seçili") if selected["value"] else tr_text("Seçili değil")
             else:
                 state = tr_text("Açık") if selected["value"] else tr_text("Kapalı")
+                text = props.get("display_text", {}).get("value")
+                if text:
+                    state += " · " + text
             return (tr_text("Durum · ") if summary else tr_text("Okundu · ")) + state
         if role in ("list", "combobox"):
             results = []

@@ -185,7 +185,8 @@ def record_actions(record, with_tab_navigation=False):
                   and record["window"] == "Settings Window" and tab in FIXTURE_TABS[record["fixture"]])
     props = record["properties"]
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
-                                for name in ("value", "selected", "selection", "options", "cells", "rendered_colors")) else ()
+                                for name in ("value", "selected", "selection", "options", "cells",
+                                             "rendered_colors", "window_title")) else ()
     if record["fixture"] == "javafx" and record["source"] != FX_SOURCE:
         # A read takes another provider snapshot and never needs a clickable point.
         return readable if record["availability"] == "observed" else ()
@@ -280,7 +281,7 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
             except ValueError:
                 raise ValueError("Tarihi YYYY-AA-GG biçiminde girin.")
     send_fixture_action(session, title, record["panel"], record["label"], record["role"],
-                        action, value, cancelled)
+                        action, value, cancelled, tab=fresh["tab"])
     return None
 
 
@@ -317,7 +318,7 @@ def reveal_in_fixture(session, title, record, duration, cancelled):
     if fresh["properties"].get("visible", {}).get("value") is not True:
         raise RuntimeError("Bileşen açık sekmede tekil ve görünür olarak doğrulanamadı.")
     label = fresh["tab"] if fresh["role"] == "tabitem" else fresh["label"]
-    send_fixture_action(session, title, fresh["panel"], label, fresh["role"], "reveal", duration, cancelled)
+    send_fixture_action(session, title, fresh["panel"], label, fresh["role"], "reveal", duration, cancelled, tab=fresh["tab"])
     return snapshot
 
 
@@ -338,7 +339,7 @@ def open_fixture_tab(session, window, path, cancelled):
     send_fixture_action(session, title, "", path, "tabitem", "navigate", "", cancelled)
 
 
-def send_fixture_action(session, title, panel, label, role, action, value, cancelled):
+def send_fixture_action(session, title, panel, label, role, action, value, cancelled, *, tab=None):
     if cancelled.is_set():
         raise InterruptedError("Capture canceled.")
     request = session.action_path
@@ -348,6 +349,8 @@ def send_fixture_action(session, title, panel, label, role, action, value, cance
     reply = request.with_name(token + ".reply")
     temporary = request.with_name(token + ".tmp")
     fields = (title, panel, label, role, action, value, token)
+    if tab is not None and session.kind in ("qt", "javafx"):
+        fields += (tab,)
     temporary.write_bytes(b"\n".join(base64.b64encode(part.encode("utf-8")) for part in fields) + b"\n")
     os.replace(str(temporary), str(request))
     deadline = time.monotonic() + 3
@@ -469,8 +472,15 @@ def apply_collection_data(item, fixture):
         if isinstance(content, dict) and all(type(content.get(field)) is int for field in ("value", "minimum", "maximum")):
             props.update({field: property_value(content[field], "supported", MODEL_SOURCE)
                           for field in ("value", "minimum", "maximum")})
-    elif kind == "os-switch" and fixture == "qt" and item["role"] == "toggle" and isinstance(content, bool):
-        props["selected"] = property_value(content, "supported", MODEL_SOURCE)
+    elif kind in ("os-switch", "os-validation", "os-label") and fixture == "qt" and isinstance(content, dict):
+        keys = {
+            "os-switch": ("selected", "display_text", "foreground", "background"),
+            "os-validation": ("value", "validation_state", "minimum", "maximum", "foreground", "border",
+                              "apply_confirmation", "applied_value"),
+            "os-label": ("value",),
+        }
+        props.update({field: property_value(content[field], "supported", MODEL_SOURCE)
+                      for field in keys[kind] if field in content})
 
 
 def pair_labels(raw, observations, source, fixture):
@@ -786,6 +796,8 @@ def normalize(raw, fixture, window, source):
                                          else property_value(status="unknown", source="Accumulated accessibility observations"))
         if table_cells.get(index) and "cells" not in props:
             props["cells"] = property_value(table_cells[index], "supported", source)
+        if item["role"] == "label" and item["label"].strip() and props.get("value", {}).get("status") != "supported":
+            props["value"] = property_value(item["label"], "supported", "Accessible label")
         apply_collection_data(item, fixture)
         duplicates = [label for label, count in Counter(props.get("options", {}).get("value", [])).items() if count > 1]
         if duplicates:
@@ -860,16 +872,18 @@ def scan(session, title, cancelled):
         return scan_javafx_model(session, title, cancelled)
     platform = adapter()
     rows, source = platform.snapshot(session, title, cancelled)
-    if session.inspector_path and title == session.titles[0]:
+    models = {}
+    if session.inspector_path:
         try:
             models = json.loads(session.inspector_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            models = {}
-        if isinstance(models, dict):
+            pass
+        if title == session.titles[0] and isinstance(models, dict):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
                         "Inventory List": "list", "Inventory Table": "table",
                         "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label",
-                        "Geometry canvas": "canvas", "Preview scale": "slider", "Toggle": "toggle"}
+                        "Geometry canvas": "canvas", "Preview scale": "slider", "Toggle": "toggle",
+                        "Numeric Value": "textbox", "Validation Status": "label"}
             matches = {}
             tooltips = models.get("tooltips")
             hints = {}
@@ -898,7 +912,33 @@ def scan(session, title, cancelled):
     results, coverage = normalize(rows, session.kind, title, source)
     if not results:
         raise RuntimeError("The accessibility backend returned no fixture components.")
-    return results, coverage, rows[0].get("rect"), source
+    bounds = rows[0].get("rect")
+    metadata = models.get("app_version") if isinstance(models, dict) else None
+    results.insert(0, (fixture_window_record(session, title, source, bounds, metadata, rows[0]), bounds, 0))
+    return results, coverage, bounds, source
+
+
+def fixture_window_record(session, title, source, bounds, version=None, native=None):
+    """Keep declared sample identity separate from the measured window bounds."""
+    fields = {"window_title": property_value(title, "supported", source),
+              "visible": property_value(True, "supported", source),
+              "root_directory": property_value(str(ROOT), "supported", "Fixture launch settings"),
+              "application_id": property_value("object_studio.{}_playground".format(session.kind),
+                                               "supported", "Fixture launch settings")}
+    if isinstance(version, str) and version:
+        fields["app_version"] = property_value(version, "supported", MODEL_SOURCE)
+    else:
+        fields["app_version"] = property_value(status="unknown")
+    dimensions = ("window_x", "window_y", "window_width", "window_height")
+    if bounds and len(bounds) == 4 and min(bounds[2:]) > 0:
+        fields.update({name: property_value(value, "supported", source) for name, value in zip(dimensions, bounds)})
+    else:
+        fields.update({name: property_value(status="unavailable", source=source) for name in dimensions})
+    observation = {"bounds": bounds}
+    if native:
+        observation.update(node_observation([native], 0, {0: ()}))
+    return observed(dict(window=title.split(" · ")[0], label=title, role="window", properties=fields,
+                         observation=observation), session.kind, source)
 
 
 def session_windows(session):
@@ -921,19 +961,27 @@ def scan_javafx_model(session, title, cancelled):
     session.check()
     rows = json.loads(session.inspector_path.read_text(encoding="utf-8"))
     results, coverage = [], {""}
+    bounds, version = None, None
     siblings = {"Profiles": 0, "Defaults": 1}
     for index, row in enumerate(rows):
         fields = row["fields"]
+        if row["role"] == "window":
+            bounds = fields.get("bounds")
+            version = fields.get("app_version")
+            continue
         parts = row["tab"].split(" › ")
+        control_bounds = fields.pop("bounds", None)
         order = [FIXTURE_TABS["javafx"].index(parts[0])] + [siblings[part] for part in parts[1:]]
         record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
+                               observation={"bounds": control_bounds},
                                properties={name: property_value(value, "supported", FX_SOURCE)
                                            for name, value in fields.items()}), "javafx", FX_SOURCE)
         if fields["visible"] and row["role"] != "tabitem":
             coverage.add(parts[0])
             coverage.add(row["tab"])
-        results.append((record, None, len(parts)))
-    return results, coverage, None, FX_SOURCE
+        results.append((record, control_bounds, len(parts)))
+    results.insert(0, (fixture_window_record(session, title, FX_SOURCE, bounds, version), bounds, 0))
+    return results, coverage, bounds, FX_SOURCE
 
 
 def pick(results, point):

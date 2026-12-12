@@ -133,7 +133,9 @@ class ObjectExportTests(unittest.TestCase):
             document = runpy.run_path(str(path))["OBJECTS"]
             self.assertEqual(document["profile"], "core")
             self.assertEqual(len(document["selected_fields"]), len(CORE_FIELDS))
-            self.assertEqual(len(CORE_FIELDS), 33)
+            self.assertIn(["properties", "display_text"], document["selected_fields"])
+            self.assertIn(["properties", "window_width"], document["selected_fields"])
+            self.assertNotIn(["properties", "root_directory"], document["selected_fields"])
             self.assertIn(["properties", "border_family"], document["selected_fields"])
             raw, = document["components"]
             self.assertEqual(raw["properties"]["background_family"]["value"], "Orange")
@@ -408,6 +410,14 @@ class ObjectExportTests(unittest.TestCase):
         scope.rename_scope("qt", "Settings Window", "Advanced › Profiles", "Presets")
         self.assertEqual(scope.records[0]["alias"], "qt_settings_window_advanced_tab_presets")
         self.assertEqual(key(scope.records[0]), key(tab))
+
+    def test_semantic_identifier_can_name_generic_field_without_using_an_observed_value(self):
+        field = observed(dict(window="Settings Window", tab="General", label="Field", role="textbox",
+                              properties={"value": property_value("Temporary text", "supported")},
+                              observation={"provider_properties": {
+                                  "accessible_id": property_value("DraftQuantity", "supported")}}), "qt", "test")
+        self.assertEqual(field["alias"], "qt_settings_window_general_draftquantity_textbox")
+        self.assertEqual(field["locator"]["accessible_name"], "Field")
 
 
 if __name__ == "__main__":
