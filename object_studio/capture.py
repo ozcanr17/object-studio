@@ -25,10 +25,11 @@ CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "
 ROLES = {
     "push button": "button", "check box": "checkbox", "radio button": "radio",
     "radiobutton": "radio", "toggle button": "toggle", "text": "label", "edit": "textbox", "entry": "textbox",
-    "spinbutton": "spinbox", "spinner": "spinbox", "spin box": "spinbox",
+    "spinbutton": "spinbox", "spin button": "spinbox", "spinner": "spinbox", "spin box": "spinbox",
     "combo box": "combobox", "page tab": "tabitem",
     "page tab list": "tab", "dataitem": "cell", "table cell": "cell", "datagrid": "table",
     "list item": "listitem", "menu item": "menuitem",
+    "tree view": "tree", "tree table": "tree", "tree item": "treeitem",
     "heading": "label", "list box": "list", "grouping": "group", "static": "label",
 }
 
@@ -88,7 +89,11 @@ class FixtureSession:
                 sdk = dev_sdk
             if os.environ.get("OBJECT_STUDIO_JAVAFX_LIB"):
                 sdk = Path(os.environ["OBJECT_STUDIO_JAVAFX_LIB"])
-            if not (sdk / "javafx.controls.jar").is_file():
+            native = sdk / "libglass.so" if sys.platform.startswith("linux") else sdk.parent / "bin/glass.dll"
+            if not (sdk / "javafx.controls.jar").is_file() or not native.is_file():
+                if sys.platform.startswith("linux"):
+                    raise RuntimeError("JavaFX çalışma ortamı eksik. Linux arşivini açın ve bash setup-linux.sh --check çalıştırın."
+                                       "\n" + str(sdk))
                 raise RuntimeError("JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.")
             self.java = fixture_java(prefer_bundle=True)
             local = ROOT / "playground/java/build/fx-playground.jar"
@@ -211,6 +216,8 @@ def record_actions(record, with_tab_navigation=False):
         return ("click", "check", "uncheck") + readable
     if role in ("button", "radio", "toggle"):
         return ("click",) + readable
+    if role == "tree" and props.get("options", {}).get("value"):
+        return ("select", "expand", "collapse") + readable
     if role in ("combobox", "list") and props.get("options", {}).get("value"):
         return ("select",) + readable
     return readable
@@ -228,7 +235,38 @@ def check_fields(record):
     fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
     if props.get("apply_confirmation") and record["role"] == "textbox":
         fields.append("applied_value")
+    if table_columns(props):
+        fields.append("table_row")
     return fields
+
+
+def table_columns(props):
+    if props.get("table_visible", {}).get("value") is not True:
+        return []
+    if not all(props.get(field, {}).get("status") == "supported" for field in ("headers", "cells")):
+        return []
+    headers = props["headers"]["value"]
+    counts = Counter(headers)
+    return [header for header in headers if counts[header] == 1]
+
+
+def check_observation(record, field, expected):
+    props = record["properties"]
+    if field != "table_row":
+        return props.get(field, {})
+    if not expected or not set(expected).issubset(table_columns(props)):
+        return {}
+    headers = props["headers"]["value"]
+    columns = {headers.index(header): header for header in expected}
+    rows = {}
+    for cell in props["cells"]["value"]:
+        if cell["column"] in columns:
+            rows.setdefault(cell["row"], {})[columns[cell["column"]]] = cell["label"]
+    complete = [row for row in rows.values() if len(row) == len(expected)]
+    if not complete:
+        return {}
+    closest = max(complete, key=lambda row: sum(row[name] == value for name, value in expected.items()))
+    return property_value(closest, "supported", props["cells"].get("source", record["source"]))
 
 
 def prepare_expected(record, field, text):
@@ -287,7 +325,7 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
         if candidates:
             props = candidates[0]["properties"]
-            evidence = props.get(field, {})
+            evidence = check_observation(candidates[0], field, expected)
             if evidence.get("status") == "supported":
                 last_observation = evidence
             state = props.get("apply_confirmation", {})
@@ -316,7 +354,7 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
         if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
             raise RuntimeError("Nesne örnek uygulamada salt okunur.")
         raise RuntimeError("Örnek uygulama bu nesnede seçilen işlemi şu anda desteklemiyor.")
-    if action == "select" and fresh["properties"]["options"]["value"].count(value) != 1:
+    if action in ("select", "expand", "collapse") and fresh["properties"]["options"]["value"].count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
         return before
@@ -503,6 +541,13 @@ def apply_collection_data(item, fixture):
         props["options_coverage"] = property_value("complete", "supported", MODEL_SOURCE)
         if item["role"] == "combobox" and content.get("scrollable_popup") is True:
             props["control_variant"] = property_value("comboboxlist", "supported", MODEL_SOURCE)
+    elif kind == "os-tree" and fixture == "qt" and item["role"] == "tree":
+        if isinstance(content, dict) and all(isinstance(content.get(field), list)
+                and all(isinstance(path, str) for path in content[field])
+                for field in ("options", "selection", "expanded")):
+            props.update({field: property_value(content[field], "supported", MODEL_SOURCE)
+                          for field in ("options", "selection", "expanded")})
+            props["options_coverage"] = property_value("complete", "supported", MODEL_SOURCE)
     elif kind == "os-combobox-scrollable" and fixture == "swing" and item["role"] == "combobox" and content is True:
         props["control_variant"] = property_value("comboboxlist", "supported", MODEL_SOURCE)
     elif kind == "os-table" and fixture == "qt" and item["role"] == "table":
@@ -519,16 +564,23 @@ def apply_collection_data(item, fixture):
                      cells=property_value([dict(row=i, column=j, label=value, role="cell")
                                            for i, row in enumerate(rows) for j, value in enumerate(row)],
                                           "supported", MODEL_SOURCE))
+        props["table_visible"] = property_value(True, "supported", MODEL_SOURCE)
     elif kind == "os-headers" and fixture == "swing" and item["role"] == "table":
         if isinstance(content, list) and all(isinstance(header, str) for header in content):
             props["headers"] = property_value(content, "supported", MODEL_SOURCE)
     elif kind == "os-value" and fixture == "qt" and item["role"] in ("spinbox", "date"):
-        if type(content) in (str, int):
+        if isinstance(content, dict) and type(content.get("value")) in (str, int):
+            props["value"] = property_value(content["value"], "supported", MODEL_SOURCE)
+            if type(content.get("read_only")) is bool:
+                props["read_only"] = property_value(content["read_only"], "supported", MODEL_SOURCE)
+        elif type(content) in (str, int):
             props["value"] = property_value(content, "supported", MODEL_SOURCE)
     elif kind == "os-range" and fixture == "qt" and item["role"] in ("spinbox", "slider"):
         if isinstance(content, dict) and all(type(content.get(field)) is int for field in ("value", "minimum", "maximum")):
             props.update({field: property_value(content[field], "supported", MODEL_SOURCE)
                           for field in ("value", "minimum", "maximum")})
+            if type(content.get("read_only")) is bool:
+                props["read_only"] = property_value(content["read_only"], "supported", MODEL_SOURCE)
     elif kind in ("os-switch", "os-validation", "os-label") and fixture == "qt" and isinstance(content, dict):
         keys = {
             "os-switch": ("selected", "display_text", "foreground", "background"),
@@ -729,7 +781,7 @@ def normalize(raw, fixture, window, source):
         sibling_counts[parent] += 1
         native_role = row["role"].lower()
         role = ROLES.get(native_role, native_role.replace(" ", "_"))
-        label, props = row["label"], dict(row["props"])
+        label, props = row.get("fixture_label", row["label"]), dict(row["props"])
         hint = tooltip(row, source)
         if hint:
             props["tooltip"] = hint
@@ -743,7 +795,8 @@ def normalize(raw, fixture, window, source):
             row["parent"], ((), "", [], None, None, False))
         separate_window = index > 0 and role in ("window", "frame") and " · " in label
         descendant_ignored = (ignored or separate_window or role in ("spinbox", "date", "slider") or
-                              native_role in ("scrollbar", "scroll bar"))
+                              native_role in ("scrollbar", "scroll bar") or
+                              (fixture == "qt" and role == "tree" and row.get("fixture_data", "").startswith("os-tree:")))
         if role in ("spinbox", "date"):
             pending_scalars[index] = []
         elif ignored and props.get("value", {}).get("status") == "supported":
@@ -809,7 +862,7 @@ def normalize(raw, fixture, window, source):
             continue
         if native_role == "text" and "Java" in source:
             role = "textbox"
-        item = dict(row, role=role, window=window.split(" · ")[0], tab=tab, panel=panel, tab_path=path,
+        item = dict(row, role=role, label=label, window=window.split(" · ")[0], tab=tab, panel=panel, tab_path=path,
                     ancestors=ancestors, fixture_key=row.get("key", ""), properties=props)
         if "Java" in source and visible and role in ("list", "table"):
             item["rect"] = collection_bounds(raw, index)
@@ -937,7 +990,7 @@ def scan(session, title, cancelled):
             pass
         if title == session.titles[0] and isinstance(models, dict):
             controls = {"Inventory Option": "combobox", "Theme": "combobox",
-                        "Inventory List": "list", "Inventory Table": "table",
+                        "Inventory List": "list", "Inventory Table": "table", "Deployment Tree": "tree",
                         "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label",
                         "Geometry canvas": "canvas", "Preview scale": "slider", "Toggle": "toggle",
                         "Numeric Value": "textbox", "Validation Status": "label"}
@@ -954,6 +1007,11 @@ def scan(session, title, cancelled):
                 name = row["label"]
                 native_role = row["role"].lower()
                 role = "canvas" if name == "Geometry canvas" else ROLES.get(native_role, native_role)
+                marker = fixture_description(row)
+                if role == "combobox" and marker.startswith("os-control-name:"):
+                    tagged_name = marker[len("os-control-name:"):]
+                    if controls.get(tagged_name) == role:
+                        name = tagged_name
                 if name == "Toggle" and role in ("button", "checkbox"):
                     role = "toggle"
                 if controls.get(name) == role and isinstance(models.get(name), str):
@@ -963,6 +1021,7 @@ def scan(session, title, cancelled):
             for name, candidates in matches.items():
                 if len(candidates) == 1:
                     candidates[0]["fixture_data"] = models[name]
+                    candidates[0]["fixture_label"] = name
             for identity, candidates in hint_matches.items():
                 if len(candidates) == 1:
                     candidates[0]["fixture_tooltip"] = hints[identity]

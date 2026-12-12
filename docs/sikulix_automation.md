@@ -21,6 +21,10 @@ Dışa aktarılan `<proje>_objects.sikuli/<proje>_objects.py` modülü nesne ver
 | Metin taşı | `copy` metni betiğe döndürür. `paste` betikteki metni hedef alana yazar. |
 | Sekme, tablo hücresi ve bölge | `switch(tab_path)` tam sekme yolunu alır. `cell(obj, row, column)` sıfır tabanlı satır ve sütunla okur. `window_region` ve `component_region` güncel ekran sınırlarını döndürür. |
 | Uygulanmış değeri doğrula | `verify_applied(obj, seconds=5)` örneğin onayladığı güncel taslağı bekler. Önce örnekte kendi Apply düğmesine tıklayın, ardından dönen değeri testin beklediği sabitle karşılaştırın. |
+| Güncel seçimi veya tablo satırını kontrol et | `expect(obj, "selection", [u"Tools"], seconds=5)` seçili değerleri karşılaştırır. `expect(table, "table_row", {"ID": "3", "Quantity": "15"}, seconds=5)` bütün sütunları aynı görünür satırda arar. Sonuç `matched`, `expected` ve `observed` alanlarını verir. |
+| Ağaç dalını aç, kapat veya seç | `expand(tree, path)`, `collapse(tree, path)` ve `select(tree, path)`. Örneğin `u"Node A \u203a Computer 02 \u203a Inventory App"`. Dal işlemlerine çocukları olan düğümü verin. `get(tree, "expanded")` açık dal yollarını döndürür. |
+
+**Seç** örneğin seçim modelini günceller ve liste öğesini görünür alana kaydırır. `get(obj, "selection")` ile sonucu okuyun. Örneklerde **Ctrl+C** seçilen liste öğesini panoya alır. `copy(obj)` tek seçili öğeyi doğrudan betiğe döndürür. `table_row` filtreden elenen satırları ve gizli sütunları dışarıda bırakır. Sadece kaydırma alanının dışında kalan satırlar tabloya dahil kalır. Sütun adları görünür ve tekil olmalıdır. Boş metni sınamak için sütunu beklenen boş metinle gönderin.
 
 ## `@staticmethod` kütüphanesinin sözleşmesi
 
@@ -30,7 +34,7 @@ Dışa aktarılan `<proje>_objects.sikuli/<proje>_objects.py` modülü nesne ver
 - `region=(x, y, width, height)` isteğe bağlı ekran alanı sınırıdır. Konumu test sırasında ölçün. Katalogdaki eski koordinatları ya da Python takma adını kimlik olarak kullanmayın.
 - Uygulanabilirlik için güncel sağlayıcı verisini kullanın. Erişilebilir değer ve model rengi ekran görüntüsü olmadan sınanabilir. Piksel görünümü, örtülme veya çizim doğruluğu için ayrı görsel test yazın. Çalışan örneğin sentetik modelinden gelen bir gözlemi yerel erişilebilirlik kanıtı olarak kullanmayın.
 
-Aşağıdaki betik Qt örneğinin General sekmesindeki Name ve Apply nesnelerini kullanır. `checkout` yolunu ve `playground_objects` dizinini kendi yerel klasörlerinize göre ayarlayın. Serbest alan ve değer beklemesini betik API’sine eklemek için ortak `wait_for_property` yordamını çalıştırıcı üzerinden kullanın.
+Aşağıdaki betik Qt örneğinin General sekmesindeki Name ve Apply nesnelerini kullanır. `checkout` yolunu ve `playground_objects` dizinini kendi yerel klasörlerinize göre ayarlayın. Diğer okunabilir alanlar için `expect` kullanın. Inspector ve betik aynı doğrulama yordamını kullanır.
 
 ```python
 import os
@@ -62,3 +66,15 @@ with Fixture(checkout, "qt") as session:
 ```
 
 Çalışan uçtan uca örnek için [Python 2.7/Jython testine](../tests/fixture_27.py), kayıt alanları için [dışa aktarma sözleşmesine](objects_format.md) bakın.
+
+## Koşum makinesi
+
+| Kullanım | Gerekenler |
+| --- | --- |
+| Windows’ta Qt örneği | Object Studio kaynakları veya Windows x64 arşivi, Python 3.11 ve uyumlu PyQt5. Windows UI Automation için normal etkileşimli masaüstü oturumu. |
+| EL8’de Qt örneği | Grafik masaüstü ve oturum D-Bus/AT-SPI. Aynı Python ortamında `PyQt5.QtWidgets`, `gi` ve `pyatspi`. EL8 paketleri için RPM envanterini kullanın. |
+| JavaFX örneği | Platforma uygun Java 11 ve JavaFX çalışma ortamı, hazır örnek JAR’ı. Linux’ta GTK 3 ve grafik oturumu. Bu örneğin sentetik model akışı PyAT-SPI olmadan çalışabilir. |
+| CPython 2.7 istemcisi | Python 2.7 ve yukarıdaki Python 3 çalışma ortamı. İstemci Python 3 koşucusunu başlatır. Kaynak klasörü ve `_objects.py` dosyası koşum bilgisayarında bulunmalı. |
+| SikuliX 2.0.5 istemcisi | SikuliX/Jython, Java 11 ve yukarıdaki Python 3 çalışma ortamı. Varsayılan seçim için Linux’ta `start.sh` koşucu tarafından çağrılır. Özel yorumlayıcı yolu gerekiyorsa `OBJECT_STUDIO_PYTHON` verin. |
+
+Linux’ta önce testin koşacağı kullanıcıyla grafik terminalinde `bash setup-linux.sh --check` çalıştırın. X11 üzerinde `su` sonrası varsayılan istemci yolu `start.sh` üzerinden ayrı oturumu hazırlar. Python yolunu elle verdiğinizde koşucu doğrudan çağrılır ve gerekli grafik oturumu test sürecinin ortamından gelmelidir. Doğrulanmış sentetik örneği ve katalog dosyasını aynı sürümden alın. RPM kurulumunu yerel onaylı kaynakla hazırlayın. [Linux kurulumu ve teşhis](offline_setup.md) · [EL8 paket envanteri](../requirements/linux-rhel8-rpm.txt)

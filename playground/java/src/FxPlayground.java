@@ -6,11 +6,14 @@ import javafx.animation.*;
 import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.control.cell.TextFieldTableCell;
+import javafx.scene.input.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
@@ -155,12 +158,31 @@ public class FxPlayground extends Application {
         ListView<String> list = add(tab, "list", "Inventory List", new ListView<>(FXCollections.observableArrayList(names)));
         list.getSelectionModel().selectFirst();
         list.setPrefWidth(285);
+        TextField selection = add(tab, "textbox", "Inventory Selection", new TextField(names.get(0)));
+        selection.setEditable(false);
+        list.getSelectionModel().selectedItemProperty().addListener((obs, previous, current) ->
+                selection.setText(current == null ? "" : current));
+        list.setOnKeyPressed(event -> {
+            String selected = list.getSelectionModel().getSelectedItem();
+            if (event.isShortcutDown() && event.getCode() == KeyCode.C && selected != null) {
+                ClipboardContent content = new ClipboardContent();
+                content.putString(selected);
+                Clipboard.getSystemClipboard().setContent(content);
+                event.consume();
+            }
+        });
         TableView<List<String>> table = add(tab, "table", "Inventory Table", new TableView<>());
+        table.setEditable(true);
         String[] headers = {"ID", "Name", "Category", "Quantity", "Available"};
         for (int i = 0; i < headers.length; i++) {
             final int index = i;
             TableColumn<List<String>, String> column = new TableColumn<>(headers[i]);
             column.setCellValueFactory(row -> new SimpleStringProperty(row.getValue().get(index)));
+            column.setEditable(i == 1);
+            if (i == 1) {
+                column.setCellFactory(TextFieldTableCell.forTableColumn());
+                column.setOnEditCommit(event -> event.getRowValue().set(index, event.getNewValue()));
+            }
             table.getColumns().add(column);
         }
         for (int i = 1; i <= names.size(); i++) {
@@ -168,12 +190,20 @@ public class FxPlayground extends Application {
                     category.getItems().get(i % 3), Integer.toString(i * 5), i % 2 == 0 ? "Yes" : "No"));
         }
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        TextField search = add(tab, "textbox", "Search Inventory", new TextField());
+        search.setPromptText("Find inventory item");
+        FilteredList<List<String>> filtered = new FilteredList<>(table.getItems());
+        table.setItems(filtered);
+        search.textProperty().addListener((obs, previous, query) -> filtered.setPredicate(row ->
+                row.get(1).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))));
+        CheckBox hide = add(tab, "checkbox", "Hide Available column", new CheckBox("Hide Available column"));
+        table.getColumns().get(4).visibleProperty().bind(hide.selectedProperty().not());
         SplitPane data = new SplitPane(table, list);
         data.setDividerPositions(0.70);
         VBox.setVgrow(data, Priority.ALWAYS);
         HBox filters = new HBox(10, caption("Category", category), category,
                 caption("Inventory Option", option), option);
-        VBox view = new VBox(10, filters, data);
+        VBox view = new VBox(10, filters, new HBox(10, search, hide), data, selection);
         view.setPadding(new Insets(14));
         return view;
     }
@@ -239,6 +269,17 @@ public class FxPlayground extends Application {
             TextField field = add("Advanced \u203a " + page, "textbox", "Mode", new TextField(page));
             GridPane form = form();
             form.addRow(0, caption("Mode", field), field);
+            if ("Defaults".equals(page)) {
+                TreeItem<String> root = new TreeItem<>("Node A");
+                for (String computer : Arrays.asList("Computer 01", "Computer 02")) {
+                    TreeItem<String> branch = new TreeItem<>(computer);
+                    branch.getChildren().add(new TreeItem<>("Inventory App"));
+                    root.getChildren().add(branch);
+                }
+                TreeView<String> tree = add("Advanced › Defaults", "tree", "Deployment Tree", new TreeView<>(root));
+                tree.setPrefHeight(210);
+                form.add(tree, 0, 1, 2, 1);
+            }
             nested.getTabs().add(tab(page, form));
         }
         return nested;
@@ -358,14 +399,15 @@ public class FxPlayground extends Application {
         if (node instanceof TableView) {
             TableView<List<String>> table = (TableView<List<String>>) node;
             List<String> headers = new ArrayList<>();
-            table.getColumns().forEach(column -> headers.add(column.getText()));
+            List<TableColumn<List<String>, ?>> columns = table.getVisibleLeafColumns();
+            columns.forEach(column -> headers.add(column.getText()));
             List<Map<String, Object>> cells = new ArrayList<>();
             for (int row = 0; row < table.getItems().size(); row++) {
                 for (int col = 0; col < headers.size(); col++) {
                     Map<String, Object> cell = new LinkedHashMap<>();
                     cell.put("row", row);
                     cell.put("column", col);
-                    cell.put("label", table.getItems().get(row).get(col));
+                    cell.put("label", columns.get(col).getCellData(row));
                     cells.add(cell);
                 }
             }
@@ -373,6 +415,20 @@ public class FxPlayground extends Application {
             data.put("columns", headers.size());
             data.put("headers", headers);
             data.put("cells", cells);
+            data.put("table_visible", true);
+        }
+        if (node instanceof TreeView) {
+            TreeView<String> tree = (TreeView<String>) node;
+            Map<String, TreeItem<String>> entries = new LinkedHashMap<>();
+            treeEntries(tree.getRoot(), "", entries);
+            List<String> expanded = new ArrayList<>();
+            String selected = null;
+            for (Map.Entry<String, TreeItem<String>> item : entries.entrySet()) {
+                if (item.getValue().isExpanded()) expanded.add(item.getKey());
+                if (item.getValue() == tree.getSelectionModel().getSelectedItem()) selected = item.getKey();
+            }
+            options(data, new ArrayList<>(entries.keySet()), selected);
+            data.put("expanded", expanded);
         }
         return data;
     }
@@ -381,6 +437,12 @@ public class FxPlayground extends Application {
         data.put("options", values);
         data.put("options_coverage", "complete");
         data.put("selection", selected == null ? Collections.emptyList() : Collections.singletonList(selected));
+    }
+
+    private static void treeEntries(TreeItem<String> item, String parent, Map<String, TreeItem<String>> entries) {
+        String path = parent.isEmpty() ? item.getValue() : parent + " › " + item.getValue();
+        entries.put(path, item);
+        for (TreeItem<String> child : item.getChildren()) treeEntries(child, path, entries);
     }
 
     private String lastSnapshot;
@@ -493,7 +555,27 @@ public class FxPlayground extends Application {
                 if (!(node instanceof CheckBox)) return false;
                 ((CheckBox) node).setSelected("check".equals(action));
                 return true;
-            case "select":
+            case "expand": case "collapse": case "select":
+                if (node instanceof TreeView) {
+                    TreeView<String> tree = (TreeView<String>) node;
+                    Map<String, TreeItem<String>> entries = new LinkedHashMap<>();
+                    treeEntries(tree.getRoot(), "", entries);
+                    TreeItem<String> target = entries.get(value);
+                    if (target == null) return false;
+                    if ("select".equals(action)) {
+                        for (TreeItem<String> parent = target.getParent(); parent != null; parent = parent.getParent()) {
+                            parent.setExpanded(true);
+                        }
+                        tree.getSelectionModel().select(target);
+                        tree.scrollTo(tree.getRow(target));
+                        tree.requestFocus();
+                    } else {
+                        if (target.isLeaf()) return false;
+                        target.setExpanded("expand".equals(action));
+                    }
+                    return true;
+                }
+                if (!"select".equals(action)) return false;
                 if (node instanceof ComboBox) {
                     ComboBox<String> box = (ComboBox<String>) node;
                     if (Collections.frequency(box.getItems(), value) != 1) return false;
@@ -504,6 +586,8 @@ public class FxPlayground extends Application {
                 ListView<String> list = (ListView<String>) node;
                 if (Collections.frequency(list.getItems(), value) != 1) return false;
                 list.getSelectionModel().select(value);
+                list.scrollTo(list.getSelectionModel().getSelectedIndex());
+                list.requestFocus();
                 return true;
             case "increment": case "decrement":
                 if (!(node instanceof Spinner)) return false;

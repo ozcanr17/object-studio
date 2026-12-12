@@ -4,7 +4,9 @@ set -euo pipefail
 caller=$PWD
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$(pwd -P)
-runtime="${OBJECT_STUDIO_RUNTIME_DIR:-$root/.runtime}"
+source "$root/tools/linux-runtime.sh"
+runtime=$(studio_runtime "$root")
+export OBJECT_STUDIO_RUNTIME_DIR="$runtime"
 
 blue= green= yellow= red= reset=
 if [[ -t 1 && "${TERM:-dumb}" != dumb && -z "${NO_COLOR+x}" ]]; then
@@ -61,6 +63,7 @@ fi
 printf '%s\n' "${PRETTY_NAME:-Linux}"
 printf 'Mimari: %s | Oturum: %s | DISPLAY: %s | WAYLAND_DISPLAY: %s\n' \
     "$(uname -m)" "${XDG_SESSION_TYPE:-bilinmiyor}" "${DISPLAY:-yok}" "${WAYLAND_DISPLAY:-yok}"
+printf 'Çalıştıran kullanıcı: %s (UID %s)\n' "$(id -un)" "$EUID"
 
 missing=()
 if [[ "${VERSION_ID%%.*}" == 8 ]] && command -v rpm >/dev/null; then
@@ -79,6 +82,8 @@ python3-qt5|Object Studio ve Qt örneğinin arayüzü
 python3-gobject-base|Python gi ve AT-SPI bağları
 python3-pyatspi|Python erişilebilirlik istemcisi
 at-spi2-core|Masaüstünün AT-SPI veri yolu ve kayıt servisi
+dbus-daemon|D-Bus ve farklı kullanıcı için dbus-run-session
+glib2|Oturum ve AT-SPI tanısı için gdbus
 gtk3|Linux JavaFX grafik sistemi
 EOF
 fi
@@ -254,6 +259,11 @@ for candidate in "${OBJECT_STUDIO_PYTHON:-}" "$root/.venv/bin/python" python3.6 
 done
 
 section 'Sentetik örneklerin çalışma ortamı'
+if [[ -n "${OBJECT_STUDIO_PYTHON:-}" ]] && ! studio_python_ready "$OBJECT_STUDIO_PYTHON"; then
+    status "$yellow" 'PYTHON AYARI' "Elle seçilen Python Qt taramaya hazır değil · $OBJECT_STUDIO_PYTHON"
+    printf '%s\n' 'Otomatik seçim için env -u OBJECT_STUDIO_PYTHON bash start.sh çalıştırın.'
+fi
+printf 'Çalışma ortamı dizini: %s\n' "$runtime"
 java=
 if [[ -x "$runtime/java/bin/java" ]]; then
     java="$runtime/java/bin/java"
@@ -276,13 +286,25 @@ if command -v rpm >/dev/null; then
     fi
 fi
 javafx_lib="${OBJECT_STUDIO_JAVAFX_LIB:-$runtime/javafx/lib}"
-if [[ -f "$javafx_lib/javafx.controls.jar" ]]; then
-    status "$green" 'JAVAFX' "Çalışma ortamı bulundu · $javafx_lib"
+if [[ -z "${OBJECT_STUDIO_JAVAFX_LIB:-}" && ! -f "$javafx_lib/javafx.controls.jar" &&
+      -f "$root/.tools/javafx/linux/lib/javafx.controls.jar" ]]; then
+    javafx_lib="$root/.tools/javafx/linux/lib"
+fi
+if [[ -f "$javafx_lib/javafx.controls.jar" && -f "$javafx_lib/libglass.so" ]]; then
+    if [[ -n "$java" && -x "$java" ]] &&
+        "$java" --module-path "$javafx_lib" --describe-module javafx.controls >/dev/null 2>&1; then
+        status "$green" 'JAVAFX' "JavaFX modülü açılabiliyor · $javafx_lib"
+    else
+        status "$yellow" 'JAVAFX' "Kitaplık bulundu, Java modülü yükleyemedi · $javafx_lib"
+    fi
     if [[ ! -f "$runtime/javafx/playground.jar" && ! -f playground/java/build/fx-playground.jar ]]; then
         status "$yellow" 'JAR EKSİK' 'JavaFX örneğinin hazır JAR dosyası güncel platform arşivinde bulunur.'
     fi
 else
-    status "$yellow" 'JAVAFX EKSİK' 'Güncel Linux arşivini açın. Paylaşılan kaynak için OBJECT_STUDIO_RUNTIME_DIR ile arşivdeki .runtime klasörünü gösterin.'
+    status "$yellow" 'JAVAFX EKSİK' "Linux JavaFX kitaplıkları bulunamadı · $javafx_lib"
+    printf 'Yerel Linux arşivini açma örneği:\n  mkdir -p %q\n  tar -xzf /yol/Object-Studio-Linux-x64.tar.gz -C %q\n' \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/object-studio" "${XDG_DATA_HOME:-$HOME/.local/share}/object-studio"
+    printf '%s\n' 'Ardından paylaşılan kaynakta bash start.sh veya bash setup-linux.sh --check çalıştırın.'
 fi
 
 section 'Grafik oturumu ve AT-SPI'
@@ -291,7 +313,14 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
     printf '%s\n' 'EKSİK · Linux grafik masaüstünden bir Terminal açın.'
     session_ok=0
 fi
-if command -v gdbus >/dev/null; then
+if studio_needs_private_session; then
+    if result=$(studio_run_private_session "$root" true 2>&1); then
+        status "$green" 'AT-SPI' 'Bu kullanıcıyla ayrı D-Bus ve AT-SPI oturumu başlatılabiliyor.'
+    else
+        status "$red" 'OTURUM' "$result"
+        session_ok=0
+    fi
+elif command -v gdbus >/dev/null; then
     if result=$(gdbus call --session --timeout 10 --dest org.a11y.Bus \
         --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress 2>&1) && [[ "$result" == *unix:* ]]; then
         status "$green" 'OK' 'Oturum D-Bus üzerinden AT-SPI veri yolu yanıt verdi.'
@@ -316,24 +345,13 @@ fi
 if (( ! session_ok )) || [[ -z "$selected" && "$bundled" == 0 ]]; then
     if (( launch )) && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
         status "$yellow" 'SINIRLI' 'Qt erişilebilirlik denetimi tamamlanmadı. JavaFX sentetik örneğini deneyebilirsiniz.'
-        if [[ -n "$selected" ]]; then
-            OBJECT_STUDIO_PYTHON="$selected" exec bash start.sh
-        fi
         exec bash start.sh
     fi
     exit 1
 fi
 
-if [[ -n "$selected" ]]; then
-    printf 'Başlatma: OBJECT_STUDIO_PYTHON=%q bash start.sh\n' "$selected"
-else
-    printf '%s\n' 'Başlatma: env -u OBJECT_STUDIO_PYTHON bash start.sh'
-fi
-printf '%s\n' 'Canlı keşfi doğrulamak için Örneği Aç → Canlı Tarama ile Qt örneğini deneyin.'
+printf '%s\n' 'Başlatma: bash start.sh' \
+    'Canlı keşfi doğrulamak için Qt → Örneği Aç → Canlı Tarama yolunu izleyin.'
 if (( launch )); then
-    if [[ -n "$selected" ]]; then
-        OBJECT_STUDIO_PYTHON="$selected" exec bash start.sh
-    else
-        exec env -u OBJECT_STUDIO_PYTHON bash start.sh
-    fi
+    exec bash start.sh
 fi

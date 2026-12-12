@@ -86,16 +86,27 @@ PyAT-SPI ve PyGObject içe aktarımlarını her yorumlayıcıda ayrı doğrulay�
 
 ### JavaFX ve VMware paylaşılan kaynak klasörü
 
-Güncel Linux arşivini VM’de bir kez `~/object-studio-test` dizinine çıkarın. Arşivde Linux JavaFX kitaplıkları, Java 11 ve hazır JAR vardır. Arşiv içindeki **Object-Studio** klasöründe `bash start.sh` yeterlidir. VMware’de Windows kaynak klasörüne bağlı geliştirmeye devam etmek için Linux çalışma ortamını şu şekilde gösterin:
+Güncel Linux arşivinde Linux JavaFX kitaplıkları, Java 11 ve hazır örnek JAR’ı vardır. Arşiv içindeki **Object-Studio** klasöründe `bash start.sh` yeterlidir. VMware paylaşılan kaynak klasöründen çalışırken arşivi Linux kullanıcısının veri dizinine bir kez çıkarın:
 
 ```bash
 cd /mnt/hgfs/object_studio
-export OBJECT_STUDIO_RUNTIME_DIR="$HOME/object-studio-test/Object-Studio/.runtime"
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/object-studio"
+tar -xzf /yol/Object-Studio-Linux-x64.tar.gz -C "${XDG_DATA_HOME:-$HOME/.local/share}/object-studio"
 bash setup-linux.sh --check
-OBJECT_STUDIO_PYTHON=/usr/bin/python3.6 bash start.sh
+bash start.sh
 ```
 
-Son komut CentOS sistem Python’unda PyQt5 zaten varsa Qt ve AT-SPI için onu seçer. Sistem PyQt5 yoksa `OBJECT_STUDIO_PYTHON` vermeden `bash start.sh` ile arşivdeki Python/PyQt5’i ve JavaFX’i kullanın. Bu durumda Qt erişilebilirlik taraması ayrıca sistem paketleri gerektirebilir. Paylaşılan klasörde Python değişiklikleri uygulamayı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
+Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı seçer. Yalnız PyQt5 bulunan ortamda Inspector ve JavaFX örnek modeli açılabilir. Qt canlı taraması için eksik çalışma zamanı ayrıca raporlanır. Yerel çalışma ortamı otomatik bulunur. Başka bir dizin kullandıysanız `OBJECT_STUDIO_RUNTIME_DIR` ile arşivdeki `.runtime` klasörünü gösterebilirsiniz. Paylaşılan klasördeki Python değişiklikleri programı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
+
+**Canlı Tarama** Linux’ta Inspector’ın açtığı Qt veya JavaFX örneğinden doğrudan başlar. Qt için **Tıklayarak Seç** ayrı işlemdir. PyAT-SPI denetimi başarılı olduğu halde Qt görünmüyorsa pencereyi masaüstündeki aynı kullanıcı oturumunda yeniden açın ve **Canlı Tarama**’yı tekrar deneyin. **Sentetik örneklerin çalışma ortamı** satırı JavaFX kitaplığı ile Java modülünün yüklenebilirliğini ayrı gösterir.
+
+### Root veya farklı bir kullanıcıyla açılış
+
+X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Teşhis, işlemin kullanıcı adını ve UID değerini gösterir. Başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında başlatıcı geçici, ayrı bir D-Bus ve AT-SPI oturumu açar. Inspector ve kendi başlattığı örnekler seçilen UID ile çalışır.
+
+Bu yol geçerli `DISPLAY` ve X11 oturumunun yetkilendirmesini kullanır. Oturum değişikliği bunları temizliyorsa yetkili X11 terminalinden başlatın veya hedef kullanıcının kendi grafik oturumunu açın. Wayland’da kullanıcı değiştirildiğinde hedef kullanıcının kendi grafik oturumu gerekir. Ayrı oturum için `dbus-run-session`, `gdbus` ve `at-spi2-core` bulunmalıdır.
+
+Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux arşivini komutu çalıştıran kullanıcının veri dizinine çıkarın. Root için bu dizin varsayılan olarak `/root/.local/share/object-studio` olur. Tek bir yönetilen, güvenilir kurulum klasöründen birden fazla hesap çalıştırılacaksa platform arşivinin içindeki **Object-Studio** klasöründen başlatın.
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 

@@ -1,5 +1,6 @@
 """Python 2.7 and Jython client for the Object Studio fixture test runner."""
 
+import errno
 import json
 import os
 import subprocess
@@ -25,6 +26,7 @@ class Fixture(object):
         bundled = os.path.join(runtime, "python", "python.exe" if windows else "bin/python3")
         self.python_executable = (python_executable or os.environ.get("OBJECT_STUDIO_PYTHON")
                                   or (bundled if os.path.isfile(bundled) else local))
+        self.use_linux_launcher = not windows and not (python_executable or os.environ.get("OBJECT_STUDIO_PYTHON"))
         self.environment = os.environ.copy()
         if self.python_executable == bundled:
             self.environment["PYTHONPATH"] = os.path.join(runtime, "qt")
@@ -37,9 +39,11 @@ class Fixture(object):
 
     def __enter__(self):
         cwd = self.checkout
-        self.process = subprocess.Popen(
-            [self.python_executable, "-u", "-m", "object_studio.fixture_rpc", self.kind],
-            cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=self.environment)
+        command = (["bash", os.path.join(cwd, "start.sh"), "--fixture-rpc", self.kind]
+                   if self.use_linux_launcher
+                   else [self.python_executable, "-u", "-m", "object_studio.fixture_rpc", self.kind])
+        self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        env=os.environ.copy() if self.use_linux_launcher else self.environment)
         try:
             self._response()
         except Exception:
@@ -50,7 +54,11 @@ class Fixture(object):
     def __exit__(self, exc_type, exc_value, traceback):
         if self.process is not None:
             try:
-                self.process.stdin.close()
+                try:
+                    self.process.stdin.close()
+                except IOError as error:
+                    if error.errno != errno.EPIPE:
+                        raise
                 self.process.wait()
             finally:
                 self.process.stdout.close()
@@ -84,7 +92,7 @@ class Fixture(object):
     def operate(self, component, operation, value="", region=None, timeout=None):
         """Use an exported fixture locator, with a pre-action bounds and time guard."""
         if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
-                             "increment", "decrement", "verify"):
+                             "increment", "decrement", "verify", "expand", "collapse"):
             raise ValueError("Unsupported fixture component operation.")
         if operation == "value" and not isinstance(value, string_types):
             value = str(value)
@@ -129,6 +137,16 @@ class Fixture(object):
     def select(self, component, option, region=None, timeout=None):
         self.operate(component, "select", option, region, timeout)
 
+    def expand(self, component, path, region=None, timeout=None):
+        self.operate(component, "expand", path, region, timeout)
+
+    def collapse(self, component, path, region=None, timeout=None):
+        self.operate(component, "collapse", path, region, timeout)
+
+    def expect(self, component, field, expected, seconds=2, region=None, timeout=None):
+        return self._request("expect", component, field=field, expected=expected, seconds=seconds,
+                             region=region, timeout=timeout)
+
     def set_checked(self, component, checked, region=None, timeout=None):
         if not isinstance(checked, bool):
             raise ValueError("Use True or False for checked.")
@@ -146,7 +164,7 @@ class Fixture(object):
             return self.set_text(component, value, region, timeout)
         if role == "checkbox":
             return self.set_checked(component, value, region, timeout)
-        if role in ("list", "combobox"):
+        if role in ("list", "combobox", "tree"):
             return self.select(component, value, region, timeout)
         if role in ("spinbox", "date", "slider"):
             return self.set_value(component, value, region, timeout)
@@ -154,6 +172,11 @@ class Fixture(object):
 
     def copy(self, component, region=None, timeout=None):
         """Read text to the test script for transport between fixture components."""
+        if component["role"] in ("list", "combobox", "tree"):
+            selected = self.get(component, "selection", region, timeout)
+            if len(selected) != 1:
+                raise ValueError("Select exactly one fixture option before copying.")
+            return selected[0]
         value = self.get(component, region=region, timeout=timeout)
         if not isinstance(value, string_types):
             raise ValueError("The component did not provide a text value.")

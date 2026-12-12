@@ -86,7 +86,8 @@ def snapshot(session, title, cancelled):
         if states.contains(pyatspi.STATE_DEFUNCT):
             raise RuntimeError("An AT-SPI node disappeared during scan. Scan again.")
         role = node.getRoleName()
-        showing = states.contains(pyatspi.STATE_SHOWING)
+        showing = states.contains(pyatspi.STATE_SHOWING) and (
+            parent < 0 or rows[parent]["props"]["visible"]["value"] is True)
         props = {"visible": supported(showing), "enabled": supported(states.contains(pyatspi.STATE_ENABLED))}
         if states.contains(pyatspi.STATE_SELECTABLE) or role in ("check box", "toggle button", "radio button"):
             props["selected"] = supported(states.contains(pyatspi.STATE_SELECTED) or

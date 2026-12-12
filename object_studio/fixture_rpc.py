@@ -99,7 +99,7 @@ def execute(session, request):
             raise ValueError("Window coordinates must be whole, signed 32-bit screen coordinates.")
         return mover(session, title, x, y)
     if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
-                         "increment", "decrement", "verify", "component_region"):
+                         "increment", "decrement", "verify", "component_region", "expect", "expand", "collapse"):
         raise ValueError("Unsupported fixture request.")
     locator = request.get("locator")
     if not isinstance(locator, dict) or locator.get("fixture") != session.kind:
@@ -129,6 +129,23 @@ def execute(session, request):
         if "read" not in capture.available_actions(session, record):
             raise ValueError("No readable property is currently available.")
         return record
+    if operation == "expect":
+        field, expected, seconds = (request.get(name) for name in ("field", "expected", "seconds"))
+        if not isinstance(field, str) or field not in capture.check_fields(record):
+            raise ValueError("The fixture cannot check this property.")
+        if not finite(seconds) or not 0 < seconds <= 120:
+            raise ValueError("Use a verification timeout from 0 to 120 seconds.")
+        if field == "table_row":
+            headers = capture.table_columns(record["properties"])
+            if (not isinstance(expected, dict) or not expected or not set(expected).issubset(headers)
+                    or not all(isinstance(value, str) for value in expected.values())):
+                raise ValueError("Provide visible column names and expected text from a single row.")
+        try:
+            result = capture.wait_for_property(session, title, record, field, expected, seconds, Event())
+        except capture.PropertyCheckTimeout as error:
+            return {"matched": False, "expected": expected, "observed": error.observation}
+        match = next(row for row, _, _ in result[0] if row["locator"] == locator)
+        return {"matched": True, "expected": expected, "observed": capture.check_observation(match, field, expected)}
     value = request.get("value", "")
     if not isinstance(value, str):
         raise ValueError("The fixture value must be text.")

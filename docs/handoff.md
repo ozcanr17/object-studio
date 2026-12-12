@@ -22,6 +22,15 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 
 ## Doğrulama
 
+### Koleksiyon kontrolleri ve Linux başlatma
+
+- Tablo kontrolünde işaretlenen sütunlar aynı satırda eşleşir. Örnekler gizli sütunları ve filtreden elenen satırları gözlemden çıkarır. Kaydırma alanının dışındaki satırlar veri kapsamında kalır. Zaman aşımında son okunabilen en yakın satır gösterilir. Liste, açılır liste ve ağaç kontrolleri seçenekleri önce yeniden okur.
+- Qt ve JavaFX örneklerinde **Advanced → Defaults** altında iç içe Deployment Tree bulunur. Seçim, düğüm yolunu doğrular ve gerekiyorsa üst dalları açar. Liste seçimi örneğin seçim modeline gönderilir ve seçilen öğeye kaydırılır. Py2/Jython istemcisi `expect`, `expand`, `collapse` ve seçimden okuyan `copy` sağlar. [Koşum sözleşmesi](sikulix_automation.md)
+- Linux başlatıcısı yerel arşivden JavaFX ortamını bulur ve PyQt5, gi, PyAT-SPI’yi bir arada yükleyebilen yorumlayıcıya öncelik verir. Qt Canlı Tarama, Linux’ta Inspector’ın başlattığı örnek oturumunu doğrudan tarar. `setup-linux.sh --check` arşiv yolunu, modül ve grafik oturum durumunu ayrı gösterir. [Çevrimdışı kurulum](offline_setup.md)
+- CentOS 8 VM’de önceki başlatma hatası, grafik oturumu `admin` kullanıcısına aitken programın `root` olarak açılmasından kaynaklanıyordu. Grafik kullanıcı oturumunda Python 3.6.8, PyQt5 5.15.0, PyAT-SPI 2.26 ve AT-SPI veri yolu doğrulandı. Qt canlı taramasında Lists açılınca sayaç arttı. Qt ve JavaFX istemci koşumlarında satır eşleşmesi, seçim, kopyalama ve ağaç işlemleri geçti. CentOS sağlayıcısı açılır listenin adı yerine seçili metni bildirebiliyor. Qt örneğinin sabit erişilebilir adı ve sağlayıcının ham adı ayrı tutulur. Gizli sayfanın alt nesneleri görünür sayılmaz. [CentOS teşhis ve test günlüğü](../.evidence/collection-centos/probe.log)
+- Windows’ta Qt ve JavaFX masaüstü testleri ile SikuliX 2.0.5’in Jython istemcisinde JavaFX satır, seçim, kopyalama ve ağaç testleri geçti. Ubuntu WSL’de JavaFX masaüstü ve Qt fixture iç testleri geçti. WSL’de PyAT-SPI eksikliği ayrıştırıldı. [Windows](../.evidence/collection-windows/smoke.log) · [Jython](../.evidence/collection-windows/jython.log) · [WSL](../.evidence/collection-linux/smoke.log)
+- CentOS X11’de UID 0 ve masaüstü kullanıcısı sınandı. `su` sonrası farklı kullanıcıya ait bir oturum devralınırsa başlatıcı seçilen UID için geçici D-Bus ve AT-SPI kullanır. Qt 5 örneği ayrı AT-SPI bağlantısını QApplication’dan önce kaydeder. Sistem paketleri, SELinux ve ekran erişimi ayarları mevcut haliyle kullanıldı. Root altında Qt canlı taraması ile Qt ve JavaFX istemci testlerinde satır kontrolü, seçim, kopyalama ve ağaç işlemleri geçti. [Root koşum günlüğü](../.evidence/collection-centos/root-launcher-test.log) · [Linux başlatma](offline_setup.md#root-veya-farklı-bir-kullanıcıyla-açılış)
+
 ### Kontrol sonucu, pencere vurgusu ve nesne listesi
 
 - **Kontrol** eşleştiğinde okunan değeri gösterir. Süre dolduğunda beklenen değer ile son başarılı okuma görünür. Başarılı okuma yoksa **Okunamadı** gösterilir. Seçici ve işlem hataları ayrı raporlanır. Önceki `TimeoutError` sözleşmesi alt sınıf yoluyla korunur.

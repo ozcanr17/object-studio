@@ -1,6 +1,21 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Dalı Aç": "Expand Branch",
+    "Dalı Kapat": "Collapse Branch",
+    "Açık dallar": "Expanded branches",
+    "Görünen tablo kapsamı": "Visible table coverage",
+    "Seçim yok": "No selection",
+    "Beklenen seçenek": "Expected option",
+    "Tabloda satır eşleşmesi": "Match a table row",
+    "Çocukları olan bir dal seçin.": "Choose a branch with children.",
+    "Kontrol edilebilen alan bulunamadı.": "No property can be checked.",
+    "Bir satırda eşleşmesi gereken sütunları işaretleyin.": "Choose the columns that must match in the same row.",
+    "En az bir sütun seçin.": "Choose at least one column.",
+    "İşaretlediğiniz seçeneği örnekte seçin. Çift tıklama veya Enter da uygular.":
+        "Select the highlighted option in the sample. Double-click or press Enter to apply.",
+    "JavaFX çalışma ortamı eksik. Linux arşivini açın ve bash setup-linux.sh --check çalıştırın.":
+        "The JavaFX runtime is missing. Extract the Linux archive and run bash setup-linux.sh --check.",
     "Kontrol": "Check",
     "Kontrol edilecek alan": "Property to check",
     "Beklenen değer": "Expected value",

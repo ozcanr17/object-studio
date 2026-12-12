@@ -46,6 +46,7 @@ ACTION_TITLES = {
     "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
     "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
     "increment": "Artır", "decrement": "Azalt", "check_value": "Kontrol", "open_tab": "Sekmeyi Aç",
+    "expand": "Dalı Aç", "collapse": "Dalı Kapat",
 }
 ASSETS = Path(__file__).with_name("assets")
 APP_ICON = ASSETS / "object-studio.svg"
@@ -374,7 +375,7 @@ class ValueCheck(C.QRunnable):
             return
         else:
             match = next(row for row, _, _ in snapshot[0] if key(row) == key(self.record))
-            result = True, match["properties"][self.field]
+            result = True, capture.check_observation(match, self.field, self.expected)
         if not self.cancelled.is_set():
             self.signals.done.emit(self, result)
 
@@ -480,12 +481,13 @@ class InspectorHeading(W.QWidget):
 
 
 class ScanJob(C.QRunnable):
-    def __init__(self, session, title, action=None, live_scope=None):
+    def __init__(self, session, title, action=None, live_scope=None, check_prompt=False):
         super().__init__()
         self.session = session
         self.title = title
         self.action = action
         self.live_scope = live_scope
+        self.check_prompt = check_prompt
         self.applied = False
         self.fixture_highlight = False
         self.cancelled = Event()
@@ -996,11 +998,17 @@ class Studio(W.QMainWindow):
         self.copy_options_button = button(tr_text("Listeyi Kopyala"), self.copy_options,
                                           tr_text("Aramayla eşleşen seçenekleri satır satır kopyala."))
         options_toolbar.addWidget(self.copy_options_button)
+        self.apply_option_button = button(tr_text("Seçimi Uygula"), self.apply_list_option,
+                                          tr_text("İşaretlediğiniz seçeneği örnekte seçin. Çift tıklama veya Enter da uygular."))
+        options_toolbar.addWidget(self.apply_option_button)
         options_layout.addLayout(options_toolbar)
         self.option_source = label("", "muted")
         options_layout.addWidget(self.option_source)
         self.options = W.QListWidget()
         self.options.setAccessibleName(tr_text("Örnek uygulamadan okunan seçenekler"))
+        self.options.itemActivated.connect(lambda item: self.apply_list_option())
+        self.options.currentItemChanged.connect(self.update_option_button)
+        self.options.itemSelectionChanged.connect(self.update_option_button)
         options_layout.addWidget(self.options, 1)
         self.inspector.addTab(self.options_page, tr_text("Seçenekler"))
         self.data_page = W.QWidget()
@@ -1288,7 +1296,8 @@ class Studio(W.QMainWindow):
         for action, tool in self.action_tools.items():
             icon = {"check_value": "check", "increment": "value", "decrement": "value",
                     "open_tab": "navigate"}.get(action, action)
-            tool.setIcon(material_icon(icon, theme["text"]))
+            tool.setIcon(tinted_icon(ASSETS / "chrome" / (icon + ".svg"), theme["text"])
+                         if action in ("expand", "collapse") else material_icon(icon, theme["text"]))
         self.action_header.arrange()
         self.copy_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "copy.svg", theme["text"]))
         self.apply_alias_button.setIcon(tinted_icon(ASSETS / "chrome" / "confirm.svg", theme["accent"]))
@@ -1626,6 +1635,7 @@ class Studio(W.QMainWindow):
                                           and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
         self.action_panel.setEnabled(editing and not busy)
+        self.update_option_button()
         for tool in self.action_tools.values():
             tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and not busy and bool(self.catalog.records))
@@ -1805,6 +1815,8 @@ class Studio(W.QMainWindow):
                     elif action == "read":
                         actual = next((item for item in catalog.records if key(item) == key(job.action[0])), None)
                         feedback = self.read_feedback(actual)
+                        if job.check_prompt and actual:
+                            C.QTimer.singleShot(0, lambda: self.prompt_value_check(actual))
                     elif action in ("navigate", "open_tab"):
                         path = job.action[0]["tab"] if action == "open_tab" else job.action[2]
                         feedback = tr_text("Sekme açıldı · ") + path
@@ -1897,7 +1909,8 @@ class Studio(W.QMainWindow):
         elif self.live:
             self.stop_live()
         elif self.session and not self.job:
-            if self.session.uses_fixture_model:
+            if self.session.uses_fixture_model or (sys.platform.startswith("linux") and self.session.kind == "qt"):
+                self.active_title = self.session.titles[0]
                 self.begin_live()
             else:
                 self.arm_pick(for_live=True)
@@ -2519,6 +2532,7 @@ class Studio(W.QMainWindow):
             matches += match
         self.copy_options_button.setEnabled(matches > 0)
         self.option_count.setText(tr_text("{} / {} seçenek").format(matches, total) if query else tr_text("{} seçenek").format(total))
+        self.update_option_button()
 
     def record_actions(self, record):
         if id(record) in self.ambiguous_rows:
@@ -2559,7 +2573,17 @@ class Studio(W.QMainWindow):
             self.action_button.setText(tr_text("Seçimi Uygula"))
     def choose_action(self, action):
         if action == "check_value" and self.active_record:
-            self.prompt_value_check(self.active_record)
+            if self.active_record["role"] in ("list", "combobox", "table", "tree"):
+                self.start_action(self.active_record, "read", "", check_prompt=True)
+            else:
+                self.prompt_value_check(self.active_record)
+        elif action in ("expand", "collapse") and self.active_record:
+            path = self.action_choice.currentText()
+            if not any(option.startswith(path + " › ")
+                       for option in self.active_record["properties"]["options"]["value"]):
+                self.show_action_feedback(tr_text("Çocukları olan bir dal seçin."), warning=True)
+                return
+            self.start_action(self.active_record, action, path)
         elif action in ("text", "value"):
             self.cancel_value_check(announce=False)
             self.action_panel.show()
@@ -2572,6 +2596,20 @@ class Studio(W.QMainWindow):
             self.action_choice.showPopup()
         elif self.active_record and action in self.record_actions(self.active_record):
             self.start_action(self.active_record, action, "")
+
+    def update_option_button(self):
+        can_select = "select" in self.record_actions(self.active_record)
+        self.apply_option_button.setVisible(can_select)
+        item = self.options.currentItem()
+        enabled = bool(can_select and item and item.isSelected() and not item.isHidden()
+                       and not (self.job or self.live or self.pick_armed))
+        if enabled:
+            enabled = self.active_record["properties"]["options"]["value"].count(item.text()) == 1
+        self.apply_option_button.setEnabled(enabled)
+
+    def apply_list_option(self):
+        if self.apply_option_button.isEnabled():
+            self.start_action(self.active_record, "select", self.options.currentItem().text())
 
     def run_component_action(self):
         record = self.active_record
@@ -2589,14 +2627,14 @@ class Studio(W.QMainWindow):
             value = self.action_choice.currentText()
         self.start_action(record, action, value)
 
-    def start_action(self, record, action, value):
+    def start_action(self, record, action, value, *, check_prompt=False):
         if not self.session or self.job or self.live or self.pick_armed:
             return
         self.cancel_value_check(announce=False)
         if action != "read":
             self.clear_export()
         title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action == "read" else None
-        self.job = ScanJob(self.session, title, (record, action, value))
+        self.job = ScanJob(self.session, title, (record, action, value), check_prompt=check_prompt)
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
         self.show_action_feedback(tr_text("Değer okunuyor…" if action == "read" else "İşlem uygulanıyor…"))
@@ -2604,12 +2642,16 @@ class Studio(W.QMainWindow):
         C.QThreadPool.globalInstance().start(self.job)
 
     def prompt_value_check(self, record):
+        fields = capture.check_fields(record)
+        if not fields:
+            self.show_action_feedback(tr_text("Kontrol edilebilen alan bulunamadı."), warning=True)
+            return
         dialog = StudioDialog(self, tr_text("Kontrol"))
         form = W.QFormLayout()
         field = W.QComboBox()
         names = {"value": "Değer", "selected": "İşaret veya seçim durumu", "selection": "Seçili seçenek",
-                 "applied_value": "Doğrulanan son değer"}
-        for key in capture.check_fields(record):
+                 "applied_value": "Doğrulanan son değer", "table_row": "Tabloda satır eşleşmesi"}
+        for key in fields:
             field.addItem(tr_text(names.get(key) or FIELDS[key]), key)
         expected = ActionEditor()
         expected.setFixedHeight(54)
@@ -2619,8 +2661,49 @@ class Studio(W.QMainWindow):
         seconds.setRange(1, 120)
         seconds.setValue(2)
         seconds.setSuffix(tr_text(" sn"))
+        props = record["properties"]
+        choice = ObjectTypeFilter()
+        choice.addItem(tr_text("Seçim yok"), "")
+        for option in dict.fromkeys(props.get("options", {}).get("value") or []):
+            choice.addItem(option, option)
+        observed = props.get("selection", {}).get("value") or []
+        if len(observed) == 1:
+            choice.setCurrentIndex(max(0, choice.findData(observed[0])))
+        choice.setAccessibleName(tr_text("Beklenen seçenek"))
+        editors = W.QStackedWidget()
+        editors.addWidget(expected)
+        editors.addWidget(choice)
+        table_fields = {}
+        column_area = W.QScrollArea(widgetResizable=True)
+        column_form = W.QWidget()
+        column_rows = W.QFormLayout(column_form)
+        column_rows.addRow(label(tr_text("Bir satırda eşleşmesi gereken sütunları işaretleyin."), "muted"))
+        for header in capture.table_columns(props):
+            include = W.QCheckBox(header)
+            cell = W.QLineEdit(placeholderText=tr_text("Beklenen değer"))
+            cell.setAccessibleName(header)
+            cell.setEnabled(False)
+            include.toggled.connect(cell.setEnabled)
+            column_rows.addRow(include, cell)
+            table_fields[header] = (include, cell)
+        column_area.setWidget(column_form)
+        column_area.setMinimumHeight(min(225, 48 + len(table_fields) * 31) if table_fields else 0)
+        editors.addWidget(column_area)
+
+        def show_editor():
+            name = field.currentData()
+            page = column_area if name == "table_row" else choice if name == "selection" and choice.count() > 1 else expected
+            editors.setCurrentWidget(page)
+            editors.setFixedHeight(page.minimumHeight() if page is not choice else choice.sizeHint().height())
+
+        field.currentIndexChanged.connect(show_editor)
+        if "selection" in fields and choice.count() > 1:
+            field.setCurrentIndex(field.findData("selection"))
+        elif "table_row" in fields:
+            field.setCurrentIndex(field.findData("table_row"))
+        show_editor()
         form.addRow(tr_text("Kontrol edilecek alan"), field)
-        form.addRow(tr_text("Beklenen değer"), expected)
+        form.addRow(tr_text("Beklenen değer"), editors)
         form.addRow(tr_text("Bekleme süresi"), seconds)
         dialog.content.addLayout(form)
         error = label("", "notice")
@@ -2632,20 +2715,28 @@ class Studio(W.QMainWindow):
         dialog.content.addWidget(buttons)
 
         def accept():
+            name = field.currentData()
             try:
-                value = capture.prepare_expected(record, field.currentData(), expected.toPlainText())
+                if editors.currentWidget() is column_area:
+                    value = {header: cell.text() for header, (include, cell) in table_fields.items() if include.isChecked()}
+                    if not value:
+                        raise ValueError("En az bir sütun seçin.")
+                elif editors.currentWidget() is choice:
+                    value = [choice.currentData()] if choice.currentData() else []
+                else:
+                    value = capture.prepare_expected(record, name, expected.toPlainText())
             except ValueError as problem:
                 error.setText(tr_text(str(problem)))
                 error.show()
                 C.QTimer.singleShot(5000, error.hide)
                 return
-            self.start_value_check(record, field.currentData(), value, seconds.value())
+            self.start_value_check(record, name, value, seconds.value())
             dialog.accept()
 
         buttons.accepted.connect(accept)
         expected.submitted.connect(accept)
         buttons.rejected.connect(dialog.reject)
-        expected.setFocus()
+        editors.currentWidget().setFocus()
         dialog.exec_()
 
     def start_value_check(self, record, field, expected, seconds):
@@ -2748,7 +2839,7 @@ class Studio(W.QMainWindow):
                 if text:
                     state += " · " + text
             return (tr_text("Durum · ") if summary else tr_text("Okundu · ")) + state
-        if role in ("list", "combobox"):
+        if role in ("list", "combobox", "tree"):
             results = []
             options = props.get("options", {})
             if options.get("status") == "supported":

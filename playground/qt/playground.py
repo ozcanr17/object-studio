@@ -16,6 +16,8 @@ NUMBER_MIN, NUMBER_MAX = 10, 100
 
 def tag(widget, title):
     widget.setAccessibleName(title)
+    if isinstance(widget, W.QComboBox):
+        widget.setAccessibleDescription("os-control-name:" + title)
     return widget
 
 
@@ -155,17 +157,26 @@ class Playground(W.QWidget):
         lists.addRow(self.options)
         self.selection = tag(W.QLineEdit(), "Inventory Selection")
         self.selection.setReadOnly(True)
-        self.options.currentTextChanged.connect(self.selection.setText)
+        self.options.itemSelectionChanged.connect(lambda: self.selection.setText(
+            self.options.selectedItems()[0].text() if self.options.selectedItems() else "No selection"))
+        W.QShortcut(G.QKeySequence.Copy, self.options, activated=self.copy_selection)
         lists.addRow(self.selection)
         self.search = self.field(lists, "Search Inventory", W.QLineEdit())
         self.table = tag(W.QTableWidget(40, 4), "Inventory Table")
         self.table.setHorizontalHeaderLabels(["ID", "Name", "Category", "Value"])
-        self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        self.table.setEditTriggers(W.QAbstractItemView.DoubleClicked | W.QAbstractItemView.EditKeyPressed)
         self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
         for i in range(1, 41):
             for j, value in enumerate([i, "Inventory Item {}".format(i), "Group {}".format(i % 4 + 1), i * 5]):
-                self.table.setItem(i - 1, j, W.QTableWidgetItem(str(value)))
+                cell = W.QTableWidgetItem(str(value))
+                if j != 1:
+                    cell.setFlags(cell.flags() & ~C.Qt.ItemIsEditable)
+                self.table.setItem(i - 1, j, cell)
+        self.hide_value = W.QCheckBox("Hide Value column")
+        self.hide_value.toggled.connect(self.hide_table_value)
+        lists.addRow(self.hide_value)
         lists.addRow(self.table)
+        self.table.itemChanged.connect(self.describe_table)
         self.search.textChanged.connect(self.filter_table)
         self.theme.currentIndexChanged.connect(self.describe_collections)
         self.option.currentIndexChanged.connect(self.describe_collections)
@@ -253,6 +264,8 @@ class Playground(W.QWidget):
             ("click", "button"): W.QAbstractButton, ("click", "checkbox"): W.QAbstractButton,
             ("click", "radio"): W.QRadioButton, ("click", "toggle"): W.QAbstractButton,
             ("select", "combobox"): W.QComboBox, ("select", "list"): W.QListWidget,
+            ("select", "tree"): W.QTreeWidget, ("expand", "tree"): W.QTreeWidget,
+            ("collapse", "tree"): W.QTreeWidget,
             ("check", "checkbox"): W.QCheckBox, ("uncheck", "checkbox"): W.QCheckBox,
             ("value", "spinbox"): W.QSpinBox, ("value", "date"): W.QDateEdit, ("value", "slider"): W.QSlider,
             ("increment", "spinbox"): W.QSpinBox, ("decrement", "spinbox"): W.QSpinBox,
@@ -282,7 +295,7 @@ class Playground(W.QWidget):
         if action == "reveal":
             kind = {"textbox": (W.QLineEdit, W.QTextEdit, W.QPlainTextEdit), "button": W.QAbstractButton,
                     "checkbox": W.QAbstractButton, "radio": W.QRadioButton, "toggle": W.QAbstractButton,
-                    "combobox": W.QComboBox, "list": W.QListWidget, "table": W.QTableWidget,
+                    "combobox": W.QComboBox, "list": W.QListWidget, "table": W.QTableWidget, "tree": W.QTreeWidget,
                     "slider": W.QSlider, "spinbox": W.QSpinBox, "date": W.QDateEdit,
                     "label": W.QLabel, "canvas": Geometry}.get(role)
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
@@ -347,17 +360,36 @@ class Playground(W.QWidget):
                 if not widget.minimum() <= number <= widget.maximum():
                     return False
                 widget.setValue(number)
+        elif isinstance(widget, W.QTreeWidget):
+            matches = [item for path, item in self.tree_entries(widget) if path == value]
+            if len(matches) != 1 or (action != "select" and not matches[0].childCount()):
+                return False
+            item = matches[0]
+            if action == "select":
+                parent = item.parent()
+                while parent is not None:
+                    parent.setExpanded(True)
+                    parent = parent.parent()
+                widget.setCurrentItem(item, 0, C.QItemSelectionModel.ClearAndSelect)
+                widget.scrollToItem(item)
+                widget.setFocus()
+            else:
+                item.setExpanded(action == "expand")
         else:
             if isinstance(widget, W.QComboBox):
                 choices = [widget.itemText(i) for i in range(widget.count())]
                 if choices.count(value) != 1:
                     return False
                 widget.setCurrentIndex(choices.index(value))
+                widget.activated[int].emit(widget.currentIndex())
             else:
                 choices = [widget.item(i).text() for i in range(widget.count())]
                 if choices.count(value) != 1:
                     return False
-                widget.setCurrentRow(choices.index(value))
+                widget.setCurrentRow(choices.index(value), C.QItemSelectionModel.ClearAndSelect)
+                widget.scrollToItem(widget.currentItem())
+                widget.setFocus()
+                widget.itemClicked.emit(widget.currentItem())
         return True
 
     def hide_outline(self):
@@ -407,13 +439,41 @@ class Playground(W.QWidget):
         self.inspector_data[self.options.accessibleName()] = "os-options:" + json.dumps(data, ensure_ascii=False)
         self.publish_inspector_data()
 
+    def copy_selection(self):
+        selected = self.options.selectedItems()
+        if selected:
+            W.QApplication.clipboard().setText("\n".join(item.text() for item in selected))
+
+    @staticmethod
+    def tree_entries(tree):
+        def visit(item, parent):
+            path = "{} › {}".format(parent, item.text(0)) if parent else item.text(0)
+            yield path, item
+            for i in range(item.childCount()):
+                yield from visit(item.child(i), path)
+        for i in range(tree.topLevelItemCount()):
+            yield from visit(tree.topLevelItem(i), "")
+
+    def describe_tree(self, tree):
+        if not self.inspector_path:
+            return
+        entries = list(self.tree_entries(tree))
+        data = {"options": [path for path, item in entries],
+                "selection": [path for path, item in entries if item.isSelected()],
+                "expanded": [path for path, item in entries if item.isExpanded()]}
+        self.inspector_data[tree.accessibleName()] = "os-tree:" + json.dumps(data, ensure_ascii=False)
+        self.publish_inspector_data()
+
     def describe_values(self):
         if not self.inspector_path:
             return
         for widget in (self.font, self.scale):
-            self.inspector_data[widget.accessibleName()] = "os-range:" + json.dumps({
-                "value": widget.value(), "minimum": widget.minimum(), "maximum": widget.maximum()})
-        self.inspector_data["Delivery Date"] = "os-value:" + json.dumps(self.delivery.date().toString("yyyy-MM-dd"))
+            data = {"value": widget.value(), "minimum": widget.minimum(), "maximum": widget.maximum()}
+            if isinstance(widget, W.QAbstractSpinBox):
+                data["read_only"] = widget.isReadOnly()
+            self.inspector_data[widget.accessibleName()] = "os-range:" + json.dumps(data)
+        self.inspector_data["Delivery Date"] = "os-value:" + json.dumps({
+            "value": self.delivery.date().toString("yyyy-MM-dd"), "read_only": self.delivery.isReadOnly()})
         self.publish_inspector_data()
 
     def describe_switch(self):
@@ -466,12 +526,17 @@ class Playground(W.QWidget):
                                     self.table.item(index, 1).text().casefold())
         self.describe_table()
 
+    def hide_table_value(self, hidden):
+        self.table.setColumnHidden(3, hidden)
+        self.describe_table()
+
     def describe_table(self):
         if not self.inspector_path:
             return
-        columns = [self.table.horizontalHeaderItem(i).text() for i in range(self.table.columnCount())]
-        data = {"headers": columns, "rows": [[self.table.item(row, column).text()
-                for column in range(len(columns))] for row in range(self.table.rowCount())
+        columns = [i for i in range(self.table.columnCount()) if not self.table.isColumnHidden(i)]
+        data = {"headers": [self.table.horizontalHeaderItem(i).text() for i in columns],
+                "rows": [[self.table.item(row, column).text()
+                for column in columns] for row in range(self.table.rowCount())
                 if not self.table.isRowHidden(row)]}
         self.inspector_data[self.table.accessibleName()] = "os-table:" + json.dumps(data, ensure_ascii=False)
         self.publish_inspector_data()
@@ -541,6 +606,17 @@ class Playground(W.QWidget):
             page = tag(W.QWidget(), title)
             page.setAccessibleDescription("os-tab-scope:Advanced › " + title)
             self.field(W.QFormLayout(page), "Mode", W.QLineEdit(title))
+            if title == "Defaults":
+                tree = tag(W.QTreeWidget(), "Deployment Tree")
+                tree.setHeaderLabel("Node / Computer / Application")
+                root = W.QTreeWidgetItem(tree, ["Node A"])
+                for computer in ("Computer 01", "Computer 02"):
+                    branch = W.QTreeWidgetItem(root, [computer])
+                    W.QTreeWidgetItem(branch, ["Inventory App"])
+                for signal in (tree.itemSelectionChanged, tree.itemExpanded, tree.itemCollapsed):
+                    signal.connect(lambda *args, tree=tree: self.describe_tree(tree))
+                page.layout().addRow(tree)
+                self.describe_tree(tree)
             nested.addTab(page, title)
         form.addRow(nested)
 
@@ -567,6 +643,7 @@ class Playground(W.QWidget):
         self.options.setCurrentRow(-1)
         self.selection.setText("No selection")
         self.search.clear()
+        self.hide_value.setChecked(False)
         self.describe_table()
         self.table.clearSelection()
         self.number.setText("12")
@@ -605,6 +682,18 @@ def self_test(fixture):
     fixture.option.setCurrentIndex(63)
     fixture.options.setCurrentRow(62)
     assert fixture.option.currentText() == OPTIONS[63] and fixture.selection.text() == OPTIONS[62]
+    fixture.options.setCurrentItem(fixture.options.item(1), C.QItemSelectionModel.NoUpdate)
+    clipboard = W.QApplication.clipboard()
+    previous = clipboard.text()
+    try:
+        fixture.copy_selection()
+        assert clipboard.text() == OPTIONS[62]
+        assert fixture.apply_inspector_action(fixture.windowTitle(), "", "Inventory List", "list", "select", OPTIONS[1], tab="Lists")
+        fixture.copy_selection()
+        assert clipboard.text() == OPTIONS[1] == fixture.selection.text()
+    finally:
+        if previous or clipboard.mimeData().hasText():
+            clipboard.setText(previous)
     assert fixture.table.rowCount() == 40 and fixture.table.columnCount() == 4
     fixture.search.setText("Inventory Item 40")
     assert fixture.table.isRowHidden(0) and not fixture.table.isRowHidden(39)
@@ -647,6 +736,11 @@ def self_test(fixture):
 
 
 if __name__ == "__main__":
+    private_bus = os.environ.get("OBJECT_STUDIO_PRIVATE_ATSPI")
+    if private_bus:
+        from PyQt5.QtDBus import QDBusConnection
+        if not QDBusConnection.connectToBus(private_bus, "a11y").isConnected():
+            sys.exit("Object Studio could not connect its Qt fixture to the private AT-SPI bus.")
     app = W.QApplication(sys.argv)
     window = Playground()
     window.show()

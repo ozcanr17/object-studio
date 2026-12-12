@@ -200,13 +200,33 @@ def check(studio, kind, evidence):
         assert "select" in capture.available_actions(session, hidden, with_tab_navigation=True)
     act(catalog, "select", last)
     assert value(get("Inventory Option", "combobox"), "selection") == [last]
-    assert "_list_inventory_list" in get("Inventory List", "list")["alias"]
+    inventory = get("Inventory List", "list")
+    assert "_list_inventory_list" in inventory["alias"]
+    act(inventory, "select", last)
+    assert value(get("Inventory List", "list"), "selection") == [last]
+    assert value(get("Inventory Selection", "textbox")) == last
     table = get("Inventory Table", "table")
     assert "_table_inventory_table" in table["alias"] and value(table, "rows") == 40
     expected_cells = 200 if kind == "javafx" else 160
     assert len(value(table, "cells")) == expected_cells
+    column = "Quantity" if kind == "javafx" else "Value"
+    expected_row = {"ID": "3", column: "15"}
+    assert capture.check_observation(table, "table_row", expected_row)["value"] == expected_row
+    assert capture.check_observation(table, "table_row", {"ID": "3", column: "20"})["value"] != {"ID": "3", column: "20"}
+    hidden_column = "Available" if kind == "javafx" else "Value"
+    hide = get("Hide {} column".format(hidden_column), "checkbox")
+    act(hide, "check")
+    act(get("Search Inventory", "textbox"), "text", "item 3")
+    visible_table = get("Inventory Table", "table")
+    assert hidden_column not in capture.table_columns(visible_table["properties"])
+    assert value(visible_table, "rows") == 11
+    assert capture.check_observation(visible_table, "table_row", {"ID": "2"})["value"] != {"ID": "2"}
+    assert capture.check_observation(visible_table, "table_row", {hidden_column: "15"}) == {}
+    act(hide, "uncheck")
+    act(get("Search Inventory", "textbox"), "clear")
     if kind == "javafx":
         assert display_role(get("Category", "combobox")) == "combobox"
+    if kind == "javafx" or sys.platform.startswith("linux"):
         studio.toggle_live()
         wait_for(lambda: studio.live_seen)
         seen = len(studio.live_seen)
@@ -224,6 +244,38 @@ def check(studio, kind, evidence):
         studio.run_scan(title)
         wait_for(lambda: studio.job is None)
     assert any(record["alias"] == table["alias"] for record in studio.catalog.records)
+    studio.select_key(capture.key(inventory))
+    alternative = value(inventory, "options")[11]
+    studio.option_search.setText(alternative)
+    item = next(studio.options.item(i) for i in range(studio.options.count()) if not studio.options.item(i).isHidden())
+    studio.options.setCurrentItem(item)
+    assert studio.apply_option_button.isEnabled()
+    studio.apply_option_button.click()
+    wait_for(lambda: studio.job is None)
+    assert value(get("Inventory List", "list"), "selection") == [alternative]
+    studio.select_key(capture.key(table))
+    studio.start_value_check(studio.active_record, "table_row", expected_row, 5)
+    wait_for(lambda: studio.value_check is None)
+    assert "Eşleşen değer" in studio.action_feedback.text() and '"ID": "3"' in studio.action_feedback.text()
+
+    def fill_table_check():
+        dialog = W.QApplication.activeModalWidget()
+        if dialog is None:
+            C.QTimer.singleShot(50, fill_table_check)
+            return
+        dialog.findChild(W.QSpinBox).setValue(10)
+        for name, expected in expected_row.items():
+            checkbox, = [widget for widget in dialog.findChildren(W.QCheckBox) if widget.text() == name]
+            assert checkbox.isVisible()
+            checkbox.setChecked(True)
+            next(widget for widget in dialog.findChildren(W.QLineEdit) if widget.accessibleName() == name).setText(expected)
+        if evidence:
+            dialog.grab().save(str(evidence / (kind + "-table-check.png")))
+        dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Ok).click()
+
+    C.QTimer.singleShot(100, fill_table_check)
+    studio.action_tools["check_value"].click()
+    wait_for(lambda: studio.job is None and studio.value_check is None and "Eşleşen değer" in studio.action_feedback.text())
     if kind == "javafx":
         root = studio.navigation.topLevelItem(0)
         assert root.text(1) == "window" and all(root.child(i).text(1) == "tab" for i in range(root.childCount()))
@@ -270,6 +322,15 @@ def check(studio, kind, evidence):
             window = capture.adapter().windows(session).get(title)
             W.QApplication.primaryScreen().grabWindow(window).save(str(evidence / "javafx-inventory-window.png"))
     capture.open_fixture_tab(session, "Settings Window", "Advanced › Defaults", cancelled)
+    tree = get("Deployment Tree", "tree")
+    path = "Node A › Computer 02 › Inventory App"
+    act(tree, "select", path)
+    assert value(get("Deployment Tree", "tree"), "selection") == [path]
+    assert "Node A › Computer 02" in value(get("Deployment Tree", "tree"), "expanded")
+    act(tree, "collapse", "Node A › Computer 02")
+    assert "Node A › Computer 02" not in value(get("Deployment Tree", "tree"), "expanded")
+    act(tree, "expand", "Node A › Computer 02")
+    assert "Node A › Computer 02" in value(get("Deployment Tree", "tree"), "expanded")
     mode = get("Mode", "textbox")
     tabs = [row for row, _, _ in capture.scan(session, title, cancelled)[0] if row["role"] == "tabitem"]
     defaults, = [row for row in tabs if row["tab"] == "Advanced › Defaults"]

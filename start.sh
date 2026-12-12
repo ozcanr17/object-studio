@@ -2,22 +2,51 @@
 set -eu
 cd "$(dirname "$0")"
 studio_root="$(pwd -P)"
-runtime="${OBJECT_STUDIO_RUNTIME_DIR:-$studio_root/.runtime}"
+source "$studio_root/tools/linux-runtime.sh"
+if studio_needs_private_session; then
+    studio_run_private_session "$studio_root" bash "$studio_root/start.sh" "$@"
+    exit $?
+fi
+runtime=$(studio_runtime "$studio_root")
+export OBJECT_STUDIO_RUNTIME_DIR="$runtime"
+if [ "${1:-}" = --fixture-rpc ]; then
+    shift
+    set -- -u -m object_studio.fixture_rpc "$@"
+else
+    set -- main.py "$@"
+fi
 if [ -n "${OBJECT_STUDIO_PYTHON:-}" ]; then
-    exec "$OBJECT_STUDIO_PYTHON" main.py "$@"
+    exec "$OBJECT_STUDIO_PYTHON" "$@"
 fi
-if [ -x "$runtime/python/bin/python3" ]; then
-    export PYTHONPATH="$runtime/qt${PYTHONPATH:+:$PYTHONPATH}"
-    if [ -d "$runtime/x11" ]; then
-        export LD_LIBRARY_PATH="$runtime/x11${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+bundled="$runtime/python/bin/python3"
+if [ -x "$bundled" ] && studio_python_ready studio_bundled_python "$runtime" "$bundled"; then
+    studio_bundled_python "$runtime" "$bundled" "$@"
+    exit $?
+fi
+fallback=
+selected=
+while IFS= read -r candidate; do
+    if studio_python_ready "$candidate"; then
+        selected=$candidate
+        break
     fi
-    exec "$runtime/python/bin/python3" main.py "$@"
+    if [ -z "$fallback" ] && "$candidate" -c 'import PyQt5.QtWidgets' >/dev/null 2>&1; then
+        fallback=$candidate
+    fi
+done < <(studio_python_candidates "$studio_root")
+if [ -n "$selected" ]; then
+    exec "$selected" "$@"
 fi
-if [ -x .venv/bin/python ]; then
-    exec .venv/bin/python main.py "$@"
+if [ -x "$bundled" ] && studio_bundled_python "$runtime" "$bundled" -c 'import PyQt5.QtWidgets' >/dev/null 2>&1; then
+    fallback=$bundled
 fi
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "Python 3 bulunamadı. Kurulum için docs/offline_setup.md dosyasına bakın." >&2
+if [ -z "$fallback" ]; then
+    echo "PyQt5 bulunan bir Python ortamı bulunamadı. Tanı: bash setup-linux.sh --check" >&2
     exit 1
 fi
-exec python3 main.py "$@"
+echo "Qt canlı taraması için aynı Python ortamında gi ve pyatspi gerekli. Tanı: bash setup-linux.sh --check" >&2
+if [ "$fallback" = "$bundled" ]; then
+    studio_bundled_python "$runtime" "$bundled" "$@"
+    exit $?
+fi
+exec "$fallback" "$@"
