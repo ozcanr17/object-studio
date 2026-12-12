@@ -45,9 +45,15 @@ def exercise(kind):
         assert session.read_property(status, "value") == u"Applied: Örnek İğne"
         session.clear(name)
         assert session.read_property(name, "value") == ""
-        session.set_checked(enabled, False)
+        session.set(name, u"Deneme")
+        copied = session.copy(name)
+        description = component(session, "Description", "textbox")
+        session.paste(description, copied)
+        assert session.get(description) == u"Deneme"
+        assert session.get(name, "visible") is True
+        session.uncheck(enabled)
         assert session.read_property(enabled, "selected") is False
-        session.set_checked(enabled, True)
+        session.check(enabled)
         assert session.read_property(enabled, "selected") is True
         session.click(component(session, "Extended", "radio"))
         assert session.read_property(component(session, "Extended", "radio"), "selected") is True
@@ -63,7 +69,7 @@ def exercise(kind):
             session.close_window("Secondary Window")
             rejected(lambda: session.window_region("Secondary Window"), "Fixture window is closed")
             assert session.window_region("Settings Window")[2] > 0
-        session.open_tab("Appearance")
+        session.switch("Appearance")
         number = component(session, "Font Size", "spinbox", "Appearance")
         session.set_value(number, 18)
         assert int(session.read_property(number, "value")) == 18

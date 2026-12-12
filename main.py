@@ -15,9 +15,6 @@ def main():
     application.setStyle("Fusion")
     application.setOrganizationName("Object Studio")
     application.setApplicationName("Object Studio")
-    translation = QtCore.QTranslator(application)
-    if translation.load("qtbase_tr", QtCore.QLibraryInfo.location(QtCore.QLibraryInfo.TranslationsPath)):
-        application.installTranslator(translation)
     studio = Studio()
     studio.show()
     return application.exec_()

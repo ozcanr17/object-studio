@@ -186,9 +186,6 @@ def main():
     C.QCoreApplication.setAttribute(C.Qt.AA_UseHighDpiPixmaps)
     app = W.QApplication([])
     app.setStyle("Fusion")
-    translation = C.QTranslator(app)
-    if translation.load("qtbase_tr", C.QLibraryInfo.location(C.QLibraryInfo.TranslationsPath)):
-        app.installTranslator(translation)
     evidence = Path(".evidence").resolve()
     evidence.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as temporary:
@@ -227,7 +224,8 @@ def main():
                 dialog = W.QApplication.activeModalWidget()
                 assert dialog.windowFlags() & C.Qt.FramelessWindowHint
                 assert dialog.findChild(W.QLabel, "dialogTitle").text() == "Görünüm Ayarları"
-                family, face = dialog.findChildren(W.QComboBox)
+                family = dialog.findChild(W.QComboBox, "fontFamily")
+                face = dialog.findChild(W.QComboBox, "fontWeight")
                 assert {"Segoe UI", "Inter", "IBM Plex Sans", "Geist Sans", "Noto Sans", "Roboto"} <= {family.itemText(i) for i in range(family.count())}
                 assert all(family.findText(name) < 0 for name in ("Consolas", "Open Sans", "DejaVu Sans Mono"))
                 family.setCurrentText("Inter")
@@ -404,8 +402,15 @@ def main():
             apply_action(studio, component(studio, "Reset", "button"), "click")
             assert qt.titles[1] not in platform.windows(qt)
             studio.select_key(key(component(studio, "Name", "textbox")))
-            studio.component_view.setCurrentText("Tablo")
-            assert studio.list_view.currentWidget() is studio.table and studio.details.isHidden()
+            click(studio.view_button)
+            assert studio.list_view.currentWidget() is studio.table and studio.details.isVisible()
+            left, right = studio.columns.sizes()
+            assert 58 <= 100 * left / (left + right) <= 62, (left, right)
+            studio.columns.moveSplitter(left - 84, 1)
+            saved_table_split = studio.columns.sizes()[0]
+            click(studio.view_button)
+            click(studio.view_button)
+            assert abs(studio.columns.sizes()[0] - saved_table_split) <= 8
             print("PASS CAP-02/MOD-03 · Qt UIA, visual order and paired fields ({:.2f}s)".format(duration))
 
             studio.search.setText("METIN ALANI")
@@ -596,7 +601,7 @@ def main():
             assert any(cell["label"] == "Inventory Item 40" for cell in table["cells"]["value"])
             assert table["headers"]["value"] == ["ID", "Name", "Category", "Value"]
             inventory_table = records(studio, "Lists", "table", "Inventory Table")[0]
-            studio.component_view.setCurrentText("Ağaç")
+            click(studio.view_button)
             studio.select_key(key(inventory_table))
             if studio.details.isHidden():
                 click(studio.details_button)
@@ -798,7 +803,7 @@ def main():
             exported = load_objects(catalog_file).records
             assert len(exported) == len(studio.catalog.records)
             lines = catalog_file.read_text(encoding="utf-8").splitlines()
-            assert len([line for line in lines if line.startswith('{u"alias":')]) == len(exported)
+            assert len([line for line in lines if ' = {u"alias":' in line]) == len(exported)
             assert {"qt", "swing"} == {row["fixture"] for row in exported}
             assert all(row["observation"].get("provider_properties") for row in exported)
             assert any(row["properties"].get("background_family", {}).get("value") == "Turuncu" for row in exported)
@@ -813,8 +818,47 @@ def main():
                 assert offline.session is None and offline.table.rowCount() == len(offline.catalog.records) > 0
                 assert offline.navigation.isVisible() and offline.details.isVisible()
                 print("PASS Turkish workflow · saved catalog browsable without a running fixture")
+                offline.select_key(key(exported[0]))
+                component_label = offline.active_record["label"]
+
+                def choose_english():
+                    dialog = app.activeModalWidget()
+                    assert dialog is not None
+                    languages = dialog.findChild(W.QComboBox, "languageChoice")
+                    languages.setCurrentIndex(languages.findData("en"))
+                    dialog.accept()
+
+                C.QTimer.singleShot(100, choose_english)
+                click(offline.settings_button)
+                assert offline.language == "en" and offline.settings.value("language") == "en"
+                assert offline.pages.tabText(0) == "Components"
+                assert offline.table.horizontalHeaderItem(ALIAS_COLUMN).text() == "Python name"
+                assert offline.active_record["label"] == component_label
+                assert offline.view_button.text() == "Table View"
+                assert "Keyboard shortcuts" in offline.help_text.toPlainText()
+                capture_image(offline, evidence, "windows-inspector-english.png")
+                offline.switch_language("tr")
+                assert offline.pages.tabText(0) == "Bileşenler"
+                assert offline.active_record["label"] == component_label
+                print("PASS Turkish/English live language switch · selection, help and source label")
             finally:
                 offline.close()
+            switch_page(studio, studio.components_page)
+            studio.fixture.setCurrentIndex(studio.fixture.findData("awt"))
+            click(studio.launch)
+            awt = studio.session
+            sessions.append(awt)
+            wait_until(lambda: bool(platform.windows(awt)))
+            studio.run_scan(awt.titles[0])
+            wait_until(lambda: studio.job is None)
+            assert studio.source == "real · Windows Java Access Bridge", studio.validation.toPlainText()
+            name = component(studio, "Name", "textbox", "")
+            assert name["properties"]["value"]["value"] == "Sample"
+            assert capture.available_actions(awt, name) == ("read",)
+            apply_action(studio, name, "read")
+            assert "Sample" in studio.action_feedback.text()
+            capture_image(studio, evidence, "windows-inspector-awt.png")
+            print("PASS standard Java AWT fixture · native JAB discovery and read")
         finally:
             studio.close()
             for session in sessions:

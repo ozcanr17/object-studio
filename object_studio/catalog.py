@@ -14,6 +14,7 @@ COLORS = ("foreground", "background", "border")
 FIXTURE_TABS = {
     "qt": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
     "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
+    "awt": (),
     "gtk": ("General", "Appearance"),
 }
 RESERVED = set(keyword.kwlist) | {

@@ -16,17 +16,29 @@ class Fixture(object):
             raise ValueError("Use the bundled 'qt' or 'swing' fixture.")
         self.checkout = os.path.abspath(checkout)
         self.kind = kind
-        interpreter = ("Scripts/python.exe" if os.name == "nt" or os.path.isdir(
-            os.path.join(self.checkout, ".venv", "Scripts")) else "bin/python")
-        local = os.path.join(self.checkout, ".venv", interpreter)
-        self.python_executable = python_executable or os.environ.get("OBJECT_STUDIO_PYTHON") or local
+        runtime = os.path.join(self.checkout, ".runtime")
+        windows = (os.name == "nt"
+                   or os.path.isdir(os.path.join(self.checkout, ".venv", "Scripts"))
+                   or os.path.isfile(os.path.join(runtime, "python", "python.exe")))
+        local = os.path.join(self.checkout, ".venv", "Scripts/python.exe" if windows else "bin/python")
+        bundled = os.path.join(runtime, "python", "python.exe" if windows else "bin/python3")
+        self.python_executable = (python_executable or os.environ.get("OBJECT_STUDIO_PYTHON")
+                                  or (bundled if os.path.isfile(bundled) else local))
+        self.environment = os.environ.copy()
+        if self.python_executable == bundled:
+            self.environment["PYTHONPATH"] = os.path.join(runtime, "qt")
+            self.environment["JAVA_HOME"] = os.path.join(runtime, "java")
+            if not windows:
+                x11 = os.path.join(runtime, "x11")
+                inherited = self.environment.get("LD_LIBRARY_PATH")
+                self.environment["LD_LIBRARY_PATH"] = os.pathsep.join([x11, inherited]) if inherited else x11
         self.process = None
 
     def __enter__(self):
         cwd = self.checkout
         self.process = subprocess.Popen(
             [self.python_executable, "-u", "-m", "object_studio.fixture_rpc", self.kind],
-            cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=self.environment)
         try:
             self._response()
         except Exception:
@@ -122,3 +134,39 @@ class Fixture(object):
 
     def set_value(self, component, value, region=None, timeout=None):
         self.operate(component, "value", value, region, timeout)
+
+    def get(self, component, property_name="value", region=None, timeout=None):
+        return self.read_property(component, property_name, region, timeout)
+
+    def set(self, component, value, region=None, timeout=None):
+        role = component["role"]
+        if role == "textbox":
+            return self.set_text(component, value, region, timeout)
+        if role == "checkbox":
+            return self.set_checked(component, value, region, timeout)
+        if role in ("list", "combobox"):
+            return self.select(component, value, region, timeout)
+        if role in ("spinbox", "date"):
+            return self.set_value(component, value, region, timeout)
+        raise ValueError("No direct setter for this fixture component type.")
+
+    def copy(self, component, region=None, timeout=None):
+        """Read text to the test script for transport between fixture components."""
+        value = self.get(component, region=region, timeout=timeout)
+        if not isinstance(value, string_types):
+            raise ValueError("The component did not provide a text value.")
+        return value
+
+    def paste(self, component, text, region=None, timeout=None):
+        if not isinstance(text, string_types):
+            raise ValueError("Paste requires text copied into the test script.")
+        return self.set_text(component, text, region, timeout)
+
+    def check(self, component, region=None, timeout=None):
+        return self.set_checked(component, True, region, timeout)
+
+    def uncheck(self, component, region=None, timeout=None):
+        return self.set_checked(component, False, region, timeout)
+
+    def switch(self, tab_path):
+        return self.open_tab(tab_path)

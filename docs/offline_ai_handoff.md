@@ -19,7 +19,7 @@ Windows’ta `start.bat` dosyasına çift tıklayın. Linux grafik oturumunda `.
 
 1. `main.py` PyQt5 arayüzünü başlatır. `object_studio/ui.py` Inspector, otomatik etiket, sarı çerçeve, önizleme ve kayıt akışını yönetir.
 2. `object_studio/capture.py` harness örneklerini başlatır, platform sonucunu ortak kayda dönüştürür ve etiket ilişkilerini kurar. `object_studio/platforms/` sağlayıcı alanlarını okur. `catalog.py` seçici ile sağlayıcı gözlemini ayrı tutar.
-3. `object_studio/objects.py` veri modülünü yazar ve geri okur. Her bileşen sola dayalı tek satırda yer alır. `object_studio/export.py` önizleme, çakışma denetimi, yedek ve atomik yazımı sağlar. Yeni bir alan için önce sentetik fixture’da sağlayıcının gerçekten ne verdiğini ölçün. Değeri, durumu ve kaynağı `observation.provider_properties` içinde taşıyın.
+3. `object_studio/objects.py` veri modülünü yazar ve geri okur. Her bileşen sola dayalı ayrı bir Python atamasıdır. `OBJECTS["components"]` atamaları dosya sonunda indeksler. `object_studio/export.py` önizleme, çakışma denetimi, yedek ve atomik yazımı sağlar. Yeni bir alan için önce sentetik fixture’da sağlayıcının gerçekten ne verdiğini ölçün. Değeri, durumu ve kaynağı `observation.provider_properties` içinde taşıyın.
 4. Tüketicinin beklediği alanları ve türleri onaylı sentetik örnekle belgeleyin. Ayrı eşleme modülünü `OBJECTS["components"]` üzerinde doğrulayın. Özel ad, kimlik, grup veya yol varsa sağlayıcıdaki karşılığını belirleyin. Geçici adresi kalıcı kimliğe çevirmeyin. `identity_candidates` alanında görülen adayların yeniden başlatmalarda kararlı olup olmadığını sentetik örneklerde ölçün.
 5. Her değişikliği normal uygulama akışıyla, harness’ın başlattığı sentetik pencerelerde test edin. Unit, masaüstü ve yeniden içe alma sonuçlarını [handoff.md](handoff.md) dosyasına tarih, platform, komut ve kanıtla ekleyin. RHEL ve CentOS sonuçlarını ayrı kaydedin.
 
@@ -37,6 +37,10 @@ Hedef ortamın paketleri ve özel kontrol sağlayıcıları ayrı doğrulama ger
 ## Canlı işlemler ve doğrulama
 
 Inspector’da **Oku** seçili bileşenin güncel erişilebilirlik görüntüsünü alır. Yazma, silme, seçim ve tıklama gibi komutlar tekil eşleşme doğrulandıktan sonra örneğin geçici yerel oturumuna iletilir. Qt veya Swing örneği komutu kendi arayüzünde uygular. Sonuç tekrar okunur ve ayrıntı paneline yansır. Uygun yerel çalışma ortamı hazırsa bu akış internet bağlantısı olmadan çalışır. Canlı işlemler Object Studio’nun başlattığı sentetik Qt ve Swing örneklerine aittir.
+
+`tests/fixture_27.py` betiği `fixture_client.py` ile gerçek Qt ve Swing örneklerinde ekran görüntüsü kaydetmeden işlem yapar. `get` güncel bir özelliği okur. `set` alan türüne göre metin, sayı/tarih, seçenek veya onay durumu ayarlar. `copy` metni betiğe döndürür ve `paste` aynı değeri başka bir metin alanına yazar. `switch` örnekteki bir sekme yolunu açar. Ekran sınırı, görünürlük, seçim ve sağlayıcı rengi için her ölçümü kaynağı ve destek durumu ile birlikte değerlendirin. Piksel düzeyindeki görünüm, özel çizimler ve tüm ekrandaki kapatılma bu özelliklerden kesin olarak çıkarılamaz.
+
+**Standart Java.** Swing kullanmayan Java masaüstü yazılımları `java.awt` denetimleri veya özel çizim kullanabilir. Windows’ta bunları birbirinden ayırmak için projedeki **Saf Java AWT örneği** bağımsız keşif ve okuma kanıtı sağlar. Gerçek destek kullanılan denetimin erişilebilirlik bağlamına bağlıdır. Swing’e özgü değiştirme kanalı AWT örneğinde bulunmaz. Sonraki erişim çalışmaları için sağlayıcının rol, değer, durum ve sınırlarını aynı türdeki sentetik denetim üzerinde ayrı ölçün.
 
 Renk, sağlayıcı veya örnek açık bir değer bildirdiğinde kaynak etiketiyle saklanır. Ön plan, arka plan ve kenarlık ayrı gözlemlerdir. Aynı metin birden fazla renkte kalabilir. Durum anlamını ancak sentetik örneğin davranış sözleşmesi doğruluyorsa eşleyin.
 

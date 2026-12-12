@@ -18,7 +18,7 @@ from .catalog import FIXTURE_TABS, generic_label, key, observed, property_value
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
-SUFFIX = {"qt": "Qt", "swing": "Swing", "gtk": "GTK"}
+SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK"}
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
 ROLES = {
@@ -48,14 +48,14 @@ class FixtureSession:
             raise ValueError("Unavailable fixture for this host.")
         self.kind = kind
         self.titles = ["Settings Window · " + SUFFIX[kind]]
-        if kind != "gtk":
+        if kind in ("qt", "swing"):
             self.titles.append("Secondary Window · " + SUFFIX[kind])
         self.java = None
         self.inspector_directory = None
         self.inspector_path = None
         self.action_path = None
         environment = None
-        if kind == "swing":
+        if kind in ("swing", "awt"):
             jar = ROOT / "playground/java/build/playground.jar"
             if not jar.is_file():
                 raise RuntimeError("Build the Swing fixture with playground/java/build first.")
@@ -70,6 +70,8 @@ class FixtureSession:
             options = ["-Djavax.accessibility.assistive_technologies="
                        "com.sun.java.accessibility.AccessBridge"] if os.name == "nt" else []
             command = [str(java)] + options + ["-jar", str(jar)]
+            if kind == "awt":
+                command = [str(java)] + options + ["-cp", str(jar), "AwtPlayground"]
         else:
             executable = sys.executable
             if kind == "qt" and sys.platform.startswith("linux"):
@@ -117,15 +119,17 @@ class FixtureSession:
 
 
 def available_actions(session, record):
-    if (not session or not session.action_path or not record or record["fixture"] != session.kind
+    if (not session or not record or record["fixture"] != session.kind
             or session.process.poll() is not None):
         return ()
+    if not session.action_path:
+        return tuple(action for action in record_actions(record) if action == "read")
     return record_actions(record)
 
 
 def record_actions(record, with_tab_navigation=False):
     """Return the operations evidenced by a captured Qt or Swing record."""
-    if record["fixture"] not in ("qt", "swing") or record.get("ambiguous"):
+    if record["fixture"] not in ("qt", "swing", "awt") or record.get("ambiguous"):
         return ()
     tab = record["tab"].split(" › ", 1)[0]
     hidden_tab = (with_tab_navigation and record["availability"] == "hidden"
@@ -135,6 +139,8 @@ def record_actions(record, with_tab_navigation=False):
         return ()
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in ("value", "selected", "selection", "options", "cells")) else ()
+    if record["fixture"] == "awt":
+        return readable
     if props.get("enabled", {}).get("value") is not True:
         return readable
     role = record["role"]

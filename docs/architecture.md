@@ -6,7 +6,7 @@ Object Studio tek PyQt5 masaüstü uygulamasıdır. Ürün UI’ı Qt 5.15.0 API
 |---|---|
 | `main.py`, `object_studio/ui.py`, `object_studio/ui_text.py` | Türkçe iki panelli Inspector, pencere/sekme/bileşen ağacı, isteğe bağlı tablo görünümü, veri sıralama, çevrimdışı yardım ve dışa aktarma |
 | `capture.py` | Kayıtlı fixture sürecini başlatma, pencere kapsamı, platform adaptörünü seçme ve erişilebilirlik ağaçlarını aynı modele dönüştürme |
-| `platforms/` | Qt için Windows UI Automation, Swing için Windows Java Access Bridge, Linux için PyAT-SPI ve X11 Pick. Her modül ilgili platformda yüklenir. |
+| `platforms/` | Qt için Windows UI Automation, Swing ve AWT için Windows Java Access Bridge, Linux için PyAT-SPI ve X11 Pick. Her modül ilgili platformda yüklenir. |
 | `catalog.py` | Gözlemler, kalıcı locator, kaynak ve özellik durumu, katalog birleştirme ve alias doğrulama |
 | `export.py` | Ortak JSON ve Jython 2.7 sözdizimli deklaratif tanımlar, diff, çakışma denetimi, yedek ve kayıt |
 | `playground/` | Uygulamadan bağımsız Qt, Swing ve GTK fixture kodları. Qt ve Swing davranış oracle’ı için `--self-test` sunar. |
@@ -41,8 +41,14 @@ Kalıcı locator fixture, pencere, sekme, panel, rol ve erişilebilir adı kulla
 
 Önizleme dosya oluşturmaz. Onaylanan plan bilinen dosyaları bir dizin kilidi altında karşılaştırır, değişen mevcut dosyaları yedekler ve her dosyayı geçici dosyadan atomik olarak değiştirir. Python dosyasının marker dışındaki baytları korunur. Mevcut dosya önizleme sonrasında değişmişse onaylı plan durur. İşlem sırasında hata alınırsa değiştirilmiş dosyalar mümkün olduğu ölçüde geri alınır. Katalog ve örnek fonksiyonlar yerel, sentetik ve deklaratiftir.
 
-Nesne dışa aktarımı seçilen kapsamı tek `<proje>_objects.sikuli/<proje>_objects.py` modülüne yazar. Python 2.7 uyumlu `OBJECTS` verisi ortak başlık ve bileşen başına bir satır içerir. Uygulama dosyayı AST üzerinden veri olarak ayrıştırır. Eski JSON katalogları okunabilir.
+Nesne dışa aktarımı seçilen kapsamı tek `<proje>_objects.sikuli/<proje>_objects.py` modülüne yazar. Her bileşen kendi Python 2.7 uyumlu literal atamasındadır. Dosya sonundaki `OBJECTS` bu atamaları indeksler. AST okuyucu yalnızca tekil, önceki literal atamaları çözer. Eski literal Python ve JSON katalogları okunabilir.
 
 Her kayıt ortak özellikler ve sağlayıcı gözleminden oluşur. Teknik seçici ayrı saklanır. Etiket ilişkisi sağlayıcının bağıyla veya aynı kapsayıcıda tekil bir bitişik eşleşmeyle kurulur. Kimlik adayları pencere görüntüsündeki eşleşme sayılarıyla tutulur. Win32 UIA bildirilen özellik ve örüntüleri dinamik olarak sorgular. Java Access Bridge kullanılabilir bağlam alanlarını ve ilişkileri, AT-SPI kullanılabilir nesne özniteliklerini, durum ve arayüz verilerini taşır. Ham anlık ağaç yolu, UIA çalışma kimliği, mümkün olduğunda erişilebilirlik yolu ve ekran sınırları gözleme aittir. [Alan sözleşmesi](objects_format.md)
 
 **Göster** ayrı bir doğrulama taraması yapar. Yalnız tekil ve görünür fixture eşleşmesi için tıklamaları geçiren sarı çerçeve gösterilir. Sekme seçimi kullanıcının olduğu yerde kalır.
+
+## Arayüz dili ve Java kapsamı
+
+`ui.py` arayüz metnini gösterim sırasında `i18n.py` üzerinden çözer. Yeni metnin İngilizce karşılığını aynı değişiklikte ekleyin. `ui_text.py` iki çevrimdışı yardım sayfasını, sağlayıcı etiketlerini ve hata sunumunu taşır. Dil değişimi mevcut katalog, seçili kayıtlar, önizleme ve oturum korunarak arayüzü yeniler. Geçmiş olaylar kaydedildikleri dilde kalır. Kaynak bileşen adı, değer ve seçiciler çevrilmez.
+
+JDK 11 ile derlenen `AwtPlayground` standart `java.awt` denetimlerini Swing’den bağımsız çalıştırır. Harness aynı Java köprüsü üzerinden kendi AWT penceresini keşfeder. AWT sağlayıcısının erişilebilirlik ağacı ve özellik desteği Swing’den ayrı ölçülür. AWT örneği okuma kapsamındadır. Java ile çizilmiş özel içerik için Canvas düğümünün bulunması, içindeki çizimlerin ayrı erişilebilir bileşenler olduğunu göstermez.

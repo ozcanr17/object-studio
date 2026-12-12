@@ -167,7 +167,7 @@ def snapshot(session, title, cancelled):
     if not handle or owner(handle) != session.pid:
         raise RuntimeError("Fixture window is closed, unavailable or ambiguous.")
     request = {"pid": session.pid, "hwnd": handle}
-    if session.kind == "swing":
+    if session.kind in ("swing", "awt"):
         request["dll"] = str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))
         args = [sys._base_executable, "-m", "object_studio.platforms.jab"]
         source = "real · Windows Java Access Bridge"

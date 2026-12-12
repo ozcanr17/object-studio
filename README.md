@@ -1,6 +1,6 @@
 # Object Studio
 
-Object Studio, projedeki bağımsız sentetik masaüstü fixture’larını erişilebilirlik üzerinden inceleyen ve taşınabilir nesne katalogları oluşturan yerel bir Qt uygulamasıdır. Windows x64 üzerinde Qt ve Swing keşfi doğrulandı. Aynı kaynak ağacı Linux için AT-SPI adaptörü ve başlangıç komutu içerir. RHEL 8.10 ile CentOS masaüstü doğrulaması hedef VM’lerde yapılacak.
+Object Studio, projedeki bağımsız sentetik masaüstü fixture’larını erişilebilirlik üzerinden inceleyen ve taşınabilir nesne katalogları oluşturan yerel bir Qt uygulamasıdır. Windows x64 üzerinde Qt ve Java için ayrı erişilebilirlik adaptörleri kullanır. Aynı kaynak ağacı Linux için AT-SPI adaptörü ve başlangıç komutu içerir. RHEL 8.10 ve CentOS doğrulama durumu [handoff belgesinde](docs/handoff.md) izlenir.
 
 ## Windows’ta açın
 
@@ -14,14 +14,14 @@ Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md)
 
 1. **Qt örnek uygulaması** seçiliyken **Örneği Aç**’a basın. **Tıklayarak Seç** (Ctrl+1) ile açık örnekteki bir bileşeni kataloğa ekleyin veya var olan kaydını seçin.
 2. Birden çok bileşen için **Canlı Tarama**’ya (Ctrl+2) basıp açık örneğin ana penceresine tıklayın. Sekmeleri, iç içe sekmeleri ve ana pencereden açtığınız ikincil pencereleri gezin. Bileşenler tarama sırasında listeye eklenir. Alt çubukta sayacı izleyin. Ctrl+2 ile taramayı durdurun.
-3. Sol panelde bir bileşen seçin. **Ağaç** görünümü pencere ve sekme ilişkilerini, **Tablo** görünümü sütunları gösterir. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Göster** açık örnek penceredeki bileşeni Ayarlar’da belirlediğiniz süre boyunca sarı çerçeveyle işaretler.
+3. Sol panelde bir bileşen seçin. Sol alttaki **Tablo Görünümü** ve **Ağaç Görünümü** düğmesiyle düzeni değiştirin. Tablo ilk kullanımda alanın %60’ını alır. İki görünümün ayırıcı konumları ayrı saklanır. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Göster** açık örnek penceredeki bileşeni ayarlanan süre boyunca sarı çerçeveyle işaretler.
 4. **Dışa Aktar** sekmesinde kapsamı seçin ve **Önizle** ile proje adını girin. **Klasör Seç** ile konumu ve değişiklikleri inceleyip **Kaydet**’e basın. Önceden kaydedilmiş bir listeyi **Katalog Aç** (Ctrl+O) ile inceleyebilirsiniz.
 
 Adım adım açıklamalar için **Yardım** sayfasını veya F1’i kullanın.
 
 Qt ve Swing örneklerinde bir bileşen seçtiğinizde sağ panel geçerli işlemleri gösterir. **Oku** metni, işaret veya seçim durumunu, liste kapsamını ya da tablo boyutunu günceller. **Seçenekler** sekmesinde arama yapıp eşleşme sayısını görebilirsiniz. **Seç** menüsünde en fazla 10 satır görünür ve diğer seçeneklere kaydırarak ulaşılır. Pencere veya sekmeye sağ tıklayıp **Yeniden Adlandır** ile katalog adını düzenleyebilirsiniz.
 
-**Ayarlar** menüsünden yazı tipini, ağırlığını ve boyutunu seçebilirsiniz. Varsayılan Noto Sans 12 pt. Vurgu süresi başlangıçta bir saniye.
+**Ayarlar → Dil** ile Türkçe ve İngilizce arasında geçin. Tercih sonraki açılış için saklanır. Örneğin özgün etiketleri ve değerleri kendi dilinde kalır. Aynı menüde yazı tipi, ağırlık, boyut ve vurgu süresi ayarlanır.
 
 Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanındadır. F2 ile düzenleyin, Enter ile kaydedin veya Esc ile taslaktan vazgeçin. **Özellikler**, okunabilen renkleri hex kod ve yaklaşık renk ailesiyle gösterir.
 
@@ -29,15 +29,15 @@ Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama
 
 ## Nesne dosyası
 
-Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Dosya, Python 2.7 ve Jython 2.7 uyumlu bir `OBJECTS` veri sözlüğü içerir. Ortak bilgilerin ardından her bileşen bir satırda yer alır. Her kayıtta kaynak etiketi, Python adı, teknik seçici, varsa sağlayıcı kimlikleri ve geçici adresler, hiyerarşi, geometrik sınırlar ve okunan özellikler bulunur. Tam alan listesi sağlayıcıya ve bileşene göre değişir.
+Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen ayrı bir `python_adi = {...}` satırıdır ve dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, Python adı, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir. Alanların kapsamı sağlayıcıya ve bileşene bağlıdır.
 
 [Çevrimdışı paketler](docs/offline_packages.md) · [Alan sözleşmesi](docs/objects_format.md) · [Çevrimdışı geliştirici ve AI notları](docs/offline_ai_handoff.md)
 
 ## Inspector işlemleri nasıl çalışır?
 
-Object Studio, kayıtları Windows’ta Qt için UI Automation ve Swing için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Inspector bir değişiklikten önce hedefi yeniden okur ve tekil eşleşmeyi doğrular. İsteği geçici yerel oturum dizini üzerinden kendi açtığı örneğe iletir. Örnek işlemi kendi arayüz iş parçacığında uygular, ardından Inspector bileşenleri yeniden okur.
+Object Studio, Windows’ta Qt için UI Automation, Swing ve standart Java AWT için Java Access Bridge üzerinden okur. Linux’ta AT-SPI kullanır. Qt ve Swing’de değişiklikten önce tekil eşleşme doğrulanır. İstek geçici yerel oturum üzerinden örneğe gider. Örnek komutu uygular ve Inspector sonucu tekrar okur. AWT örneği keşif ve okuma kapsamındadır.
 
-Bu akış, platforma uygun paketler ve erişilebilirlik köprüsü hazırlandığında ağsız ortamda proje içi Qt ve Swing örnekleriyle çalışır. Açık sekme ve görünürlük ile sağlayıcının sunduğu özellikler hangi işlemlerin yapılabildiğini belirler. [Mimari ve erişim katmanları](docs/architecture.md)
+Projeye ait Qt ve Swing testlerinde Python 2.7/Jython istemcisi `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Kopyalanan metin betiğe döner ve oradan hedef alana gönderilebilir. Görünürlük, ekrandaki sınırlar ve varsa sağlayıcının bildirdiği renkler ekran görüntüsü almadan doğrulanabilir. Özel çizim ve piksel doğrulaması sağlayıcının sunduğu veriye bağlıdır. [Mimari](docs/architecture.md) · [Çevrimdışı test ve kapsam](docs/offline_ai_handoff.md)
 
 ## Linux’ta açın
 

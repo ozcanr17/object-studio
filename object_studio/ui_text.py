@@ -1,6 +1,8 @@
-"""Turkish presentation strings. Catalog values and generated files keep their original format."""
+"""Presentation labels, error messages and the two offline help pages."""
 
 import re
+
+from .i18n import language, translate
 
 
 ROLES = {
@@ -97,24 +99,24 @@ def error_text(message):
     lines = []
     for line in message.splitlines():
         if line in ERRORS:
-            lines.append(ERRORS[line])
+            lines.append(line if language() == "en" else ERRORS[line])
             continue
         name, separator, issue = line.rpartition(" · ")
         if separator and issue in ALIAS_ERRORS:
-            lines.append("{} · {}".format(name, ALIAS_ERRORS[issue]))
+            lines.append("{} · {}".format(name, translate(ALIAS_ERRORS[issue])))
             continue
         aliases = re.fullmatch(r"(\d+) aliases collide", issue)
         if separator and aliases:
-            lines.append("{} · bu Python adını {} kayıt kullanıyor".format(name, aliases[1]))
+            lines.append(translate("{} · bu Python adını {} kayıt kullanıyor").format(name, aliases[1]))
             continue
         changed = re.fullmatch(r"File changed since preview: (.*)", line)
         options = re.fullmatch(r"Multiple observed options share the label '(.*)'\.", line)
         if changed:
-            lines.append("Dosya önizlemeden sonra değişti. Yeniden önizleyin. · " + changed[1])
+            lines.append(translate("Dosya önizlemeden sonra değişti. Yeniden önizleyin. · ") + changed[1])
         elif options:
-            lines.append("Birden fazla seçenek aynı etiketi taşıyor. · " + options[1])
+            lines.append(translate("Birden fazla seçenek aynı etiketi taşıyor. · ") + options[1])
         else:
-            lines.append(line)
+            lines.append(translate(line))
     return "\n".join(lines)
 
 
@@ -140,8 +142,8 @@ Bulunan bileşenler listeye eklenirken alt çubuktaki sayı güncellenir. İşin
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
-menüsünden bir tür seçerek sonucu daraltın. Görünüm seçicisindeki <b>Ağaç</b> pencere ve
-sekme ilişkilerini, <b>Tablo</b> bileşenleri sütunlar halinde gösterir. Ctrl ile ayrı
+menüsünden bir tür seçerek sonucu daraltın. Sol alttaki <b>Tablo Görünümü</b> ve
+<b>Ağaç Görünümü</b> düğmesiyle düzeni değiştirin. Ayırıcı konumu her görünüm için saklanır. Ctrl ile ayrı
 kayıtlar, Shift ile aralık seçebilirsiniz.</p>
 <p><b>Etiket</b> örnekten okunan addır. <b>Seçici</b> bileşeni tekrar bulmak için pencere,
 sekme, tür ve erişilebilirlik bilgilerini kullanır. <b>Python adı</b> ise katalogda
@@ -182,8 +184,8 @@ kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
 <b>Klasör Seç</b> ile dosya değişikliklerini inceleyin ve <b>Kaydet</b>’e basın.
 Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
-dosyasını oluşturur. Dosyada ortak katalog bilgileri ve ardından her bileşen için bir
-veri satırı bulunur. <b>Katalog Aç</b> (Ctrl+O) ile daha sonra örnek pencereyi açmadan
+dosyasını oluşturur. Her bileşen bir Python değişkenine tek satırda atanır. <tt>OBJECTS</tt>
+bu değişkenleri bir katalogda toplar. <b>Katalog Aç</b> (Ctrl+O) ile daha sonra örnek pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
 
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
@@ -204,3 +206,64 @@ proje içi Qt ve Swing test örnekleridir.</p>
 <b>F2</b> Seçili bileşenin Python adını düzenle &nbsp; · &nbsp; <b>Enter</b> Adı kaydet<br>
 <b>Esc</b> Ad taslağını, bekleyen seçimi veya taramayı iptal et &nbsp; · &nbsp; <b>F1</b> Yardımı aç</p>
 """
+
+HELP_EN = """
+<h2>Object Studio user guide</h2>
+<p>The left panel lists the components you have found. The right panel shows the selected
+component's data, available actions and locator. Change the interface language from the
+gear icon in the title bar.</p>
+<h3>1. Find your first component</h3>
+<p>Choose the <b>Qt sample app</b> and click <b>Open Sample</b>. In Object Studio choose
+<b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
+The catalog adds it or selects its existing record. <b>Highlight</b> outlines a unique
+visible match. You can change the highlight duration in Settings.</p>
+<h3>2. Explore sample windows</h3>
+<p>Start <b>Live Capture</b> (Ctrl+2), click the main sample window, and browse
+<b>Lists</b>, <b>Advanced</b> and their nested tabs. Open a secondary window with
+<b>Open Secondary Window</b> on <b>General</b>. The status bar shows the number of
+components found. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
+<h3>3. Inspect and name a record</h3>
+<p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results and
+<b>Table View</b> or <b>Tree View</b> in the lower-left panel to switch layouts. Drag the
+divider to resize either panel. Hold Ctrl or Shift to select multiple components.</p>
+<p>The <b>label</b> comes from the sample. The <b>locator</b> identifies the component in
+its observed scope. The <b>Python name</b> is its catalog alias. Press F2 to edit, Enter
+to save or Esc to discard a draft. Orange text marks a draft and a brief red highlight
+explains an invalid or duplicate name. Use the copy icon to copy the saved name. Right-click
+a window or tab in the tree to rename it in the catalog.</p>
+<p>Open <b>Properties</b> to inspect values, approximate color families and their sources.
+<b>Hidden</b> means the component is currently out of view. <b>Unknown</b> means the data
+could not be verified. <b>Unsupported</b> means the provider does not expose the data.</p>
+<h3>4. Read, change and verify</h3>
+<p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
+<b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
+and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
+and includes your text. The available actions depend on the selected component and its current state.
+Open <b>Activity</b> to investigate warnings.</p>
+<h3>5. Inspect options and table cells</h3>
+<p>Search captured values in <b>Options</b>. To change the sample's selection, use the
+<b>Select</b> action and <b>Apply Selection</b>. The menu shows up to ten rows. Scroll or use
+the arrow keys for more. In <b>Table Data</b>, click a column heading to sort locally or
+enter the original one-based row and column and click <b>Go</b>. Copy individual cells or
+the displayed table as CSV or JSON.</p>
+<h3>6. Export and reopen a catalog</h3>
+<p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
+A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
+Each component is assigned to a Python variable. <tt>OBJECTS</tt> indexes those variables.
+Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
+<h3>How reads and changes work</h3>
+<p>Windows uses UI Automation for Qt and Java Access Bridge for Swing. Linux uses AT-SPI
+when available. <b>Read</b> refreshes accessibility data. For changes, Object Studio first
+verifies a unique target, then sends a local request to the launched Qt or Swing sample.
+The sample applies the change and Object Studio reads the current state again. This works
+offline with the required dependencies. Live actions are scoped to the bundled samples.</p>
+<h3>Keyboard shortcuts</h3>
+<p><b>Ctrl+1</b> Pick element &nbsp; · &nbsp; <b>Ctrl+2</b> Start or stop live capture<br>
+<b>Ctrl+F</b> Search &nbsp; · &nbsp; <b>Ctrl+O</b> Open catalog &nbsp; · &nbsp; <b>Ctrl+E</b> Preview export<br>
+<b>F2</b> Edit Python name &nbsp; · &nbsp; <b>Enter</b> Save name<br>
+<b>Esc</b> Discard the name draft or cancel a pending pick/capture &nbsp; · &nbsp; <b>F1</b> Open help</p>
+"""
+
+
+def help_html():
+    return HELP_EN if language() == "en" else HELP
