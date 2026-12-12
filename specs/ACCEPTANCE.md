@@ -25,6 +25,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | EXP-02 | `<proje>_objects.sikuli/<proje>_objects.py`, Python 2.7 uyumlu bir veri modülüdür. |
 | EXP-07 | Temel alanlar varsayılandır. Renk gözleminin değeri, kaynağı ve durumu korunur. Yaklaşık renk ailesi yalnız okunan bir renk için yazılır. Temel ve tam çıktılar yeniden açılır. Seçimli dışa aktarmada arama ve onay kutuları ile seçilen anahtarlar özgün sözlük yapısında yazılır. Alan ipucu arayüz dilinde gösterilir. Seçimli çıktı veri modülüdür. |
 | GUI-06 | Kaydırma davranışı kanıtlanan açılır listeler ayrı bir katalog türü olarak filtrelenebilir. Teknik seçici ve canlı seçim işlemleri uyumlu kalır. |
+| GUI-07 | Katalog uyarıları tür bazında filtrelenebilir. Önizlemede yalnızca kapsama giren kayıtların uyarıları listelenir. İlgili satıra geçildiğinde çakışan bir seçiciyle canlı işlem başlatılmaz. Eski katalogdaki özgün veri korunur. |
 | EXP-03 | Eksik alias ve seçici belirsizliği veri modülünde korunur. Aynı ada sahip kayıtlar birbirini silmez. |
 | EXP-04 | Elle yazılmış kod korunur; değişiklik önizleme, onay ve yedek vardır. |
 | EXP-05 | Aynı katalogdan tekrar export deterministiktir. |

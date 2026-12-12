@@ -4,7 +4,7 @@ import runpy
 import tempfile
 import unittest
 
-from object_studio.catalog import Catalog, describe_colors, display_role, key, observed, property_value
+from object_studio.catalog import Catalog, describe_colors, display_role, key, observed, property_value, review_records
 from object_studio.capture import apply_awt_data, normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
@@ -23,6 +23,23 @@ def sample():
 
 
 class ObjectExportTests(unittest.TestCase):
+    def test_review_distinguishes_absent_data_from_incomplete_observations(self):
+        first = dict(sample(), alias="field", availability="hidden")
+        self.assertEqual(review_records([first]), [])
+        second = dict(sample(), alias="field", availability="unavailable")
+        second["properties"]["options"] = property_value(["A", "A"], "supported")
+        second["properties"]["ambiguous_options"] = property_value(["A"], "supported")
+        catalog = Catalog.from_document({"format": "object-studio-fixtures", "schema": 1,
+                                         "components": [first, second]})
+        reasons = [code for _, code in review_records(catalog.records)]
+        self.assertNotIn("ambiguous", catalog.records[0])
+        self.assertEqual(reasons.count("duplicate_alias"), 2)
+        self.assertEqual(reasons.count("ambiguous"), 2)
+        self.assertEqual(reasons.count("unavailable"), 1)
+        self.assertIn("partial_options", reasons)
+        self.assertIn("duplicate_options", reasons)
+        self.assertEqual(review_records(catalog.records[:1]), [])
+
     def test_awt_model_rejects_incomplete_choices_and_hidden_pixels(self):
         description = property_value("os-awt:#112233:#ffffff:1:2:QQ==", "supported")
         props = {"background": property_value("#ffeebb", "supported", "Native")}

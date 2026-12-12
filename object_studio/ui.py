@@ -12,7 +12,7 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, scope_title, valid_alias
+from .catalog import COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, review_records, scope_title, valid_alias
 from .comparison import compare
 from .colors import color_family
 from .export import Preview
@@ -21,7 +21,7 @@ from .field_picker import FieldPicker
 from .i18n import set_language, translate as tr_text
 from .objects import LARGE_LITERAL, load_objects, objects_file, project_name
 from .typography import Typography
-from .ui_text import CHANGES, FIELDS, ROLES, SOURCES, STATES, error_text, help_html, search_text
+from .ui_text import CHANGES, FIELDS, REVIEW, ROLES, SOURCES, STATES, error_text, help_html, search_text
 
 
 DARK = {
@@ -487,6 +487,8 @@ class Studio(W.QMainWindow):
         self.preview = None
         self.export_files = None
         self.export_field_selection = None
+        self.export_findings = []
+        self.ambiguous_rows = set()
         self.export_counts = None
         self.saved_objects_path = None
         self.code_payload = ""
@@ -760,6 +762,9 @@ class Studio(W.QMainWindow):
         footer = W.QHBoxLayout()
         self.table_summary = label("", "muted")
         footer.addWidget(self.table_summary, 1)
+        self.review_button = button("", lambda: self.show_review(self.findings),
+                                    tr_text("Tüm katalogdaki uyarıları inceleyin."))
+        footer.addWidget(self.review_button)
         self.tab_summary = label("", "muted")
         footer.addWidget(self.tab_summary)
         self.details_button = button(tr_text("Ayrıntıları Gizle"), self.toggle_details,
@@ -961,6 +966,9 @@ class Studio(W.QMainWindow):
         self.export_summary = label("", "muted")
         self.export_summary.setWordWrap(True)
         preview_header.addWidget(self.export_summary, 1)
+        self.export_review = button("", lambda: self.show_review(self.export_findings),
+                                    tr_text("Önizleme kapsamındaki bileşenleri inceleyin."))
+        preview_header.addWidget(self.export_review)
         self.export_jump = W.QComboBox(objectName="exportObjectJump")
         self.export_jump.setAccessibleName(tr_text("Önizlemede bileşene git"))
         self.export_jump.setMaxVisibleItems(10)
@@ -1487,12 +1495,14 @@ class Studio(W.QMainWindow):
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
         self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
-                                          and not self.active_record.get("ambiguous")
+                                          and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
         self.action_panel.setEnabled(editing and not busy)
         for tool in self.action_tools.values():
             tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and not busy and bool(self.catalog.records))
+        self.review_button.setEnabled(editing and not busy)
+        self.export_review.setEnabled(editing and not busy)
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
         self.field_mode.setEnabled(editing and not busy)
         self.edit_fields_button.setVisible(self.field_mode.currentData() == "selected")
@@ -1513,12 +1523,9 @@ class Studio(W.QMainWindow):
 
     def update_counts(self):
         selected = len(self.selected_records())
-        issues = len(self.catalog.issues(self.catalog.records))
         text = tr_text("{} bileşen").format(self.table.rowCount())
         if selected:
             text += tr_text("  ·  {} seçili").format(selected)
-        if issues:
-            text += tr_text("  ·  {} katalog uyarısı").format(issues)
         if self.session:
             known = {record["tab"] for record in self.catalog.records if record["fixture"] == self.session.kind}
             unseen = [section for section in FIXTURE_TABS[self.session.kind] if section not in known]
@@ -1777,6 +1784,11 @@ class Studio(W.QMainWindow):
             self.controls()
 
     def rebuild(self):
+        self.findings = review_records(self.catalog.records)
+        self.ambiguous_rows = {id(row) for row, code in self.findings if code == "ambiguous"}
+        self.review_button.setVisible(bool(self.catalog.records))
+        self.review_button.setText(tr_text("{} uyarı").format(len(self.findings)) if self.findings
+                                   else tr_text("Kataloğu Kontrol Et"))
         selected = {key(record) for record in self.selected_records()}
         current = key(self.active_record) if self.active_record else None
         query = search_text(self.search.text().strip())
@@ -1817,7 +1829,7 @@ class Studio(W.QMainWindow):
         for row in range(self.table.rowCount()):
             record = self.record_at(row)
             identity = key(record)
-            if identity in selected and not record.get("ambiguous"):
+            if identity in selected and id(record) not in self.ambiguous_rows:
                 index = self.table.model().index(row, 0)
                 model.select(index, C.QItemSelectionModel.Select | C.QItemSelectionModel.Rows)
                 if identity == current:
@@ -1992,9 +2004,8 @@ class Studio(W.QMainWindow):
         return (record["properties"].get("caption", {}).get("value")
                 or record["label"] or record["alias"] or tr_text("(etiketsiz)"))
 
-    @staticmethod
-    def row_text(record, all_fixtures):
-        state = "ambiguous" if record.get("ambiguous") else record["availability"]
+    def row_text(self, record, all_fixtures):
+        state = "ambiguous" if id(record) in self.ambiguous_rows else record["availability"]
         if state == "observed" and record["properties"].get("enabled", {}).get("value") is False:
             state = "disabled"
         window = scope_title(record)
@@ -2014,22 +2025,128 @@ class Studio(W.QMainWindow):
     def select_key(self, identity):
         matches = [row for row in range(self.table.rowCount()) if key(self.record_at(row)) == identity]
         if len(matches) == 1:
-            self.table.setCurrentCell(matches[0], 0, C.QItemSelectionModel.ClearAndSelect | C.QItemSelectionModel.Rows)
-            cell = self.table.item(matches[0], 0)
-            if self.flat_view:
-                self.table.scrollToItem(cell)
-            else:
-                node = self.nav_items.get(cell.data(C.Qt.UserRole))
-                if node is not None:
-                    parent = node.parent()
-                    while parent is not None:
-                        parent.setExpanded(True)
-                        parent = parent.parent()
-                    self.navigation.scrollToItem(node)
+            self.select_row(matches[0])
         elif len(matches) > 1:
             self.report(tr_text("Birden fazla satır aynı seçiciyi kullanıyor."))
         else:
             self.notify(tr_text("Bu bileşeni görmek için arama ve tür filtrelerini temizleyin."))
+
+    def show_review(self, findings):
+        if not findings:
+            self.notify(tr_text("Katalogda ad, seçici veya veri kapsamı uyarısı bulunamadı."))
+            return
+        dialog = StudioDialog(self, tr_text("Katalog kontrolü"))
+        dialog.setSizeGripEnabled(True)
+        screen = self.windowHandle().screen().availableGeometry()
+        dialog.resize(min(880, screen.width() - 40), min(480, screen.height() - 40))
+        header = W.QHBoxLayout()
+        categories = W.QComboBox()
+        categories.setAccessibleName(tr_text("Uyarı türü"))
+        categories.addItem(tr_text("Tüm uyarılar"), "")
+        for code in sorted({reason for _, reason in findings}):
+            categories.addItem(tr_text(REVIEW[code][0]), code)
+        header.addWidget(categories)
+        header.addStretch()
+        count = label("", "muted")
+        header.addWidget(count)
+        dialog.content.addLayout(header)
+        table = W.QTableWidget(len(findings), 4)
+        table.setAccessibleName(tr_text("Katalog kontrolü"))
+        table.setHorizontalHeaderLabels([tr_text(name) for name in ("Uyarı", "Bileşen", "Konum", "Python adı")])
+        table.verticalHeader().hide()
+        table.verticalHeader().setDefaultSectionSize(32)
+        table.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        table.setAlternatingRowColors(True)
+        table.setShowGrid(False)
+        table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        table.horizontalHeader().setSectionResizeMode(0, W.QHeaderView.ResizeToContents)
+        table.horizontalHeader().setDefaultAlignment(C.Qt.AlignLeft | C.Qt.AlignVCenter)
+        for index, (record, code) in enumerate(findings):
+            path = " › ".join(filter(None, (self.row_text(record, True)[2], display_tab(record), record["panel"])))
+            values = (tr_text(REVIEW[code][0]), self.component_name(record), path, record["alias"] or "—")
+            for column, value in enumerate(values):
+                cell = W.QTableWidgetItem(value)
+                cell.setToolTip(value)
+                table.setItem(index, column, cell)
+        dialog.content.addWidget(table, 1)
+        selected_name = W.QLineEdit()
+        selected_name.setReadOnly(True)
+        selected_name.setAccessibleName(tr_text("Python adı"))
+        dialog.content.addWidget(selected_name)
+        hint = label("", "muted")
+        hint.setWordWrap(True)
+        dialog.content.addWidget(hint)
+        actions = W.QHBoxLayout()
+        actions.addStretch()
+        actions.addWidget(button(tr_text("Kapat"), dialog.reject))
+        go = button(tr_text("Bileşene Git"), dialog.accept, primary=True)
+        go.setDefault(True)
+        actions.addWidget(go)
+        dialog.content.addLayout(actions)
+
+        def update_hint():
+            if table.currentRow() >= 0:
+                current, code = findings[table.currentRow()]
+                selected_name.setText(current["alias"])
+                selected_name.setCursorPosition(0)
+                selected_name.setPlaceholderText(tr_text("Python adı"))
+                hint.setText(tr_text(REVIEW[code][1]))
+
+        def filter_rows():
+            visible = []
+            for index, (_, code) in enumerate(findings):
+                hidden = categories.currentData() not in ("", code)
+                table.setRowHidden(index, hidden)
+                if not hidden:
+                    visible.append(index)
+            count.setText(tr_text("{} uyarı").format(len(visible)))
+            table.setCurrentCell(visible[0], 0)
+            update_hint()
+
+        categories.currentIndexChanged.connect(filter_rows)
+        table.currentCellChanged.connect(update_hint)
+        table.cellDoubleClicked.connect(dialog.accept)
+        filter_rows()
+        table.setFocus()
+        accepted = dialog.exec_()
+        dialog.deleteLater()
+        if not accepted:
+            return
+        record, code = findings[table.currentRow()]
+        if not any(other is record for other in self.catalog.records):
+            self.notify(tr_text("Katalog değişti. Önizlemeyi yenileyin."))
+            return
+        self.pages.setCurrentWidget(self.components_page)
+        if record["fixture"] != self.fixture.currentData():
+            self.repository_button.setChecked(True)
+        self.search.clear()
+        self.role.setCurrentIndex(0)
+        self.select_row(next(row for row in range(self.table.rowCount()) if self.record_at(row) is record))
+        if self.details.isHidden():
+            self.toggle_details()
+        if code in ("invalid_alias", "duplicate_alias"):
+            self.focus_alias()
+        elif code == "ambiguous":
+            self.inspector.setCurrentWidget(self.locator)
+        else:
+            self.inspector.setCurrentWidget(self.properties)
+        self.notify(tr_text(REVIEW[code][1]))
+
+    def select_row(self, row):
+        self.table.setCurrentCell(row, 0, C.QItemSelectionModel.ClearAndSelect | C.QItemSelectionModel.Rows)
+        cell = self.table.item(row, 0)
+        if self.flat_view:
+            self.table.scrollToItem(cell)
+        else:
+            node = self.nav_items.get(cell.data(C.Qt.UserRole))
+            if node is not None:
+                parent = node.parent()
+                while parent is not None:
+                    parent.setExpanded(True)
+                    parent = parent.parent()
+                self.navigation.scrollToItem(node)
 
     def selection_changed(self, *args):
         selection = self.selected_records()
@@ -2068,7 +2185,7 @@ class Studio(W.QMainWindow):
             props = record["properties"]
             fields = [(tr_text("Kaynak etiketi"), record["label"]), (tr_text("Kaynak"), tr_text(SOURCES.get(record["source"], record["source"]))),
                       (tr_text("Durum"), self.row_text(record, False)[-1]),
-                      (tr_text("Seçici eşleşmesi"), tr_text("Belirsiz") if record.get("ambiguous") else tr_text("Gözlemlenen kapsamda tekil"))]
+                      (tr_text("Seçici eşleşmesi"), tr_text("Belirsiz") if id(record) in self.ambiguous_rows else tr_text("Gözlemlenen kapsamda tekil"))]
             if "caption" in props:
                 fields.append((tr_text("İlişkili etiket"), property_text(props["caption"])))
             if props.get("selection", {}).get("status") == "supported":
@@ -2193,8 +2310,11 @@ class Studio(W.QMainWindow):
         self.copy_options_button.setEnabled(matches > 0)
         self.option_count.setText(tr_text("{} / {} seçenek").format(matches, total) if query else tr_text("{} seçenek").format(total))
 
+    def record_actions(self, record):
+        return () if id(record) in self.ambiguous_rows else capture.available_actions(self.session, record)
+
     def configure_actions(self, record):
-        actions = capture.available_actions(self.session, record)
+        actions = self.record_actions(record)
         for action, tool in self.action_tools.items():
             tool.setVisible(action in actions)
         self.edit_action = next((action for action in ("text", "select", "value") if action in actions), "")
@@ -2225,12 +2345,12 @@ class Studio(W.QMainWindow):
             self.action_panel.show()
             self.action_choice.setFocus()
             self.action_choice.showPopup()
-        elif self.active_record and action in capture.available_actions(self.session, self.active_record):
+        elif self.active_record and action in self.record_actions(self.active_record):
             self.start_action(self.active_record, action, "")
 
     def run_component_action(self):
         record = self.active_record
-        actions = capture.available_actions(self.session, record)
+        actions = self.record_actions(record)
         action = self.edit_action
         if action not in actions:
             return
@@ -2463,7 +2583,7 @@ class Studio(W.QMainWindow):
     def alias_draft_key(self):
         if self.active_record is None:
             return None
-        return id(self.active_record) if self.active_record.get("ambiguous") else key(self.active_record)
+        return id(self.active_record) if id(self.active_record) in self.ambiguous_rows else key(self.active_record)
 
     def edit_alias_draft(self, text):
         record = self.active_record
@@ -2557,6 +2677,7 @@ class Studio(W.QMainWindow):
         self.prepare_export(mode_override="selected" if self.selected_records() else "catalog")
 
     def clear_export(self):
+        self.export_findings = []
         self.preview = None
         self.export_files = None
         self.export_counts = None
@@ -2567,6 +2688,8 @@ class Studio(W.QMainWindow):
         self.controls()
 
     def update_export_status(self):
+        self.export_review.setVisible(bool(self.export_findings))
+        self.export_review.setText(tr_text("{} uyarı").format(len(self.export_findings)))
         self.open_export_button.setVisible(self.saved_objects_path is not None)
         self.export_summary.setVisible(self.export_counts is not None)
         self.export_jump.setVisible(self.export_counts is not None)
@@ -2687,6 +2810,8 @@ class Studio(W.QMainWindow):
         self.export_files = files
         field_count = len(CORE_FIELDS) if profile == "core" else len(fields or ())
         self.export_counts = len(records), profile, field_count
+        included = {id(record) for record in records}
+        self.export_findings = [(record, reason) for record, reason in self.findings if id(record) in included]
         self.output.setCurrentWidget(self.code)
         self.notify(tr_text("Nesne dosyası önizlemeye hazır."))
         self.controls()

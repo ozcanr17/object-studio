@@ -252,6 +252,62 @@ def check_export_fields(studio, destination, listed, evidence):
     print("PASS selective objects export · nested provider field, keyboard checks, search and exact payload")
 
 
+def check_catalog_review(studio, evidence):
+    # Exercise duplicate names on an in-memory copy of the reopened fixture data.
+    switch_page(studio, studio.components_page)
+    wait_until(lambda: studio.review_button.isVisible())
+    studio.field_mode.setCurrentIndex(studio.field_mode.findData("core"))
+    first, second = studio.catalog.records[:2]
+    second["alias"] = first["alias"]
+    studio.rebuild()
+    with patch.object(studio, "prompt_text", return_value=("review", True)):
+        studio.prepare_export(mode_override="catalog")
+    assert studio.export_review.isVisible()
+    switch_page(studio, studio.components_page)
+    studio.search.setText("no matching components")
+    assert not studio.items
+
+    def inspect():
+        dialog = W.QApplication.activeModalWidget()
+        category = dialog.findChild(W.QComboBox)
+        category.setCurrentIndex(category.findData("duplicate_alias"))
+        rows = dialog.findChild(W.QTableWidget)
+        visible = [row for row in range(rows.rowCount()) if not rows.isRowHidden(row)]
+        assert len(visible) >= 2
+        rows.setCurrentCell(visible[1], 0)
+        assert dialog.grab().save(str(evidence / "windows-catalog-review.png"))
+        QTest.keyClick(rows, C.Qt.Key_Return)
+
+    C.QTimer.singleShot(100, inspect)
+    click(studio.review_button)
+    assert studio.active_record is second and studio.search.text() == ""
+    studio.alias.selectAll()
+    QTest.keyClicks(studio.alias, "unique_review_name")
+    click(studio.apply_alias_button)
+    assert second["alias"] == "unique_review_name"
+    assert not any(row is second and code == "duplicate_alias" for row, code in studio.findings)
+    assert studio.export_files is None
+    second["locator"] = dict(first["locator"])
+    studio.rebuild()
+    studio.switch_component_view()
+    studio.select_row(next(i for i in range(studio.table.rowCount()) if studio.record_at(i) is second))
+    with patch.object(studio, "prompt_text", return_value=("review", True)):
+        click(studio.export_button)
+    assert studio.export_findings and all(row is second for row, _ in studio.export_findings)
+
+    def inspect_preview():
+        dialog = W.QApplication.activeModalWidget()
+        category = dialog.findChild(W.QComboBox)
+        category.setCurrentIndex(category.findData("ambiguous"))
+        dialog.accept()
+
+    C.QTimer.singleShot(100, inspect_preview)
+    click(studio.export_review)
+    assert studio.active_record is second and studio.inspector.currentWidget() is studio.locator
+    assert studio.record_actions(second) == () and not studio.reveal_button.isEnabled()
+    print("PASS catalog review · filtered navigation and alias correction")
+
+
 def main():
     assert os.name == "nt"
     C.QCoreApplication.setAttribute(C.Qt.AA_EnableHighDpiScaling)
@@ -1023,6 +1079,7 @@ def main():
                 assert offline.pages.tabText(0) == "Bileşenler"
                 assert offline.active_record["label"] == component_label
                 print("PASS Turkish/English live language switch · selection, help and source label")
+                check_catalog_review(offline, evidence)
             finally:
                 offline.close()
             switch_page(studio, studio.components_page)

@@ -34,6 +34,16 @@ SCOPES = {
     "General": "Genel", "Appearance": "Görünüm", "Lists": "Listeler",
     "Validation": "Doğrulama", "Advanced": "Gelişmiş", "Graphics": "Çizimler",
 }
+REVIEW = {
+    "invalid_alias": ("Geçersiz Python adı", "Küçük harf veya alt çizgiyle başlayan bir Python adı girin."),
+    "duplicate_alias": ("Aynı Python adı", "Bu adı birden fazla kayıt kullanıyor. Bileşene benzersiz bir Python adı verin."),
+    "ambiguous": ("Belirsiz seçici", "Birden fazla bileşen eşleşiyor. Pencereyi, sekmeyi ve grubu karşılaştırın. Adı değiştirmek seçiciyi değiştirmez."),
+    "unavailable": ("Erişilemeyen kayıt", "İlgili pencereyi ve sekmeyi açıp canlı taramayı tekrarlayın."),
+    "partial_options": ("Eksik liste kapsamı", "Listenin tamamı doğrulanamadı. Listeyi açıp yeniden okuyun."),
+    "duplicate_options": ("Tekrarlanan seçenek", "Aynı metinde birden fazla seçenek var. Seçenekleri ve sıralarını kontrol edin."),
+    "partial_table": ("Eksik tablo", "Bazı hücreler okunamadı. Tablo verisindeki hücre sayısını kontrol edin."),
+}
+
 SOURCES = {
     "AWT render buffer": "Piksel · AWT çizim tamponu",
     "AWT AccessibleComponent": "Erişilebilirlik · AWT",
@@ -351,6 +361,10 @@ Diğerlerine fare tekerleği, kaydırma çubuğu veya yön tuşlarıyla ulaşın
 kopyalayabilirsiniz. Kapsam göstergesi kaç hücrenin okunabildiğini bildirir.</p>
 
 <h3>6. Kataloğu kaydedin ve yeniden açın</h3>
+<p>Alt çubuktaki <b>uyarı sayısına</b> tıklayın. Tür seçerek sonuçları daraltın.
+<b>Bileşene Git</b> ile ilgili kaydı açın. Ad çakışmasında yeni adı yazıp Enter’a basın.
+Belirsiz seçicide pencere, sekme ve grup bilgisini inceleyin. Önizlemedeki uyarılar
+yalnızca dışa aktaracağınız bileşenleri gösterir. Düzeltmeden sonra önizlemeyi yenileyin.</p>
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
 <b>Klasör Seç</b> ile dosya değişikliklerini inceleyin ve <b>Kaydet</b>’e basın.
 Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
@@ -432,6 +446,10 @@ the arrow keys for more. In <b>Table Data</b>, click a column heading to sort lo
 enter the original one-based row and column and click <b>Go</b>. Copy individual cells or
 the displayed table as CSV or JSON.</p>
 <h3>6. Export and reopen a catalog</h3>
+<p>Click the <b>warning count</b> at the bottom and filter by warning type.
+Use <b>Go to Component</b> to inspect a record. For duplicate names, type a new name and press Enter.
+For ambiguous locators, compare windows, tabs and groups. Preview warnings list only components
+included in the export. Refresh the preview after editing.</p>
 <p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
 A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
 Each component is assigned to a Python variable with indented fields. Choose <b>Go to component…</b>

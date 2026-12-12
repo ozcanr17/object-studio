@@ -133,6 +133,32 @@ def default_alias(record):
                       naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", "")))
 
 
+def review_records(records):
+    """Return individual rows, including every member of a collision."""
+    aliases = Counter(record["alias"] for record in records)
+    selectors = Counter(key(record) for record in records)
+    findings = []
+    for record in records:
+        alias = record["alias"]
+        if not valid_alias(alias):
+            findings.append((record, "invalid_alias"))
+        elif aliases[alias] > 1:
+            findings.append((record, "duplicate_alias"))
+        if record.get("ambiguous") or selectors[key(record)] > 1:
+            findings.append((record, "ambiguous"))
+        if record["availability"] == "unavailable":
+            findings.append((record, "unavailable"))
+        props = record["properties"]
+        if props.get("options", {}).get("status") == "supported" and (
+                props.get("options_coverage", {}).get("value") != "complete"):
+            findings.append((record, "partial_options"))
+        if props.get("ambiguous_options", {}).get("value"):
+            findings.append((record, "duplicate_options"))
+        if props.get("cell_access", {}).get("status") == "unavailable":
+            findings.append((record, "partial_table"))
+    return findings
+
+
 class Catalog:
     def __init__(self, records=()):
         self.records = list(copy.deepcopy(records))
