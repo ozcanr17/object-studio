@@ -37,4 +37,3 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 2. Standart AWT için kapsamı genişletirken uygulama değişikliğini ve erişilebilirlik değerini bir sentetik örnek üzerinde bağımsız gözlemlerle test edin. AWT yazma kanalı henüz yok. Özel çizim, tam piksel görünümü ve bir öğenin başka pencereyle kapanması erişilebilirlik verisinden kesin çıkarılamaz.
 3. Yeni arayüz metinlerini aynı değişiklikte Türkçe ve İngilizce güncelleyin. Ham erişilebilirlik verileri, katalog adları ve kullanıcı açıklamaları kaynak dilde kalır.
 
-Codex için proje talimatları, isteğe bağlı üç beceri, yerel keşif ve token ölçümü [geliştirme akışında](workflow.md) yer alır.

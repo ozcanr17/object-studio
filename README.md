@@ -66,4 +66,3 @@ Dosyanın çalıştırma izni bulunmuyorsa `bash start.sh` aynı uygulamayı aç
 
 Windows GUI testi etkileşimli masaüstü ve Swing ile AWT örneklerini içeren derlenmiş Java JAR’ı gerektirir. Yalnız proje fixture’larını başlatır ve ekran görüntülerini yerel `.evidence/` klasörüne alır. Canlı erişim kanıtı ve platform durumları [handoff belgesinde](docs/handoff.md), mimari [architecture.md](docs/architecture.md) dosyasındadır.
 
-Codex ile yeni bir oturumda ortak proje kuralları `AGENTS.md` dosyasından yüklenir. Mimari inceleme, doğrulama ve arayüz incelemesi için isteğe bağlı beceriler, yerel keşif testi ve ölçümler [geliştirme akışında](docs/workflow.md) belgelenir.

@@ -1,16 +1,26 @@
 # AGENTS.md — Object Studio
 
-Object Studio is an offline PyQt5 Inspector for project-owned synthetic desktop fixtures. Inspect and act only on harness-launched Qt, Swing, standard AWT and Linux GTK fixtures, subject to each fixture's capabilities. Operational and private third-party systems, JVM attachment and instrumentation are outside this scope.
+## Proje ve kapsam
+Object Studio, RPA Studio'dan bağımsız, genel amaçlı masaüstü GUI inceleme ve okunabilir test şablonu hazırlama laboratuvar aracıdır. Yalnızca kendi sentetik Java/GTK fixture uygulamalarımızla çalıştırılıp doğrulanır. Gerçek özel sistemlere, özel uygulamalara, özel ekranlara veya özel süreçlere bağlanma, bunları analiz etme veya manipüle etme yoktur. İnternet ve bulut hizmeti çalışma zamanında gerekli değildir.
 
-## Work in the repository
+## Sabit teknik kurallar
+- Referans: RHEL 8.10 x86_64, Python 3.6.8, alternatif 3.11.7, Java/Javac 11.0.13, X11, GTK 3.22.30, PyAT-SPI 2.26, AT-SPI Core 2.28; PyQt5 5.15.0 depoda mevcut fakat kurulum doğrulanmamış. Ev VM'sinin değerlerini ayrıca ölç.
+- Python 3.6 sözdizimiyle uyumlu kal; Python 3.7+ özelliklerini zorunlu tutma. `dataclasses` gibi ek bağımlılık isteyen özelliklerden kaçın. 3.11 uyumluluğunu ayrı test et. İşletim sistemi Python paketlerini bozma.
+- Önce PyQt5; mevcut değilse ve kurulumu onaylanmamışsa GTK3 ile ilerle. İki büyük arayüzü aynı anda yazma. UI ve iş mantığı ayrılmalı. Seçimi architecture.md içinde kaydet.
+- Python kaynak kodu derlemesiz çalışmalı. Java fixture yalnızca gerektiğinde ayrı derlenir. Uyumlu hazır bağımlılık kullan; çalışma sırasında ağ erişimi, CDN, telemetri yok.
+- Veriye erişim başarısızlığını boş değer veya başarı olarak gizleme. Unsupported, unknown, unavailable ve false birbirinden farklıdır.
+- Nesneye ait görüntülenen label ile teknik locator ve Python alias ayrı alanlar. PID, koordinat veya geçici ID kalıcı kimlik değildir. Belirsizlik varsa kullanıcıya bildir, tahmin ederek ilk eşleşmeyi seçme.
+- Export işlemi varsayılan olarak preview; kullanıcı onayı olmadan mevcut dosya üzerinde değişiklik yapma. Manuel kodu koru; atomik yazım, çakışma bildirimi ve yedek oluşturma kullan. Sentetik fixture şablonları dışındaki otomasyon entegrasyonları kapsam dışı.
+- Arayüz iş parçacığını uzun taramalarla bloke etme; iptal, hata ve boş durumları tasarla. Gizli ve keşfedilmemiş nesneleri ayırt et.
+- Test fixture dışında accessibility olayları toplama veya gözlemleme yok. JVM attach/instrumentation, özel uygulama incelemesi veya güvenlik ayarlarını gevşetme yok.
 
-- Confirm the user's intended outcome and explicit acceptance criteria. Follow the relevant sections of `specs/`. Start from the state and open issues in [docs/handoff.md](docs/handoff.md).
-- Locate the root cause. Prefer removal, simplification and reuse. Preserve established behavior, existing data and shared contracts. Keep UI text meaningful in Turkish and English.
-- Read only the files and symbols needed for the current decision. Use scoped search and compact output. Read an on-demand skill only when its description fits. Delegate only independent work with clear value and when authorized. Match reasoning effort to the task.
-- Verify through the normal entry point. Prefer focused tests, then use the real fixture or GUI for changes that cross those boundaries. Record measured outcomes and remaining gaps in `docs/handoff.md`. Stop once the acceptance criteria are met.
+## Çapraz platform kuralları (v0.3)
+- Windows geliştirme ve birinci sınıf hedef platformdur. Windows sürümü ve mimarisi envanterle doğrulanır. RHEL 8.10 ikinci hedef; CentOS uyumluluğu ayrıca test edilir, otomatik varsayılmaz.
+- Ortak PyQt5 5.15.0 API alt kümesi. Windows Python 3.11 ile uyumlu hazır 5.15.x paketi seç; tam sürümleri platforma göre sabitle. RHEL için Python 3.6 uyumlu kod zorunlu. GTK3 sadece Linux fixture / gerektiğinde PoC, ikinci ürün UI'ı oluşturma.
+- `specs/PLATFORMS.md` önceliklidir. İşletim sistemine özgü modüller sadece ilgili platformda yüklenir. UI, model, export ortak kalır.
+- Windows'ta yalnızca harness tarafından başlatılan kendi Qt/Swing sentetik fixture'larında gerçek accessibility gözlemi yap. Windows Java erişilebilirliği ayrıca doğrulanır; mock sonuç gerçek keşif sayılmaz. Her platform ve fixture için ayrı capability/status.
+- Örnek fonksiyon ve katalog çıktıları yalnızca sentetik fixture'lar içindir. Gerçek özel sistemler veya bunlara özgü uyumluluk ve manipülasyon kapsam dışıdır.
+- Windows ve Linux için ayrı başlangıç komutu, test kanıtı ve offline bağımlılık manifesti üret. Windows bağımlılıklarını Linux'a taşınabilir varsayma.
 
-## Technical boundaries
-
-- Keep one source tree, Python 3.6 syntax and the PyQt5 5.15.0 API subset. Test Python 3.11 separately. Python starts from source. Java fixtures have their own JDK 11 build. Windows and RHEL 8.10 are target platforms. Verify CentOS independently. Keep platform imports and offline dependencies separate. See [specs/PLATFORMS.md](specs/PLATFORMS.md).
-- Keep labels, locators, aliases and snapshot-only addresses distinct. Surface ambiguous matches and unsupported, unknown or unavailable data. Long scans stay off the UI thread with cancellation.
-- Export uses preview and approval before replacement, preserves manual code, and writes atomically with collision checks and backups. Keep the runtime offline. External installations, global configuration, pushes and data transfers require authorization.
+## Çalışma disiplini
+`specs/` belgeleri kabul kriterleridir. Her değişiklikte uygun testleri çalıştır. Gerçek test sonuçlarını `docs/handoff.md` dosyasına yaz. Gerekli onay olmadan sudo, paket kurulumu, git push, dış veri aktarımı yapma. Yeni özellik için gereksiz abstraction oluşturma. Kapsam değişikliklerini belgeye işle. Kullanıcıya son teslimde nasıl açıp doğrulayacağını kısa komutlarla anlat.
