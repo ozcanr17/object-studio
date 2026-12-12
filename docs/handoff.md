@@ -19,8 +19,10 @@ Object Studio, kendi başlattığı sentetik masaüstü örneklerini inceleyen, 
 |---|---|
 | Windows Qt ve Swing gerçek masaüstü | PASS. Tarama ve seçim, tablo ayırıcı oranı ve kayıt, dil değiştirme, canlı işlemler, 64 seçenek, tam tablo, vurgu ve 84 bileşenli dışa aktarım ve geri açma. [GUI günlüğü](../.evidence/windows-bilingual-awt.log) · [İngilizce Inspector](../.evidence/windows-inspector-english.png) |
 | Windows standart AWT | PASS. Proje içi JDK 11 ile sentetik AWT penceresi Java Access Bridge üzerinden keşfedildi. `Name` alanından `Sample` okundu. `Choice` seçenekleri ve Canvas içindeki çizim bu gözlemde desteklenmedi. [AWT ekranı](../.evidence/windows-inspector-awt.png) |
-| Python ve katalog | CPython 3.6.8 ve 3.11.7 ile 15 birim test geçti. Katalog okuma testleri eski biçim, yinelenen değişken ve ifadenin veri olarak reddini kapsıyor. |
-| Linux | Önceki çevrimdışı paket Ubuntu WSL X11’de açıldı. Hedef RHEL 8.10 ve CentOS grafik oturumlarında AT-SPI bu teslimde doğrulanmadı. [Ortam](environment.md) · [Kabul ölçütleri](../specs/ACCEPTANCE.md) |
+| Windows %150 | PASS. Ana pencere ve iki panelli yerleşim, Qt yüksek DPI ortamında açıldı. [Ölçek günlüğü](../.evidence/windows-bilingual-150.log) |
+| Python ve katalog | CPython 3.6.8, 3.11.7 ve Ubuntu WSL’de 15 birim test geçti. Eski biçim, yinelenen değişken ve ifade reddi sınandı. 84 atama CPython 2.7 ve Jython ile doğrudan okundu ve `OBJECTS` indeksindeki kimliklerle karşılaştırıldı. |
+| Ekran görüntüsü gerektirmeyen betik | CPython 2.7 ve SikuliX Jython 2.7.2 ile gerçek Qt ve Swing örneklerinde metin yazma, okuma, aktarma, silme, onay durumu, liste, sekme, tablo hücresi ve ekran sınırı doğrulandı. [CPython](../.evidence/windows-fixture-operations-27.log) · [Jython](../.evidence/windows-fixture-operations-jython.log) |
+| Çevrimdışı paketler | Windows paketindeki `start.bat` gerçek pencereyi açtı. Paket içi çalışma ortamıyla Qt metin yazma ve okuma çalıştı. Linux paketi Ubuntu WSL X11’de açıldı ve 84 kayıt okudu. Hedef RHEL 8.10 ve CentOS grafik oturumlarında AT-SPI doğrulanmadı. [Windows](../.evidence/windows-bilingual-package.log) · [Linux](../.evidence/linux-bilingual-package.log) |
 
 Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalıştırın. Windows masaüstü için `python -m tests.windows_gui --objects-evidence` kullanın. Python 2.7/Jython istemcisi için `tests/fixture_27.py` Qt ve Swing örneklerine karşı çalışır. Java kaynakları değiştiyse önce `playground/java/build.ps1` veya `playground/java/build.sh` ile JDK 11 artefaktını oluşturun.
 
