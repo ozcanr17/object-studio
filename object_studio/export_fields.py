@@ -2,7 +2,7 @@
 
 from collections import Counter
 
-from .catalog import COLORS
+from .catalog import COLORS, option_names, property_value
 
 
 CORE_RECORD_FIELDS = ("alias", "label", "display_label", "fixture", "window", "tab", "panel", "role", "source",
@@ -37,7 +37,19 @@ def field_paths(node, prefix=()):
 
 
 def field_inventory(records):
-    return Counter(path for record in records for path in field_paths(record))
+    return Counter(path for record in records for path in field_paths(with_option_names(record)))
+
+
+def with_option_names(record):
+    names = option_names(record)
+    if not names and "option_aliases" not in record["properties"]:
+        return record
+    props = dict(record["properties"])
+    if names:
+        props["option_aliases"] = property_value(names, "supported", "Object Studio")
+    elif "options" in props:
+        props.pop("option_aliases", None)
+    return dict(record, properties=props)
 
 
 def project_record(record, fields):

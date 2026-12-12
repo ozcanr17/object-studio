@@ -733,6 +733,12 @@ def main():
             disabled = next(row for row in studio.catalog.records if row["label"] == "Disabled Field"
                             and row["role"] == "textbox")
             assert disabled["properties"]["enabled"]["value"] is False
+            numeric = component(studio, "Numeric Value", "textbox", "Validation")
+            assert numeric["properties"]["caption_tooltip"]["value"] == "Number used by this validation example."
+            assert "1–9 digits" in numeric["properties"]["tooltip"]["value"]
+            studio.select_key(key(numeric))
+            studio.inspector.setCurrentWidget(studio.properties)
+            capture_image(studio, evidence, "windows-inspector-tooltips.png")
             reference = component(studio, "Field", "textbox", "Validation")
             assert reference["properties"]["caption"]["value"] == "Reference Note"
             assert reference["alias"].endswith("reference_note_textbox")
@@ -791,6 +797,12 @@ def main():
             wait_until(lambda: any(row["tab"] == "Advanced › Defaults" and row["label"] == "Mode"
                                    for row in studio.catalog.records))
             assert studio.tab_summary.text().endswith("Advanced › Defaults")
+            nested = [row for row in studio.catalog.records if row["label"] == "Mode" and row["fixture"] == "qt"]
+            assert len(nested) == 2 and all(row["role"] == "textbox" and not row["ambiguous"] for row in nested)
+            assert {row["alias"] for row in nested} == {
+                "qt_settings_window_advanced_profiles_mode_textbox", "qt_settings_window_advanced_defaults_mode_textbox"}
+            studio.select_key(key(next(row for row in nested if row["tab"].endswith("Defaults"))))
+            capture_image(studio, evidence, "windows-inspector-nested-mode.png")
             assert studio.live_status.text().startswith("Canlı · ")
             assert len(studio.live_seen) > 0
             native_click(qt, title, ("Remove / Recreate", "Button"))
@@ -864,6 +876,8 @@ def main():
                     assert_option_popup(studio, evidence)
                     print("PASS option search and popup · max 10 visible, wheel scroll and last of 64 applied")
                 else:
+                    studio.select_key(key(target))
+                    assert "qt_settings_window_lists_combobox_inventory_option_item_ornek_04_long_multi_word" in studio.options.item(3).toolTip()
                     apply_action(studio, target, "select", value)
                 assert component(studio, name, role, "Lists")["properties"]["selection"]["value"] == [value]
                 apply_action(studio, target, "read")
@@ -1032,6 +1046,12 @@ def main():
             click(studio.reveal_button)
             wait_until(lambda: studio.highlight.isVisible())
             assert studio.open_tabs[swing.titles[0]] == "Advanced › Defaults"
+            native_click(swing, swing.titles[0], ("Validation", "page tab"))
+            swing_rows = capture.scan(swing, swing.titles[0], Event())[0]
+            number = next(row for row, _, _ in swing_rows if row["label"] == "Numeric Value" and row["role"] == "textbox")
+            assert number["properties"]["caption_tooltip"]["value"] == "Number used by this validation example."
+            assert "1–9 digits" in number["properties"]["tooltip"]["value"]
+            native_click(swing, swing.titles[0], ("General", "page tab"))
             wait_until(lambda: not studio.highlight.isVisible(), timeout=2500)
             print("PASS Swing Show · opens the exact nested tab")
             print("PASS Swing Inspector actions · edit, click, select, nested tabs and catalog rename")
@@ -1175,6 +1195,21 @@ def main():
             capture_image(studio, evidence, "windows-awt-pixels.png")
             print("PASS AWT Choice, status color transition and rendered circle pixel")
             print("PASS standard Java AWT fixture · native JAB tree path, identity candidates, text and checkbox")
+            if os.environ.get("OBJECT_STUDIO_JAVAFX_LIB"):
+                studio.fixture.setCurrentIndex(studio.fixture.findData("javafx"))
+                click(studio.launch)
+                javafx = studio.session
+                sessions.append(javafx)
+                wait_until(lambda: javafx.titles[0] in capture.adapter().windows(javafx))
+                studio.run_scan(javafx.titles[0])
+                wait_until(lambda: studio.job is None)
+                number = component(studio, "Numeric Value", "textbox", "Validation")
+                assert number["properties"]["value"]["value"] == "12"
+                assert number["properties"]["tooltip"]["value"] == "Enter 1 to 9 digits (0 to 9)."
+                assert capture.available_actions(javafx, number) == ("read",)
+                apply_action(studio, number, "read")
+                assert "12" in studio.action_feedback.text()
+                print("PASS JavaFX · real Windows UI Automation read, tooltip and launch")
         finally:
             studio.close()
             for session in sessions:

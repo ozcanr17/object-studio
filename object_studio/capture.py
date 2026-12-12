@@ -18,7 +18,7 @@ from .catalog import FIXTURE_TABS, generic_label, key, observed, property_value
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
-SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK"}
+SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK", "javafx": "JavaFX"}
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
 ROLES = {
@@ -32,6 +32,9 @@ ROLES = {
 }
 
 
+TAB_CONTAINERS = ("panel", "pane", "group", "filler", "layered_pane", "section", "property_page")
+
+
 def adapter():
     if sys.platform == "win32":
         from .platforms import windows
@@ -40,6 +43,20 @@ def adapter():
         from .platforms import atspi
         return atspi
     raise RuntimeError("This host has no fixture accessibility adapter.")
+
+
+def fixture_java():
+    if os.environ.get("JAVA_HOME"):
+        name = "java.exe" if os.name == "nt" else "java"
+        java = Path(os.environ["JAVA_HOME"]) / "bin" / name
+        if not java.is_file():
+            raise RuntimeError("JAVA_HOME does not point to a Java runtime.")
+        return java
+    candidates = sorted((ROOT / ".tools/java11").glob("*/bin/java.exe")) if os.name == "nt" else []
+    java = candidates[-1] if candidates else shutil.which("java")
+    if not java:
+        raise RuntimeError("Java 11 is required to launch the Java samples.")
+    return Path(java)
 
 
 class FixtureSession:
@@ -55,23 +72,26 @@ class FixtureSession:
         self.inspector_path = None
         self.action_path = None
         environment = None
-        if kind in ("swing", "awt"):
+        if kind == "javafx":
+            lib = os.environ.get("OBJECT_STUDIO_JAVAFX_LIB")
+            if not lib or not (Path(lib) / "javafx.controls.jar").is_file():
+                raise RuntimeError("Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.")
+            self.java = fixture_java()
+            compiler = self.java.with_name("javac.exe" if os.name == "nt" else "javac")
+            if not compiler.is_file():
+                raise RuntimeError("The JavaFX sample requires a JDK with javac.")
+            command = [str(self.java), "--module-path", lib, "--add-modules", "javafx.controls",
+                       str(ROOT / "playground/java/src/FxPlayground.java")]
+        elif kind in ("swing", "awt"):
             jar = ROOT / "playground/java/build/playground.jar"
             if not jar.is_file():
                 raise RuntimeError("Build the Swing fixture with playground/java/build first.")
-            if os.environ.get("JAVA_HOME"):
-                java = Path(os.environ["JAVA_HOME"]) / "bin" / ("java.exe" if os.name == "nt" else "java")
-            else:
-                candidates = sorted((ROOT / ".tools/java11").glob("*/bin/java.exe")) if os.name == "nt" else []
-                java = candidates[-1] if candidates else shutil.which("java")
-            if not java:
-                raise RuntimeError("Java 11 is required for the Swing fixture.")
-            self.java = Path(java)
+            self.java = fixture_java()
             options = ["-Djavax.accessibility.assistive_technologies="
                        "com.sun.java.accessibility.AccessBridge"] if os.name == "nt" else []
-            command = [str(java)] + options + ["-jar", str(jar)]
+            command = [str(self.java)] + options + ["-jar", str(jar)]
             if kind == "awt":
-                command = [str(java)] + options + ["-cp", str(jar), "AwtPlayground"]
+                command = [str(self.java)] + options + ["-cp", str(jar), "AwtPlayground"]
         else:
             executable = sys.executable
             if kind == "qt" and sys.platform.startswith("linux"):
@@ -129,16 +149,19 @@ def available_actions(session, record):
 
 def record_actions(record, with_tab_navigation=False):
     """Return the operations evidenced by a captured Qt or Swing record."""
-    if record["fixture"] not in ("qt", "swing", "awt") or record.get("ambiguous"):
+    if record["fixture"] not in ("qt", "swing", "awt", "javafx") or record.get("ambiguous"):
         return ()
     tab = record["tab"].split(" › ", 1)[0]
     hidden_tab = (with_tab_navigation and record["availability"] == "hidden"
                   and record["window"] == "Settings Window" and tab in FIXTURE_TABS[record["fixture"]])
     props = record["properties"]
-    if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
-        return ()
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in ("value", "selected", "selection", "options", "cells", "rendered_colors")) else ()
+    if record["fixture"] == "javafx":
+        # A read takes another provider snapshot and never needs a clickable point.
+        return readable if record["availability"] == "observed" else ()
+    if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
+        return ()
     if record["fixture"] == "awt":
         return readable
     if props.get("enabled", {}).get("value") is not True:
@@ -334,7 +357,7 @@ def apply_collection_data(item, fixture):
             props["value"] = property_value(content, "supported", MODEL_SOURCE)
 
 
-def pair_labels(raw, observations, source):
+def pair_labels(raw, observations, source, fixture):
     fields = {}
     labeled_by = {}
     signatures = {}
@@ -351,7 +374,8 @@ def pair_labels(raw, observations, source):
     for index, caption in observations:
         if caption["role"] != "label" or not caption["label"]:
             continue
-        related = labeled_by.get(caption.get("runtime_id"), [])
+        related = [field for field in labeled_by.get(caption.get("runtime_id"), [])
+                   if field["tab"] == caption["tab"]]
         if caption.get("relation_targets"):
             related = [field for signature in caption["relation_targets"] for field in signatures.get(tuple(signature), [])
                        if field["tab"] == caption["tab"]]
@@ -375,7 +399,7 @@ def pair_labels(raw, observations, source):
                 fx, fy, _, fh = field_rect
                 if not (x + width <= fx + 2 and y < fy + fh and fy < y + height):
                     continue
-            elif "Java" not in source or raw[caption["parent"]]["label"]:
+            elif field["parent"] != caption["parent"] and ("Java" not in source or raw[caption["parent"]]["label"]):
                 continue
             candidates.append(field)
         if len(candidates) == 1:
@@ -390,6 +414,8 @@ def pair_labels(raw, observations, source):
         if (id(field) not in matches and field.get("rect")
                 and field["role"] in ("textbox", "spinbox", "date", "combobox", "slider")
                 and (not field["label"].strip() or generic_label(field["label"])
+                     or (fixture == "javafx" and field["role"] == "textbox" and
+                         field["label"] == field["properties"].get("value", {}).get("value"))
                      or labels[field["tab"], field["panel"], field["role"], field["label"]] > 1)):
             editable.setdefault(field["parent"], []).append(field)
     for index, caption in observations:
@@ -400,6 +426,8 @@ def pair_labels(raw, observations, source):
             continue
         x, y, width, height = cap
         for field in editable.get(caption["parent"], ()):
+            if field["tab"] != caption["tab"]:
+                continue
             fx, fy, _, fh = field["rect"]
             if -2 <= fx - (x + width) <= 32 and abs((y + height / 2) - (fy + fh / 2)) <= 9:
                 nearby.setdefault(index, []).append((index, caption, field, "adjacent_same_container"))
@@ -480,6 +508,20 @@ def node_observation(raw, index, paths):
             "provider_bounds": row.get("rect"), "provider_properties": properties}
 
 
+def fixture_description(row):
+    native = row.get("native_properties", {})
+    return (row.get("help_text") or native.get("description", {}).get("value") or "")
+
+
+def tooltip(row, source):
+    description = fixture_description(row)
+    if description.startswith("os-tooltip:"):
+        return property_value(description.partition(":")[2], "supported", source)
+    if row.get("fixture_tooltip"):
+        return property_value(row["fixture_tooltip"], "supported", MODEL_SOURCE)
+    return None
+
+
 def normalize(raw, fixture, window, source):
     tabs = FIXTURE_TABS[fixture]
     positions = tab_positions(raw)
@@ -487,7 +529,7 @@ def normalize(raw, fixture, window, source):
     if fixture == "qt":
         for index in positions:
             bar = raw[index]["parent"]
-            if bar >= 0 and raw[bar]["role"].lower() == "tab":
+            if bar >= 0 and ROLES.get(raw[bar]["role"].lower(), raw[bar]["role"].lower()) == "tab":
                 qt_tabs.setdefault(raw[bar]["parent"], set()).add(raw[index]["label"])
     ranks = {}
     scope = {}
@@ -505,6 +547,9 @@ def normalize(raw, fixture, window, source):
         native_role = row["role"].lower()
         role = ROLES.get(native_role, native_role.replace(" ", "_"))
         label, props = row["label"], dict(row["props"])
+        hint = tooltip(row, source)
+        if hint:
+            props["tooltip"] = hint
         if label == "Geometry canvas":
             role = "canvas"
         if fixture in ("qt", "swing") and label == "Delivery Date" and role in ("spinbox", "textbox"):
@@ -522,10 +567,16 @@ def normalize(raw, fixture, window, source):
                 parent = raw[parent]["parent"]
             if parent in pending_scalars:
                 pending_scalars[parent].append(props["value"]["value"])
-        if role == "tabitem" and label:
+        marker = fixture_description(row)
+        marked_path = tuple(marker[len("os-tab-scope:"):].split(" › ")) if marker.startswith("os-tab-scope:") else ()
+        marked_page = (fixture in ("qt", "javafx") and marked_path and marked_path[0] in tabs
+                       and (not label or marked_path[-1] == label))
+        if marked_page:
+            path = marked_path
+        elif role == "tabitem" and label:
             path += (label,)
             ranks[path] = positions.get(index, 0)
-        elif role in ("panel", "pane", "group", "filler") and label:
+        elif role in TAB_CONTAINERS and label:
             top_page = not path and label in tabs
             container = row["parent"]
             while container >= 0 and container not in qt_tabs:
@@ -535,7 +586,7 @@ def normalize(raw, fixture, window, source):
         tab = " › ".join(path)
         visible = props.get("visible", {}).get("value") is True
         selected_tab = role == "tabitem" and props.get("selected", {}).get("value") is True
-        tab_panel = role in ("panel", "pane", "group", "filler")
+        tab_panel = marked_page or role in TAB_CONTAINERS
         if tab and visible and (selected_tab or tab_panel):
             coverage.add(tab)
         if label in ("Panel A", "Panel B", "Details"):
@@ -557,12 +608,16 @@ def normalize(raw, fixture, window, source):
             table_cells[table_id].append({"label": label, "role": role,
                                            "row": props.get("row", {}).get("value"),
                                            "column": props.get("column", {}).get("value")})
+        if fixture == "javafx":
+            parent_role = raw[parent]["role"].lower() if parent >= 0 else ""
+            descendant_ignored = (descendant_ignored or role in ("tabitem", "textbox", "button")
+                                  or (role == "label" and parent_role not in ("tabitem", "tab")))
         scope[index] = (path, panel, ancestors + ([label] if label and role in
                                                   ("table", "list", "combobox") else []), list_id, table_id,
                         descendant_ignored)
         if index == 0 or ignored or (native_role in CHROME and role != "canvas"):
             continue
-        if (role in ("window", "frame", "tab", "tabitem", "group", "panel") or
+        if (marked_page or role in ("window", "frame", "tab", "tabitem", "group", "panel") or
                 (role == "custom" and not label) or (list_id != index and list_id is not None) or
                 (table_id != index and table_id is not None)):
             continue
@@ -575,7 +630,7 @@ def normalize(raw, fixture, window, source):
         observations.append((index, item))
 
     results = []
-    observations = pair_labels(raw, observations, source)
+    observations = pair_labels(raw, observations, source, fixture)
     observations.sort(key=lambda entry: (entry[1]["rect"][1] if entry[1].get("rect") else float("inf"), entry[0]))
     bands = {}
     for index, item in observations:
@@ -628,6 +683,9 @@ def normalize(raw, fixture, window, source):
                                                                                        sibling_counts[index]))
         if "caption_index" in item:
             observation["caption"] = node_observation(raw, item["caption_index"], paths)
+            hint = tooltip(raw[item["caption_index"]], source)
+            if hint:
+                props["caption_tooltip"] = hint
         if index in collection_nodes:
             observation["option_nodes"] = collection_nodes[index]
         item["observation"] = observation
@@ -692,15 +750,28 @@ def scan(session, title, cancelled):
                         "Font Size": "spinbox", "Delivery Date": "spinbox", "Foreground sample": "label",
                         "Geometry canvas": "canvas"}
             matches = {}
+            tooltips = models.get("tooltips")
+            hints = {}
+            if isinstance(tooltips, list):
+                for entry in tooltips:
+                    if isinstance(entry, list) and len(entry) == 3 and all(isinstance(value, str) for value in entry):
+                        role, name, text = entry
+                        hints[(role, name)] = text
+            hint_matches = {}
             for row in rows:
                 name = row["label"]
                 native_role = row["role"].lower()
                 role = "canvas" if name == "Geometry canvas" else ROLES.get(native_role, native_role)
                 if controls.get(name) == role and isinstance(models.get(name), str):
                     matches.setdefault(name, []).append(row)
+                if (role, name) in hints:
+                    hint_matches.setdefault((role, name), []).append(row)
             for name, candidates in matches.items():
                 if len(candidates) == 1:
                     candidates[0]["fixture_data"] = models[name]
+            for identity, candidates in hint_matches.items():
+                if len(candidates) == 1:
+                    candidates[0]["fixture_tooltip"] = hints[identity]
     results, coverage = normalize(rows, session.kind, title, source)
     if not results:
         raise RuntimeError("The accessibility backend returned no fixture components.")

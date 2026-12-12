@@ -17,6 +17,11 @@ def tag(widget, title):
     return widget
 
 
+def add_tooltip(widget, text):
+    widget.setToolTip(text)
+    widget.setAccessibleDescription("os-tooltip:" + widget.toolTip())
+
+
 class Geometry(W.QWidget):
     changed = C.pyqtSignal()
 
@@ -77,6 +82,7 @@ class Playground(W.QWidget):
         self.forms = {}
         for title in TABS:
             page = tag(W.QWidget(), title)
+            page.setAccessibleDescription("os-tab-scope:" + title)
             form = W.QFormLayout(page)
             form.setContentsMargins(16, 16, 16, 16)
             form.setFieldGrowthPolicy(W.QFormLayout.ExpandingFieldsGrow)
@@ -157,6 +163,13 @@ class Playground(W.QWidget):
 
         validation = self.forms["Validation"]
         self.number = self.field(validation, "Numeric Value", W.QLineEdit())
+        caption = validation.labelForField(self.number)
+        add_tooltip(caption, "Number used by this validation example.")
+        add_tooltip(self.number, "Enter 1–9 digits (0–9). Signs and spaces are rejected.")
+        self.inspector_data["tooltips"] = [
+            ["label", caption.text(), caption.toolTip()],
+            ["textbox", self.number.accessibleName(), self.number.toolTip()],
+        ]
         self.field(validation, "Disabled Field", W.QLineEdit("Disabled example")).setEnabled(False)
         self.field(validation, "Read-only Field", W.QLineEdit("Read-only example")).setReadOnly(True)
         validation.addRow("Reference Note", tag(W.QLineEdit(), "Field"))
@@ -328,7 +341,9 @@ class Playground(W.QWidget):
     @staticmethod
     def field(form, label, widget):
         tag(widget, label)
-        form.addRow(label, widget)
+        caption = W.QLabel(label)
+        caption.setBuddy(widget)
+        form.addRow(caption, widget)
         return widget
 
     @staticmethod
@@ -390,6 +405,7 @@ class Playground(W.QWidget):
         nested = tag(W.QTabWidget(), "Advanced sections")
         for title in ("Profiles", "Defaults"):
             page = tag(W.QWidget(), title)
+            page.setAccessibleDescription("os-tab-scope:Advanced › " + title)
             self.field(W.QFormLayout(page), "Mode", W.QLineEdit(title))
             nested.addTab(page, title)
         form.addRow(nested)

@@ -8,7 +8,7 @@ import re
 
 from .catalog import Catalog, SCHEMA, key, valid_alias
 from .export import Preview, python_literal
-from .export_fields import CORE_FIELDS, core_record, field_inventory, project_record
+from .export_fields import CORE_FIELDS, core_record, field_inventory, project_record, with_option_names
 
 
 ROW_FIELDS = ("alias", "label", "fixture", "window", "tab", "panel", "role")
@@ -153,6 +153,7 @@ def objects_content(records, fields=None, *, core=False):
         if core:
             payload = core_record(row)
         else:
+            row = with_option_names(row)
             payload = row if fields is None else project_record(row, fields)
         first_fields = [field for field in ROW_FIELDS if field in payload]
         ordered = first_fields + sorted(payload.keys() - set(first_fields))

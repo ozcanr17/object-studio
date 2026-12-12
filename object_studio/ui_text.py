@@ -62,6 +62,7 @@ SOURCES = {
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
 }
 FIELDS = {
+    "caption_tooltip": "Etiket ipucu", "tooltip": "Bileşen ipucu",
     "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
     "background": "Arka plan rengi", "border": "Kenarlık",
     "class": "Sınıf", "value": "Değer", "enabled": "Etkin", "visible": "Görünür",
@@ -79,6 +80,11 @@ ERRORS = {
     "Build the Swing fixture with playground/java/build first.":
         "Swing örneğini önce playground/java/build komut dosyasıyla hazırlayın.",
     "Java 11 is required for the Swing fixture.": "Swing örneğini açmak için Java 11 gerekiyor.",
+    "Java 11 is required to launch the Java samples.": "Java örneklerini açmak için Java 11 gerekiyor.",
+    "JAVA_HOME does not point to a Java runtime.": "JAVA_HOME geçerli bir Java çalışma ortamını göstermiyor.",
+    "Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.":
+        "OBJECT_STUDIO_JAVAFX_LIB değişkenini JavaFX SDK içindeki lib klasörüne ayarlayın.",
+    "The JavaFX sample requires a JDK with javac.": "JavaFX örneği için javac içeren bir JDK gerekiyor.",
     "The selected fixture exited. Launch a new session.": "Örnek uygulama kapandı. Örneği yeniden açın.",
     "The accessibility backend returned no fixture components.": "Erişilebilir bileşen bulunamadı.",
     "No accessible fixture element is present at this point.": "Tıklanan konumda erişilebilir bileşen yok.",
@@ -135,6 +141,7 @@ EXPORT_FIELD_NAMES = {
     "options": "Seçenekler", "cells": "Tablo hücreleri", "headers": "Sütun başlıkları",
     "visible_options": "Görünen seçenekler", "ambiguous_options": "Yinelenen seçenekler",
     "caption": "İlişkili etiket", "tab_order": "Sekme sırası", "layout_order": "Ekran sırası",
+    "option_aliases": "Seçeneklerin Python adları",
 }
 EXPORT_FIELD_TIPS = {
     "alias": ("Kodda bileşeni adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
@@ -224,6 +231,12 @@ EXPORT_FIELD_TIPS = {
                 "Label associated with the component. It helps explain the field's purpose."),
     "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
                        "How the relationship between the label and the control was established."),
+    "caption_tooltip": ("İlişkili etiketin örnek uygulamadan okunan ipucu.",
+                        "Tooltip read from the associated label in the sample application."),
+    "tooltip": ("Bileşenin ipucu. Girdi biçimi veya izin verilen değerler burada açıklanabilir.",
+                "Control tooltip. It may describe the input format or allowed values."),
+    "option_aliases": ("Özgün açılır liste seçeneklerini benzersiz Python adlarıyla eşler.",
+                       "Maps original combo-box choices to unique Python names."),
     "apply_confirmation": ("Düzenlenen değerin örnek tarafından uygulandığına dair gözlem durumu.",
                            "Observed confirmation that the sample applied an edited value."),
     "applied_value": ("Örneğin uyguladığını ayrı bir kaynaktan doğruladığı son değer.",

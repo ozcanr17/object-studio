@@ -58,3 +58,9 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | XPL-03 | Ortak sentetik katalog, Unicode, çakışma ve export çıktısı iki platformda tutarlı. |
 | XPL-04 | Mock ve gerçek erişim açıkça ayrılıyor; platforma özgü import diğer OS'yi bozmuyor. |
 | XPL-05 | Java fixture dışında proje build adımı gerektirmiyor. |
+
+## Etiket, iç sekme ve seçenek adları
+
+- Qt ve Swing sentetik örneklerinde Advanced › Profiles ve Advanced › Defaults ayrı dallarda görünür. Her dalda ilişkili Mode etiketi ile giriş alanı tek kayıt oluşturur. Seçici ve Python adı tam sekme yolunu içerir.
+- Açılır listenin Python adı kapsam, `combobox` ve ilişkili etiketten oluşur. Seçenek adı listenin Python adına `_item_` ve seçenek metninden çıkarılan tanımlayıcıyı ekler. Özgün metin ayrı alanda korunur. Birden fazla kez görülen aynı seçenek metni tekil kabul edilmez.
+- Qt ve Swing Validation örneğindeki Numeric Value alanında etiket ve girdi ipuçları ayrı gözlenir. Girdi ipucundaki kabul koşulu kaynak metin olarak kalır.

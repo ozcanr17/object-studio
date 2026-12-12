@@ -12,7 +12,7 @@ from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, review_records,
+from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, option_names, review_records,
                       scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
@@ -38,7 +38,7 @@ LIGHT = {
     "close_hover": "#f5ced3", "error": "#a32033",
 }
 TITLES = {"qt": "Qt örnek uygulaması", "swing": "Swing örnek uygulaması", "awt": "Saf Java AWT örneği",
-          "gtk": "GTK örnek uygulaması"}
+          "gtk": "GTK örnek uygulaması", "javafx": "JavaFX örnek uygulaması"}
 COLUMNS = ("Etiket", "Tür", "Pencere", "Sekme", "Grup", "Python adı", "Durum")
 ALIAS_COLUMN = COLUMNS.index("Python adı")
 ALIAS_HINT = "Python adını ayrıntılarda düzenlemek için çift tıklayın veya F2’ye basın."
@@ -644,7 +644,7 @@ class Studio(W.QMainWindow):
         capture_bar = W.QHBoxLayout()
         self.fixture = W.QComboBox()
         self.fixture.setAccessibleName(tr_text("Örnek uygulama"))
-        kinds = ["qt", "swing", "awt"] + (["gtk"] if sys.platform.startswith("linux") else [])
+        kinds = ["qt", "swing", "awt", "javafx"] + (["gtk"] if sys.platform.startswith("linux") else [])
         for kind in kinds:
             self.fixture.addItem(tr_text(TITLES[kind]), kind)
         self.fixture.setToolTip(tr_text("Bileşenlerini görmek istediğiniz yerel örnek uygulamayı seçin."))
@@ -708,7 +708,7 @@ class Studio(W.QMainWindow):
         headers = self.table.horizontalHeader()
         headers.setMinimumSectionSize(88)
         headers.setSectionResizeMode(W.QHeaderView.Interactive)
-        for column, width in enumerate([185, 121, 140, 96, 90, 270, 109]):
+        for column, width in enumerate([171, 121, 130, 120, 90, 270, 109]):
             self.table.setColumnWidth(column, width)
         headers.setSectionResizeMode(ALIAS_COLUMN, W.QHeaderView.Stretch)
         for column, hint in enumerate([
@@ -1836,7 +1836,8 @@ class Studio(W.QMainWindow):
         self.table.setRowCount(len(self.items))
         for index, record in enumerate(self.items):
             for column, value in enumerate(self.row_text(record, all_fixtures)):
-                item = W.QTableWidgetItem(value)
+                text = value.rsplit(" › ", 1)[-1] if column == 3 else value
+                item = W.QTableWidgetItem(text)
                 item.setData(C.Qt.UserRole, index)
                 item.setToolTip(summary_alias(value) if column == ALIAS_COLUMN else value)
                 item.setFlags(item.flags() & ~C.Qt.ItemIsEditable)
@@ -2278,6 +2279,7 @@ class Studio(W.QMainWindow):
             selected_values = props.get("selection", {}).get("value", [])
             source = props.get("options", {}).get("source", "")
             coverage = props.get("options_coverage", {}).get("value")
+            aliases = option_names(record)
             self.option_source.setText(" · ".join(filter(None, (
                 tr_text("Tam liste") if coverage == "complete" else tr_text("Kapsam doğrulanamadı"),
                 tr_text(SOURCES.get(source, source))))))
@@ -2293,7 +2295,9 @@ class Studio(W.QMainWindow):
                 else:
                     status = (tr_text("Son taramada görünüyordu.") if title in visible
                               else tr_text("Önceki taramada veya görünür alanın dışında gözlemlendi."))
-                item.setToolTip("{}\n{}".format(title, status))
+                alias = aliases.get(title)
+                item.setData(C.Qt.UserRole, alias)
+                item.setToolTip("\n".join(filter(None, (title, alias, status))))
                 self.options.addItem(item)
             if selected_item is not None:
                 self.options.scrollToItem(selected_item)
@@ -2326,7 +2330,7 @@ class Studio(W.QMainWindow):
         matches = 0
         for row in range(total):
             item = self.options.item(row)
-            match = not query or query in search_text(item.text())
+            match = not query or query in search_text(item.text() + " " + (item.data(C.Qt.UserRole) or ""))
             item.setHidden(not match)
             matches += match
         self.copy_options_button.setEnabled(matches > 0)

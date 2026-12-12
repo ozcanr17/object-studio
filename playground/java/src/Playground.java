@@ -311,7 +311,9 @@ public final class Playground {
 
     private JPanel validation() {
         JPanel panel = section("Validation");
-        row(panel, "Numeric Value", number);
+        JLabel caption = row(panel, "Numeric Value", number);
+        addTooltip(caption, "Number used by this validation example.");
+        addTooltip(number, "Enter 1–9 digits (0–9). Signs and spaces are rejected.");
         JTextField disabled = new JTextField("Disabled example", 18);
         disabled.setEnabled(false);
         row(panel, "Disabled Field", disabled);
@@ -392,6 +394,11 @@ public final class Playground {
         control.getAccessibleContext().setAccessibleName(label);
     }
 
+    private static void addTooltip(JComponent component, String text) {
+        component.setToolTipText(text);
+        component.getAccessibleContext().setAccessibleDescription("os-tooltip:" + component.getToolTipText());
+    }
+
     private static JPanel section(String title) {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
@@ -400,11 +407,11 @@ public final class Playground {
         return panel;
     }
 
-    private static void row(JPanel panel, String label, JComponent control) {
+    private static JLabel row(JPanel panel, String label, JComponent control) {
         control.setAlignmentX(Component.LEFT_ALIGNMENT);
         if (label.isEmpty()) {
             panel.add(control);
-            return;
+            return null;
         }
         JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT));
         line.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -414,6 +421,7 @@ public final class Playground {
         line.add(caption);
         line.add(control);
         panel.add(line);
+        return caption;
     }
 
     private static JButton button(String label, Runnable action) {

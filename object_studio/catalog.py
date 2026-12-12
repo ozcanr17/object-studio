@@ -1,5 +1,6 @@
 import copy
 import datetime
+from hashlib import sha256
 import json
 import keyword
 import re
@@ -16,6 +17,7 @@ FIXTURE_TABS = {
     "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
     "awt": (),
     "gtk": ("General", "Appearance"),
+    "javafx": ("Validation", "Advanced"),
 }
 RESERVED = set(keyword.kwlist) | {
     "print", "exec", "none", "true", "false", "async", "await",
@@ -56,7 +58,8 @@ def valid_alias(alias):
 def suggestion(window, tab, panel, role, label):
     if not label.strip():
         return ""
-    value = snake_case(" ".join(filter(None, (window, tab, panel, label, role))))
+    name = (role, label) if role == "combobox" else (label, role)
+    value = snake_case(" ".join(filter(None, (window, tab, panel) + name)))
     if not valid_alias(value):
         value = "component_" + value
     return value
@@ -68,9 +71,32 @@ def generic_label(label):
 
 def naming_label(label, properties, fixture_key=""):
     caption = properties.get("caption", {}).get("value")
-    if caption and (not label.strip() or generic_label(label)):
-        return caption
-    return label or fixture_key
+    return caption or label or fixture_key
+
+
+def option_names(record):
+    """Map unambiguous combo choices to Python identifiers without losing their source text."""
+    observed_options = record["properties"].get("options", {})
+    owner = record.get("alias", "")
+    if record["role"] != "combobox" or not valid_alias(owner) or observed_options.get("status") != "supported":
+        return {}
+    values = observed_options["value"]
+    if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+        return {}
+    distinct = Counter(values)
+    ambiguous = record["properties"].get("ambiguous_options", {}).get("value", [])
+    stems = {value: snake_case(value) for value in distinct if distinct[value] == 1 and value not in ambiguous}
+    short = {value: "_".join(stem.split("_")[:5]) for value, stem in stems.items()}
+    counts = Counter(short.values())
+    candidates = {value: suffix if counts[suffix] == 1 else stems[value] for value, suffix in short.items()}
+    counts = Counter(candidates.values())
+    names = {}
+    for value, suffix in candidates.items():
+        if not suffix or counts[suffix] > 1:
+            digest = sha256(value.encode("utf-8")).hexdigest()[:12]
+            suffix = "{}_{}".format(suffix or "choice", digest)
+        names[value] = owner + "_item_" + suffix
+    return names
 
 
 def observed(row, fixture, source):
@@ -135,7 +161,7 @@ def default_alias(record):
 
 
 def suggest_missing_names(record, records, role_name):
-    label = record.get("display_label") or record["label"].strip()
+    label = record.get("display_label") or naming_label(record["label"], record["properties"]).strip()
     if not label:
         candidates = [record["properties"].get("caption", {}).get("value"), record["locator"].get("fixture_key")]
         candidates.extend(candidate.get("value") for candidate in record.get("identity_candidates", [])
@@ -172,6 +198,7 @@ def review_records(records):
     findings = []
     for record in records:
         alias = record["alias"]
+        props = record["properties"]
         if not record["label"].strip() and not record.get("display_label", "").strip():
             findings.append((record, "missing_label"))
         if not alias.strip():
@@ -184,7 +211,6 @@ def review_records(records):
             findings.append((record, "ambiguous"))
         if record["availability"] == "unavailable":
             findings.append((record, "unavailable"))
-        props = record["properties"]
         if props.get("options", {}).get("status") == "supported" and (
                 props.get("options_coverage", {}).get("value") != "complete"):
             findings.append((record, "partial_options"))
@@ -284,7 +310,10 @@ class Catalog:
                 record["description"] = old["description"]
                 if old.get("display_label"):
                     record["display_label"] = old["display_label"]
-                if old["alias"]:
+                legacy_combo = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+                                          record["panel"], "", naming_label(record["label"], record["properties"],
+                                                                             record["locator"].get("fixture_key", "")))
+                if old["alias"] and not (record["role"] == "combobox" and old["alias"] == legacy_combo + "_combobox"):
                     record["alias"] = old["alias"]
                 previous_options = old["properties"].get("options", {}).get("value", [])
                 new_options = record["properties"].get("options", {}).get("value", [])

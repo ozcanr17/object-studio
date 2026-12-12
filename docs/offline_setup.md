@@ -62,6 +62,8 @@ Python modülleri hazırken AT-SPI zaman aşımına uğrarsa grafik oturumundan 
 
 Önce `bash tools/check_environment.sh` ile X11 oturumunu, PyQt5 ve PyAT-SPI içe aktarımlarını, Java 11’i ve RPM sürümlerini ölçün. Python 3.6 için [RPM envanterini](../requirements/linux-rhel8-rpm.txt) hedef dağıtımın onaylı çevrimdışı deposunda çözümleyin. CentOS sürümünü ve türev paket adlarını ayrıca doğrulayın. Swing için yüklenmiş Java–ATK köprüsünü envantere ekleyin.
 
+**Yalnızca Qt örneği açılıyorsa** `bash setup-linux.sh --check` çıktısındaki **Sentetik örneklerin çalışma ortamı** bölümüne bakın. Swing ve AWT aynı `playground/java/build/playground.jar` dosyasını kullanır. Kaynak klasöründe JAR yoksa JDK 11 ile aşağıdaki derleme komutunu kullanın. Çevrimdışı arşivde JAR hazırdır. Başlatıcı `JAVA_HOME` verilmişse onu, aksi halde sistemdeki Java’yı kullanır ve gerektiğinde paket içindeki JRE’ye düşer. Swing/AWT için pencerenin açılması ve Linux Java–ATK köprüsüyle taranabilmesi ayrı kontrollerdir. GTK örneği için GTK 3 ve seçilen Python’da PyGObject gerekir.
+
 ```bash
 bash tools/check_environment.sh
 OBJECT_STUDIO_PYTHON=python3.6 bash start.sh
@@ -81,3 +83,15 @@ bash start.sh
 ```
 
 PyAT-SPI ve PyGObject içe aktarımlarını her yorumlayıcıda ayrı doğrulayın. Sistem Python 3.6 paketlerinin 3.11 ortamında çalışacağı varsayılmaz. Qt ile Linux keşfinin çalışması için oturum erişilebilirlik veri yolu ve Qt AT-SPI sağlayıcısı hazır olmalıdır. Yeniden dağıtım için PyQt GPL veya ticari lisans koşulları ayrıca değerlendirilir.
+
+### İsteğe bağlı JavaFX örneği
+
+Yerel JavaFX 11 SDK’sının işletim sistemi ve mimariye uygun `lib` dizini ile javac içeren bir JDK 11 kullanın. JavaFX SDK çevrimdışı arşive eklenmez. [OpenJFX SDK kılavuzu](https://openjfx.io/openjfx-docs/install-javafx)
+
+```bash
+export JAVA_HOME=/yerel/jdk-11
+export OBJECT_STUDIO_JAVAFX_LIB=/yerel/javafx-sdk-11/lib
+bash setup-linux.sh --launch
+```
+
+Listeden **JavaFX örnek uygulaması → Örneği Aç** ile sentetik örneği başlatın. Windows’ta UI Automation, Linux’ta yalnızca sağlayıcının gerçekten sunduğu AT-SPI düğümleri kullanılır. Bir JavaFX penceresinin açılması, bileşen ağacının erişilebilir olduğu anlamına gelmez. Java–ATK köprüsü veya Windows JAB sonuçları JavaFX için destek kanıtı sayılmaz. JavaFX örneği okuma ve keşif denemesidir.

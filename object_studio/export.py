@@ -5,7 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .catalog import SCHEMA, Catalog, snake_case
+from .catalog import SCHEMA, Catalog, option_names, property_value, snake_case
 
 
 LIBRARY = Path("components_lib.sikuli")
@@ -33,10 +33,17 @@ def definitions(records, choices=(), project=False):
     option_rows = []
     for record, names in choices:
         ambiguous = set(record["properties"].get("ambiguous_options", {}).get("value", []))
+        props = record["properties"]
+        combo = record
+        if props.get("options", {}).get("status") != "supported":
+            combo = dict(record, properties=dict(props, options=property_value(list(names), "supported")))
+        named_options = option_names(combo)
         for name in names:
             if name in ambiguous:
                 raise ValueError("Multiple observed options share the label '{}'.".format(name))
-            alias = "{}_item_{}".format(record["alias"], snake_case(name))
+            if record["role"] == "combobox" and name not in named_options:
+                raise ValueError("No unique Python identifier for option '{}'.".format(name))
+            alias = named_options.get(name) or "{}_item_{}".format(record["alias"], snake_case(name))
             option_rows.append({"alias": alias, "component": record["alias"], "label": name})
     option_rows.sort(key=lambda entry: entry["alias"])
     issues = Catalog().issues(rows, [entry["alias"] for entry in option_rows])

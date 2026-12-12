@@ -68,6 +68,15 @@ def snapshot(session, title, cancelled):
                 result[name] = property_value(status="unavailable", source=SOURCE)
         return result
 
+    def label_targets(node):
+        try:
+            return [(target.path,) for relation in node.getRelationSet()
+                    if relation.getRelationType() == pyatspi.RELATION_LABEL_FOR
+                    for target in (relation.getTarget(i) for i in range(relation.getNTargets()))
+                    if target is not None and target.get_process_id() == session.pid]
+        except (AttributeError, NotImplementedError, RuntimeError):
+            return []
+
     def visit(node, parent=-1, depth=0):
         if cancelled.is_set():
             raise InterruptedError("Capture canceled.")
@@ -123,9 +132,13 @@ def snapshot(session, title, cancelled):
         except NotImplementedError:
             pass
         index = len(rows)
+        native = native_properties(node, states)
+        address = native["object_path"].get("value")
         rows.append(dict(parent=parent, depth=depth, role=role, label=node.name or "", rect=rect,
                          props=props, focused=states.contains(pyatspi.STATE_FOCUSED),
-                         native_properties=native_properties(node, states)))
+                         native_signature=(address,) if address else None,
+                         relation_targets=label_targets(node) if role == "label" else [],
+                         native_properties=native))
         for child in node:
             if child is None:
                 raise RuntimeError("An AT-SPI child became unavailable.")

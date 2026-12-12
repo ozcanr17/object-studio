@@ -144,7 +144,7 @@ function Visit($node, [int]$parent, [int]$depth) {
         $labeledBy.GetRuntimeId() -join '.'
     } else { '' }
     $rows.Add(@{parent=$parent; depth=$depth; role=$role; label=$current.Name; rect=$rect;
-                focused=$current.HasKeyboardFocus; props=$props; key=$key;
+                focused=$current.HasKeyboardFocus; props=$props; key=$key; help_text=$helpText;
                 runtime_id=($node.GetRuntimeId() -join '.'); caption_id=$captionId;
                 native_properties=(NativeProperties $node)})
     if ($grid -and $role -in @('Table', 'DataGrid') -and $props.cells -and !$props.cell_access) {

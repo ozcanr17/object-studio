@@ -251,6 +251,37 @@ for candidate in "${OBJECT_STUDIO_PYTHON:-}" "$root/.venv/bin/python" python3.6 
     fi
 done
 
+section 'Sentetik örneklerin çalışma ortamı'
+java=
+if [[ -n "${JAVA_HOME:-}" ]]; then
+    java="$JAVA_HOME/bin/java"
+elif command -v java >/dev/null; then
+    java=$(command -v java)
+elif [[ -x .runtime/java/bin/java ]]; then
+    java="$root/.runtime/java/bin/java"
+fi
+if [[ -n "$java" && -x "$java" ]]; then
+    status "$green" 'JAVA' "$java"
+    "$java" -version 2>&1 || true
+else
+    status "$yellow" 'JAVA EKSİK' 'Swing ve AWT için JDK/JRE 11 gerekir. JAVA_HOME ve PATH değerlerini kontrol edin.'
+fi
+if [[ ! -f playground/java/build/playground.jar ]]; then
+    status "$yellow" 'JAR EKSİK' 'Kaynak klasöründe Swing/AWT örneklerini JDK 11 ile bash playground/java/build.sh komutuyla hazırlayın.'
+fi
+if command -v rpm >/dev/null; then
+    if rpm -q gtk3 >/dev/null 2>&1; then
+        status "$green" 'GTK3' 'GTK 3 RPM kurulu. GTK örneği ayrıca seçilen Python’da gi kullanır.'
+    else
+        status "$yellow" 'GTK3 EKSİK' 'GTK örneği için hedef dağıtımın GTK 3 kütüphanesi ve typelib dosyaları gerekir.'
+    fi
+fi
+if [[ -n "${OBJECT_STUDIO_JAVAFX_LIB:-}" && -f "$OBJECT_STUDIO_JAVAFX_LIB/javafx.controls.jar" ]]; then
+    status "$green" 'JAVAFX SDK' "$OBJECT_STUDIO_JAVAFX_LIB · AT-SPI desteği ayrıca sınanır."
+else
+    status "$yellow" 'JAVAFX' 'İsteğe bağlı örnek için OBJECT_STUDIO_JAVAFX_LIB ile JavaFX SDK lib dizinini gösterin.'
+fi
+
 section 'Grafik oturumu ve AT-SPI'
 session_ok=1
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then

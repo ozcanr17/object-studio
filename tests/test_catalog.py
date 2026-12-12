@@ -15,7 +15,7 @@ def record(label="Örnek Tema", tab="Görünüm", window="Settings Window", role
 class CatalogTests(unittest.TestCase):
     def test_unicode_readable_alias_separate_from_name_and_locator(self):
         widget = record("Örnek Çok Kelimeli Seçenek")
-        self.assertEqual(widget["alias"], "qt_settings_window_gorunum_ornek_cok_kelimeli_secenek_combobox")
+        self.assertEqual(widget["alias"], "qt_settings_window_gorunum_combobox_ornek_cok_kelimeli_secenek")
         self.assertEqual(widget["label"], widget["locator"]["accessible_name"])
         self.assertEqual(suggestion("", "", "", "print", ""), "")
 

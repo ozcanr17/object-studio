@@ -42,6 +42,10 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
+- Qt ve Swing örneklerinde aynı adlı Mode alanları Advanced › Profiles ve Advanced › Defaults yollarına ayrılır. İlişkili etiket tek satırda gösterilir. Tablo sekme sütununda son düzeyi, üzerine gelince ve ayrıntılarda tam yolu gösterir. Qt ve Swing Validation örneklerinde etiket ve girdi ipuçları ayrı doğrulandı. Qt için UI Automation ipucu sunmadığında yerel sentetik modelin kaynağı ayrıca belirtilir. [Windows masaüstü günlüğü](../.evidence/windows-nested-labels.log)
+- JavaFX 11.0.2 örneği Windows’ta UI Automation üzerinden açıldı ve Numeric Value alanından `12` ile ipucu okundu. Sağlayıcı görünürlük alanını sunmadığında bileşenin görsel görünürlüğü bilinmiyor olarak kalır. Ubuntu WSL X11’de Swing, AWT ve JavaFX süreçlerinin kendi pencerelerini açtığı gözlendi. GTK örneği WSL’de Gtk 3 typelib eksikliği nedeniyle denenemedi. RHEL ve CentOS’ta Java–ATK ve JavaFX AT-SPI keşfi henüz doğrulanmadı. [Linux pencere günlüğü](../.evidence/linux-fixture-window-smoke.log) · [JavaFX kurulumu](offline_setup.md#isteğe-bağlı-javafx-örneği)
+- Python 3.6.8, Windows Python 3.11 ve Ubuntu WSL’de 28 birim test geçti. Linux iç sekme normalizasyonu, görünür Windows masaüstü testinden ayrı olarak sentetik AT-SPI satırlarıyla sınandı.
+
 CentOS Linux 8 test VM’sinde kullanıcının paylaştığı işlem kaydı, çevrimiçi RPM kurulumunun tamamlandığını ve Python 3.6.8’in PyQt5, gi ve PyAT-SPI modüllerini yüklediğini gösteriyor. Aynı oturumda AT-SPI zaman aşımına uğradı. Canlı keşfi grafik oturumunu açan kullanıcıyla ayrıca doğrulayın. Hazırlık betiği artık yerel kaynakla başlar ve çevrimiçi depo aramasına geçmeden önce onay ister. `--check` ağ ve kurulum kullanmaz.
 
 Ubuntu WSL’de betiğin kaynak ve arşiv kopyaları, eksik modül uyarısı ve erişilebilirlik veri yolu teşhisi kontrol edildi. Taklit Yum, HTTPS ve oturum servisleriyle yerel RPM, önbellek, çevrimiçi onay ve ret, erişim yok ve salt teşhis yolları sınandı. RHEL’de RPM işlemi ve hedef grafik oturumlarında canlı keşif doğrulaması bekliyor. [Linux hazırlık adımları](offline_setup.md)

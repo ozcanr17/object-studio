@@ -38,3 +38,9 @@ Ağaç yolu, PID, pencere tutamacı, çalışma kimliği ve koordinatlar anlık 
 Windows UI Automation bildirilen özellikleri çalışma anında sorgular. Java Access Bridge ve AT-SPI farklı alan kümeleri sunar. Qt modelinden tamamlanan tablo ve liste değerlerinin kaynağı ayrıdır. Katalog, daha önce taranan gizli ve erişilemeyen kayıtları durumlarıyla saklar. Açılmamış veya erişilebilirlik ağacında temsil edilmeyen bileşenler için gözlem oluşmaz. [UI Automation özellikleri](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-properties-for-clients) · [AT-SPI nesne arayüzü](https://gnome.pages.gitlab.gnome.org/at-spi2-core/devel-docs/doc-org.a11y.atspi.Accessible.html)
 
 Önizleme dosyayı yazmadan kapsamı gösterir. Yeniden kayıtta yönetilen veri bölümü güncellenir ve önceki içerik yedeklenir.
+
+## İlişkili etiketler ve açılır liste seçenekleri
+
+- Bir etiket tek bir giriş alanına bağlandığında bileşenin görünen adı ve varsayılan Python adı etiketten gelir. Özgün erişilebilir ad, seçici ve etiket gözlemi ayrı kalır. `tab` iç içe sekmelerde tam yolu taşır.
+- Açılır listenin varsayılan adı örneğin `qt_settings_window_lists_combobox_inventory_option` olur. Tam dışa aktarım, özgün seçenek dizisinin yanında `properties.option_aliases` eşlemesini içerir. **Alanları seç** ile bu eşleme bağımsız seçilebilir. Kısa seçenek adı ilk beş normalleştirilmiş sözcüğü kullanır. Çakışmada daha uzun metin veya özgün metinden türetilen sabit bir son ek kullanılır. Aynı özgün metne sahip birden fazla seçenek tekil kabul edilmez.
+- `properties.caption_tooltip` etiketin açıklamasını, `properties.tooltip` bileşenin ipucunu taşır. Kabul edilen metin veya sayı biçimi tooltip içinde gelirse özgün dilde saklanır. İpucu metni doğrulanmış bir şekil veya aralık kuralına dönüştürülmez. Alanların kaynağı saklanır.

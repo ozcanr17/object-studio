@@ -1,6 +1,12 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "JavaFX örnek uygulaması": "JavaFX sample application",
+    "Java örneklerini açmak için Java 11 gerekiyor.": "Java 11 is required to launch the Java samples.",
+    "JAVA_HOME geçerli bir Java çalışma ortamını göstermiyor.": "JAVA_HOME does not point to a Java runtime.",
+    "OBJECT_STUDIO_JAVAFX_LIB değişkenini JavaFX SDK içindeki lib klasörüne ayarlayın.":
+        "Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.",
+    "JavaFX örneği için javac içeren bir JDK gerekiyor.": "The JavaFX sample requires a JDK with javac.",
     "Eksik etiket": "Missing label",
     "Eksik Python adı": "Missing Python name",
     "Sağlayıcı etiket vermedi. Katalog etiketi oluşturmak için Ad Öner’e basın.": "The provider supplied no label. Use Suggest Name to create a catalog label.",
@@ -472,6 +478,9 @@ ENGLISH = {
     "Ön plan rengi": "Foreground color",
     "Arka plan rengi": "Background color",
     "Etiket ilişkisinin kaynağı": "Label relationship source",
+    "Etiket ipucu": "Label tooltip",
+    "Bileşen ipucu": "Control tooltip",
+    "Seçeneklerin Python adları": "Option Python names",
     "Apply doğrulaması": "Apply confirmation",
     "Doğrulanan son değer": "Last confirmed value",
     "Kenarlık": "Border",
@@ -529,4 +538,3 @@ def language():
 
 def translate(message):
     return ENGLISH.get(message, message) if _language == "en" else message
-

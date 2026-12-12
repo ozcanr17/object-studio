@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from object_studio.catalog import (Catalog, describe_colors, display_role, key, observed, property_value,
-                                   review_records, suggest_missing_names)
+                                   option_names, review_records, suggest_missing_names)
 from object_studio.capture import apply_awt_data, normalize
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
@@ -339,6 +339,57 @@ class ObjectExportTests(unittest.TestCase):
         self.assertEqual(len(fields), 2)
         self.assertTrue(all("caption" not in row["properties"] for row in fields))
         self.assertTrue(all(row["identity_candidates"][0]["matches_in_window_snapshot"] == 2 for row in fields))
+
+    def test_linux_nested_tab_pages_keep_captions_and_help_in_their_scope(self):
+        def node(parent, role, label, hint=""):
+            return dict(parent=parent, role=role, label=label, depth=1, rect=None,
+                        props={"visible": property_value(True, "supported")},
+                        native_properties={"description": property_value(hint, "supported")})
+
+        raw = [node(-1, "frame", "Settings Window"), node(0, "panel", "Advanced"),
+               node(1, "layered pane", "Advanced sections"), node(2, "page tab list", ""),
+               node(3, "page tab", "Profiles"), node(3, "page tab", "Defaults"),
+               node(2, "layered pane", "Profiles"),
+               node(6, "label", "Mode", "os-tooltip:Profile caption"),
+               node(6, "edit", "Mode", "os-tooltip:Enter 1–9 digits."),
+               node(2, "layered pane", "Defaults"),
+               node(9, "label", "Mode"), node(9, "edit", "Mode")]
+        normalized, coverage = normalize(raw, "qt", "Settings Window", "Linux AT-SPI")
+        fields = [row for row, _, _ in normalized if row["role"] == "textbox"]
+        self.assertEqual(len(fields), 2)
+        self.assertEqual({row["alias"] for row in fields}, {
+            "qt_settings_window_advanced_profiles_mode_textbox", "qt_settings_window_advanced_defaults_mode_textbox"})
+        self.assertFalse(any(row["role"] == "label" for row, _, _ in normalized))
+        profile = next(row for row in fields if row["tab"].endswith("Profiles"))
+        self.assertEqual(profile["properties"]["caption_tooltip"]["value"], "Profile caption")
+        self.assertEqual(profile["properties"]["tooltip"]["value"], "Enter 1–9 digits.")
+        self.assertEqual(coverage, {"", "Advanced", "Advanced › Profiles", "Advanced › Defaults"})
+        self.assertFalse(review_records(fields))
+        raw[3]["role"] = "unknown"
+        raw[6] = node(2, "client", "Profiles", "os-tab-scope:Advanced › Profiles")
+        raw[9] = node(2, "client", "Defaults", "os-tab-scope:Advanced › Defaults")
+        marked, _ = normalize(raw, "qt", "Settings Window", "Linux AT-SPI")
+        self.assertEqual({row["tab"] for row, _, _ in marked if row["role"] == "textbox"},
+                         {"Advanced › Profiles", "Advanced › Defaults"})
+
+    def test_combobox_option_names_keep_source_labels_and_resolve_short_collisions(self):
+        row = observed(dict(window="Settings Window", tab="Lists", label="Inventory Option", role="combobox"),
+                       "qt", "test")
+        label = "Örnek 04 · Long multi word inventory option"
+        other = "Örnek 05 · Long multi word inventory option"
+        collides = "Örnek 05 · Long multi word inventory alternative"
+        row["properties"]["options"] = property_value([label, other, collides, "Repeated", "Repeated"], "supported")
+        names = option_names(row)
+        self.assertEqual(names[label], "qt_settings_window_lists_combobox_inventory_option_item_ornek_04_long_multi_word")
+        self.assertNotEqual(names[other], names[collides])
+        self.assertNotIn("Repeated", names)
+        files = objects_file("combo", [row])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            Preview(root, files).write()
+            props = load_objects(root / next(iter(files))).records[0]["properties"]
+        self.assertEqual(props["option_aliases"]["value"], names)
+        self.assertIn(label, props["options"]["value"])
 
 
 if __name__ == "__main__":
