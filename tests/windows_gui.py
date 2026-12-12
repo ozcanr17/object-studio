@@ -17,9 +17,10 @@ from PyQt5.QtTest import QTest
 from object_studio import capture
 from object_studio.catalog import display_role, key, observed, property_value
 from object_studio.export import Preview
+from object_studio.export_fields import CORE_FIELDS
 from object_studio.field_picker import FieldPicker
 from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
-from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, LIGHT, Studio
+from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, Studio
 
 
 def wait_until(predicate, timeout=12000):
@@ -350,8 +351,6 @@ def main():
     with tempfile.TemporaryDirectory() as temporary:
         destination = Path(temporary)
         studio = Studio(C.QSettings(str(destination / "settings.ini"), C.QSettings.IniFormat))
-        studio.fixture.addItem("Swing test fixture", "swing")
-        studio.fixture.addItem("AWT test fixture", "awt")
         scaled_layout = "--scaled-layout" in sys.argv
         expected = C.QSize(1180, 620) if scaled_layout else C.QSize(1280, 720)
         studio.resize(expected)
@@ -362,7 +361,7 @@ def main():
         assert not studio.mask().isEmpty()
         for control in studio.caption_controls.values():
             assert control.size() == C.QSize(34, 30) and not control.icon().isNull()
-        for control in (studio.open_button, studio.theme_button, studio.settings_button):
+        for control in (studio.open_button, studio.settings_button):
             assert not control.text() and control.accessibleName() and not control.icon().isNull()
         click(studio.caption_controls["maximize"])
         QTest.qWait(80)
@@ -371,7 +370,7 @@ def main():
         click(studio.caption_controls["maximize"])
         QTest.qWait(80)
         assert not studio.isMaximized() and studio.size() == expected
-        for widget in (studio.fixture, studio.live_button, studio.search, studio.list_view, studio.export_button):
+        for widget in (studio.targets, studio.live_button, studio.search, studio.list_view, studio.export_button):
             top = widget.mapTo(studio, C.QPoint(0, 0))
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
         assert studio.details.isVisible() and studio.list_view.currentWidget() is studio.empty
@@ -423,7 +422,9 @@ def main():
             chosen_folder = studio.choose_folder("Kayıt klasörünü seçin", str(destination))
             assert chosen_folder and Path(chosen_folder).resolve() == child_folder.resolve(), chosen_folder
             print("PASS Themed shell · icon toolbar and frameless appearance and folder dialogs")
-        assert "Örneği Aç" in studio.launch.text() and not hasattr(studio, "scan_button")
+        assert not hasattr(studio, "launch") and not hasattr(studio, "theme_button") and not hasattr(studio, "scan_button")
+        assert [studio.navigation.headerItem().text(index) for index in range(2)] == ["Nesne", "Tür"]
+        assert not studio.navigation.header().isHidden()
         assert studio.statusBar().height() >= 30
         tab_height = studio.pages.tabBar().tabRect(0).height()
         assert studio.search.font().pixelSize() == 13 and tab_height <= 30, (studio.search.font().pixelSize(), tab_height)
@@ -433,6 +434,8 @@ def main():
         assert "Python adı" in studio.help_text.toPlainText()
         assert "Klavye kısayolları" in studio.help_text.toPlainText()
         assert "Ctrl+1" in studio.help_text.toPlainText() and "Ctrl+2" in studio.help_text.toPlainText()
+        assert "open-qt.bat" in studio.help_text.toPlainText() and "open-javafx.sh" in studio.help_text.toPlainText()
+        assert 0.75 <= studio.help_text.width() / studio.help_page.width() <= 0.85
         capture_image(studio, evidence, "windows-turkish-help{}.png".format("-150" if scaled_layout else ""))
         switch_page(studio, studio.components_page)
         if scaled_layout:
@@ -454,16 +457,16 @@ def main():
 
         sessions = []
         try:
-            click(studio.launch)
-            qt = studio.session
+            qt = capture.FixtureSession("qt")
             sessions.append(qt)
+            studio.set_target(qt)
             title = qt.titles[0]
             platform = capture.adapter()
             wait_until(lambda: bool(platform.windows(qt)))
             show_studio(studio)
             foreground = platform.user32.GetForegroundWindow()
             QTest.keyClick(studio, C.Qt.Key_1, C.Qt.ControlModifier)
-            assert studio.pick_armed and not studio.pick_for_live
+            assert studio.pick_armed
             assert platform.user32.GetForegroundWindow() == foreground
             native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.job is None and not studio.pick_armed)
@@ -480,8 +483,7 @@ def main():
             show_studio(studio)
             started = perf_counter()
             QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
-            assert studio.pick_armed and studio.pick_for_live
-            native_click(qt, title, ("General", "TabItem"))
+            assert studio.live and not studio.pick_armed
             wait_until(lambda: studio.live and len(studio.catalog.records) > 1)
             show_studio(studio)
             QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
@@ -490,7 +492,7 @@ def main():
             duration = perf_counter() - started
             assert studio.source == "real · Windows UI Automation", studio.validation.toPlainText()
             assert records(studio, "General", "textbox", "Name")[0]["properties"]["value"]["value"] == "Sample"
-            assert not records(studio, "Advanced")
+            assert all(row["role"] == "tabitem" for row in records(studio, "Advanced"))
             assert records(studio, "General", "checkbox", "Enabled")[0]["properties"]["selected"]["value"] is True
             assert records(studio, "General", "checkbox", "Enabled")[0]["properties"]["caption"]["value"] == "Enabled"
             assert not records(studio, "General", "label", "Enabled")
@@ -557,7 +559,7 @@ def main():
             capture_image(studio, evidence, "windows-compact-color-families.png")
             with patch.object(studio, "prompt_text", return_value=("color_sample", True)):
                 click(studio.export_button)
-            assert "44 alan" in studio.export_summary.text()
+            assert "{} alan".format(len(CORE_FIELDS)) in studio.export_summary.text()
             assert 'u"value": u"#ffa347"' in studio.code_payload
             assert 'u"value": u"Orange"' in studio.code_payload
             capture_image(studio, evidence, "windows-core-color-preview.png")
@@ -600,7 +602,7 @@ def main():
             assert edit is not None and edit.isVisible()
             assert edit is studio.alias
             committed = studio.active_record["alias"]
-            theme = DARK if studio.dark else LIGHT
+            theme = DARK
             assert_alias_style(studio, "clean", theme["text"])
             for control in (studio.copy_alias_button, studio.apply_alias_button, studio.discard_alias_button):
                 assert control.isVisible() and control.accessibleName() and not control.text() and not control.icon().isNull()
@@ -646,8 +648,6 @@ def main():
             studio.table.sortItems(ALIAS_COLUMN, C.Qt.DescendingOrder)
             assert studio.selected_records()[0]["alias"] == "fixture_sample_name"
             studio.table.sortItems(0, C.Qt.AscendingOrder)
-            capture_image(studio, evidence, "windows-table-light.png")
-            click(studio.theme_button)
             capture_image(studio, evidence, "windows-table-dark.png")
             assert studio.size() == expected
             if studio.details.isHidden():
@@ -656,7 +656,7 @@ def main():
             studio.columns.setSizes([840, 340])
             click(studio.details_button)
             assert studio.details.isHidden()
-            print("PASS GUI-01/GUI-02 · Turkish table, sorting, search, help, inline alias edit, themes and optional details")
+            print("PASS GUI-01/GUI-02 · Turkish table, sorting, search, help, inline alias edit, dark UI and optional details")
 
             show_studio(studio)
             click(studio.pick_button)
@@ -697,8 +697,7 @@ def main():
             show_studio(studio)
             panel_rect = studio.columns.geometry()
             click(studio.live_button)
-            assert studio.pick_armed and not studio.live and studio.job is None
-            assert "örnek pencereye tıklayın" in studio.statusBar().currentMessage()
+            assert studio.live and not studio.pick_armed
             assert studio.columns.geometry() == panel_rect
             native_click(qt, title, ("Lists", "TabItem"))
             wait_until(lambda: studio.live)
@@ -854,8 +853,6 @@ def main():
             assert W.QApplication.clipboard().text().startswith("Satır,ID,Name,Category,Value")
             studio.copy_table("json")
             assert '"Inventory Item 40"' in W.QApplication.clipboard().text()
-            if not studio.dark:
-                click(studio.theme_button)
             capture_image(studio, evidence, "windows-inspector-data.png")
             print("PASS Inspector · full Qt options without scrolling, nested tabs, 160 cells, sort, source lookup and copy")
 
@@ -887,7 +884,7 @@ def main():
             target = component(studio, "Inventory Table", "table", "Lists")
             apply_action(studio, target, "read")
             assert "40 satır × 4 sütun · 160 hücre" in studio.action_feedback.text()
-            assert {name for name, tool in studio.action_tools.items() if tool.isVisible()} == {"read"}
+            assert {name for name, tool in studio.action_tools.items() if tool.isVisible()} == {"read", "check_value"}
             capture_image(studio, evidence, "windows-inspector-actions.png")
             print("PASS Qt Inspector actions · edit, click, select, dynamic tabs and second-window refresh")
             studio.select_key(key(known_list))
@@ -944,17 +941,16 @@ def main():
             check_export_fields(studio, destination, listed, evidence)
 
             switch_page(studio, studio.components_page)
-            studio.fixture.setCurrentIndex(studio.fixture.findData("swing"))
-            click(studio.launch)
-            swing = studio.session
+            swing = capture.FixtureSession("swing")
             sessions.append(swing)
+            studio.set_target(swing)
             wait_until(lambda: bool(platform.windows(swing)))
             studio.run_scan(studio.active_title)
             wait_until(lambda: studio.job is None)
             assert "Java Access Bridge" in studio.source, studio.validation.toPlainText()
             assert records(studio, "General", "textbox", "Name")[-1]["properties"]["value"]["value"] == "Sample"
             assert any(row["fixture"] == "swing" and row["availability"] == "hidden" for row in records(studio))
-            assert not any(row["fixture"] == "swing" and row["tab"] == "Advanced" for row in records(studio))
+            assert all(row["role"] == "tabitem" for row in records(studio, "Advanced") if row["fixture"] == "swing")
             assert component(studio, "Apply", "button")["properties"]["caption"]["value"] == "Apply changes"
             assert not records(studio, "General", "label", "Apply changes")
             swing_list = next(row for row in studio.catalog.records if row["fixture"] == "swing" and
@@ -986,6 +982,9 @@ def main():
             apply_action(studio, component(studio, "Open Secondary Window", "button"), "click")
             assert component(studio, "Name", "textbox", "", "Secondary Window")["availability"] == "observed"
             show_studio(studio)
+            secondary = component(studio, "Name", "textbox", "", "Secondary Window")
+            studio.select_key(key(secondary))
+            click(next(control for control in studio.scan_modes.buttons() if control.property("scanMode") == "quick"))
             click(studio.live_button)
             native_click(swing, swing.titles[1], ("Apply", "push button"))
             wait_until(lambda: studio.live and bool(studio.live_seen))
@@ -998,6 +997,7 @@ def main():
             wait_until(lambda: studio.job is None)
             assert component(studio, "Name", "textbox")["availability"] == "observed"
             print("PASS Live Capture · direct secondary-window scope preserves main-window records")
+            click(next(control for control in studio.scan_modes.buttons() if control.property("scanMode") == "deep"))
             studio.active_title = swing.titles[0]
             show_studio(studio)
             native_click(swing, swing.titles[0], ("Lists", "page tab"))
@@ -1148,10 +1148,9 @@ def main():
             finally:
                 offline.close()
             switch_page(studio, studio.components_page)
-            studio.fixture.setCurrentIndex(studio.fixture.findData("awt"))
-            click(studio.launch)
-            awt = studio.session
+            awt = capture.FixtureSession("awt")
             sessions.append(awt)
+            studio.set_target(awt)
             wait_until(lambda: bool(platform.windows(awt)))
             studio.run_scan(awt.titles[0])
             wait_until(lambda: studio.job is None)
@@ -1197,10 +1196,9 @@ def main():
             print("PASS AWT Choice, status color transition and rendered circle pixel")
             print("PASS standard Java AWT fixture · native JAB tree path, identity candidates, text and checkbox")
             if os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") == "1":
-                studio.fixture.setCurrentIndex(studio.fixture.findData("javafx"))
-                click(studio.launch)
-                javafx = studio.session
+                javafx = capture.FixtureSession("javafx")
                 sessions.append(javafx)
+                studio.set_target(javafx)
                 wait_until(lambda: javafx.titles[0] in capture.adapter().windows(javafx))
                 studio.run_scan(javafx.titles[0])
                 wait_until(lambda: studio.job is None)

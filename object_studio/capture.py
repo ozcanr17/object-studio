@@ -2,6 +2,7 @@ from collections import Counter
 import base64
 import datetime
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
 FX_SOURCE = "JavaFX fixture model"
 SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK", "javafx": "JavaFX"}
+NESTED_FIXTURE_TABS = ("Advanced › Defaults", "Advanced › Profiles")
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
           "menu bar", "root pane", "glass pane", "layered pane", "filler", "viewport", "scroll pane", "unknown"}
 ROLES = {
@@ -68,7 +70,7 @@ def fixture_java(prefer_bundle=False):
 
 
 class FixtureSession:
-    def __init__(self, kind, quiet=False):
+    def __init__(self, kind, quiet=False, *, directory=None):
         if kind not in SUFFIX or (kind == "gtk" and not sys.platform.startswith("linux")):
             raise ValueError("Unavailable fixture for this host.")
         self.kind = kind
@@ -130,8 +132,9 @@ class FixtureSession:
             command = [executable, str(ROOT / "playground" / kind / "playground.py")]
         if kind in ("qt", "swing") or self.uses_fixture_model:
             environment = environment if environment is not None else os.environ.copy()
-            self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
-            directory = Path(self.inspector_directory.name)
+            if directory is None:
+                self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
+                directory = Path(self.inspector_directory.name)
             self.action_path = directory / "action.req"
             environment["OBJECT_STUDIO_FIXTURE_ACTION"] = str(self.action_path)
             if kind == "qt" or self.uses_fixture_model:
@@ -192,9 +195,11 @@ def record_actions(record, with_tab_navigation=False):
     hidden_tab = (with_tab_navigation and record["availability"] == "hidden"
                   and record["window"] == "Settings Window" and tab in FIXTURE_TABS[record["fixture"]])
     props = record["properties"]
+    read_fields = ("value", "selected", "selection", "options", "cells", "rendered_colors", "window_title", "region")
+    if record["role"] == "button":
+        read_fields += ("enabled",)
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
-                                for name in ("value", "selected", "selection", "options", "cells",
-                                             "rendered_colors", "window_title", "region")) else ()
+                                for name in read_fields) else ()
     if record["fixture"] == "javafx" and record["source"] != FX_SOURCE:
         # A read takes another provider snapshot and never needs a clickable point.
         return readable if record["availability"] == "observed" else ()
@@ -235,6 +240,8 @@ def check_fields(record):
     props = record["properties"]
     candidates = ("value", "selected", "selection", "measurement_unit", "display_text", "foreground", "background",
                   "border", "validation_state")
+    if record["role"] == "button":
+        candidates += ("enabled",)
     fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
     if props.get("apply_confirmation") and record["role"] == "textbox":
         fields.append("applied_value")
@@ -255,6 +262,12 @@ def table_columns(props):
 
 def check_observation(record, field, expected):
     props = record["properties"]
+    if field == "selected" and record["role"] == "tabitem":
+        visibility = props.get("visible", {})
+        selected = props.get("selected", {})
+        if visibility.get("value") is False and selected.get("value") is True:
+            # A hidden tab can retain its local selection even while its parent is closed.
+            return property_value(status="unknown", source=selected.get("source", record["source"]))
     if field != "table_row":
         return props.get(field, {})
     if not expected or not set(expected).issubset(table_columns(props)):
@@ -270,6 +283,23 @@ def check_observation(record, field, expected):
         return {}
     closest = max(complete, key=lambda row: sum(row[name] == value for name, value in expected.items()))
     return property_value(closest, "supported", props["cells"].get("source", record["source"]))
+
+
+def snapshot_observation(snapshot, record, field, expected):
+    locator = record["locator"]
+    candidates = [row for row, _, _ in snapshot[0] if row["locator"] == locator]
+    if len(candidates) > 1:
+        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+    if (field == "selected" and record["role"] == "tabitem" and record["window"] == "Settings Window"
+            and record["tab"] in NESTED_FIXTURE_TABS):
+        parent_path = record["tab"].rsplit(" › ", 1)[0]
+        parents = [row for row, _, _ in snapshot[0] if row["role"] == "tabitem" and row["tab"] == parent_path
+                   and row["fixture"] == record["fixture"] and row["window"] == record["window"]]
+        if len(parents) == 1:
+            parent = check_observation(parents[0], field, False)
+            if parent.get("status") == "supported" and parent.get("value") is False:
+                return parent
+    return check_observation(candidates[0], field, expected) if candidates else {}
 
 
 def prepare_expected(record, field, text):
@@ -293,9 +323,17 @@ def prepare_expected(record, field, text):
             return False
         raise ValueError("Durum için True veya False girin.")
     if isinstance(observed_value, (int, float)):
-        if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", text.strip()):
+        pattern = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)"
+        number = text.strip()
+        if field == "value" and record["role"] in ("slider", "spinbox"):
+            number = number.replace(",", ".")
+            pattern += r"(?:e[+-]?[0-9]+)?"
+        if not re.fullmatch(pattern, number, re.IGNORECASE):
             raise ValueError("Geçerli bir sayı girin.")
-        return float(text) if "." in text else int(text)
+        value = float(number) if "." in number or "e" in number.lower() else int(number)
+        if isinstance(value, float) and not isfinite(value):
+            raise ValueError("Geçerli bir sayı girin.")
+        return value
     return text
 
 
@@ -323,20 +361,19 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             if verification.is_set():
                 break
             raise
-        candidates = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
-        if len(candidates) > 1 or (require_confirmed and not candidates):
-            raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
-        if candidates:
-            props = candidates[0]["properties"]
-            evidence = check_observation(candidates[0], field, expected)
-            if evidence.get("status") == "supported":
-                last_observation = evidence
-            state = props.get("apply_confirmation", {})
+        evidence = snapshot_observation(snapshot, record, field, expected)
+        confirmed = not require_confirmed
+        if require_confirmed:
+            candidate = next((row for row, _, _ in snapshot[0] if row["locator"] == record["locator"]), None)
+            if candidate is None:
+                raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+            state = candidate["properties"].get("apply_confirmation", {})
             confirmed = state.get("status") == "supported" and state.get("value") == "confirmed"
+        if evidence.get("status") == "supported":
+            last_observation = evidence
             actual = evidence.get("value")
             same_type = isinstance(actual, bool) == isinstance(expected, bool)
-            if (evidence.get("status") == "supported" and same_type and actual == expected
-                    and (confirmed or not require_confirmed) and not verification.is_set()):
+            if same_type and actual == expected and confirmed and not verification.is_set():
                 return snapshot
         verification.wait(0.20)
     if cancelled.is_set():
@@ -431,8 +468,7 @@ def open_fixture_tab(session, window, path, cancelled):
     if title != session.titles[0] or not isinstance(path, str):
         raise ValueError("Geçerli bir örnek sekmesi seçin.")
     parts = path.split(" › ")
-    if (parts[0] not in FIXTURE_TABS[session.kind] or len(parts) > 2
-            or (len(parts) == 2 and (parts[0] != "Advanced" or parts[1] not in ("Defaults", "Profiles")))):
+    if parts[0] not in FIXTURE_TABS[session.kind] or (len(parts) > 1 and path not in NESTED_FIXTURE_TABS):
         raise ValueError("Örnek uygulamada bu sekme yolu tanımlı değil.")
     send_fixture_action(session, title, "", path, "tabitem", "navigate", "", cancelled)
 
@@ -440,6 +476,7 @@ def open_fixture_tab(session, window, path, cancelled):
 def send_fixture_action(session, title, panel, label, role, action, value, cancelled, *, tab=None):
     if cancelled.is_set():
         raise InterruptedError("Capture canceled.")
+    session.check()
     request = session.action_path
     if request.exists():
         raise RuntimeError("Örnek uygulama önceki işlemi henüz almadı.")
@@ -1045,19 +1082,43 @@ def scan(session, title, cancelled):
     results, coverage = normalize(rows, session.kind, title, source)
     if not results:
         raise RuntimeError("The accessibility backend returned no fixture components.")
+    if session.kind == "qt" and title == session.titles[0] and isinstance(models, dict):
+        active_tabs = models.get("active_tabs")
+        if (isinstance(active_tabs, list) and 1 <= len(active_tabs) <= 2
+                and isinstance(active_tabs[0], str) and active_tabs[0] in FIXTURE_TABS["qt"]
+                and (len(active_tabs) == 1 or active_tabs[1] in NESTED_FIXTURE_TABS
+                     and active_tabs[1].startswith(active_tabs[0] + " › "))):
+            for record, _, _ in results:
+                if record["role"] == "tabitem":
+                    record["properties"]["selected"] = property_value(record["tab"] in active_tabs,
+                                                                      "supported", MODEL_SOURCE)
     bounds = rows[0].get("rect")
-    metadata = models.get("app_version") if isinstance(models, dict) else None
-    results.insert(0, (fixture_window_record(session, title, source, bounds, metadata, rows[0]), bounds, 0))
+    version = models.get("app_version") if isinstance(models, dict) else None
+    ids = models.get("window_ids") if isinstance(models, dict) else None
+    window_id = ids.get(title) if isinstance(ids, dict) else None
+    results.insert(0, (fixture_window_record(session, title, source, bounds, version, rows[0],
+                                            window_id=window_id), bounds, 0))
     return results, coverage, bounds, source
 
 
-def fixture_window_record(session, title, source, bounds, version=None, native=None):
+def fixture_window_record(session, title, source, bounds, version=None, native=None, *, window_id=None):
     """Keep declared sample identity separate from the measured window bounds."""
     fields = {"window_title": property_value(title, "supported", source),
               "visible": property_value(True, "supported", source),
               "root_directory": property_value(str(ROOT), "supported", "Fixture launch settings"),
               "application_id": property_value("object_studio.{}_playground".format(session.kind),
-                                               "supported", "Fixture launch settings")}
+                                               "supported", "Fixture launch settings"),
+              "pid": property_value(session.pid, "supported", "Fixture launch settings")}
+    id_source = "Local fixture window API"
+    if os.name == "nt":
+        window_id = native.get("window_id") if native else adapter().windows(session).get(title)
+        id_source = "Win32"
+    if type(window_id) is int and window_id > 0:
+        fields["window_id"] = property_value(window_id, "supported", id_source)
+        fields["window_pid"] = property_value(session.pid, "supported", id_source)
+    else:
+        fields["window_id"] = property_value(status="unknown", source=id_source)
+        fields["window_pid"] = property_value(status="unknown", source=id_source)
     if isinstance(version, str) and version:
         fields["app_version"] = property_value(version, "supported", MODEL_SOURCE)
     else:
@@ -1079,6 +1140,30 @@ def session_windows(session):
         session.check()
         return {title: title for title in session.titles}
     return adapter().windows(session)
+
+
+def focus_fixture(session, title, cancelled):
+    if title not in session.titles:
+        return False
+    platform = adapter()
+    if os.name == "nt" or session.kind not in ("qt", "javafx") or not session.action_path:
+        return not cancelled.is_set() and platform.show_window(session, title)
+    send_fixture_action(session, title, "", title, "window", "focus", "", cancelled)
+    deadline = time.monotonic() + 1
+    while not cancelled.is_set() and time.monotonic() < deadline:
+        if sys.platform.startswith("linux") and session.uses_fixture_model:
+            # The synthetic JavaFX application has one Stage.
+            active = platform.active_window(session)[0]
+        else:
+            active = platform.pick_scope(session)[0] == title
+        if active:
+            return True
+        cancelled.wait(0.05)
+    return False
+
+
+def pick_scope(session, position=None):
+    return adapter().pick_scope(session, position)
 
 
 def scan_javafx_model(session, title, cancelled):

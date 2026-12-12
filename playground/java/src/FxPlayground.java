@@ -557,6 +557,11 @@ public class FxPlayground extends Application {
 
     @SuppressWarnings("unchecked")
     private boolean execute(String panel, String label, String role, String action, String value, String tab) {
+        if ("focus".equals(action) && "window".equals(role) && TITLE.equals(label) && panel.isEmpty()) {
+            if (!stage.isShowing()) return false;
+            focusStage();
+            return true;
+        }
         if ("reveal".equals(action)) outline.setVisible(false);
         if ("reveal".equals(action) && "window".equals(role) && TITLE.equals(label)) {
             return panel.isEmpty() && showOutline(stage.getScene().getRoot(), value);
@@ -673,9 +678,7 @@ public class FxPlayground extends Application {
         }
         if (milliseconds < 100 || milliseconds > 60000 || !target.isVisible() ||
                 target.getScene() != stage.getScene() || !stage.isShowing()) return false;
-        stage.setIconified(false);
-        stage.toFront();
-        stage.requestFocus();
+        focusStage();
         stage.getScene().getRoot().layout();
         Bounds bounds = overlay.sceneToLocal(target.localToScene(target.getBoundsInLocal()));
         double inset = target == stage.getScene().getRoot() ? 3 : 0;
@@ -689,6 +692,12 @@ public class FxPlayground extends Application {
         outlineTimer.setDuration(Duration.millis(milliseconds));
         outlineTimer.playFromStart();
         return true;
+    }
+
+    private void focusStage() {
+        stage.setIconified(false);
+        stage.toFront();
+        stage.requestFocus();
     }
 
     private static void write(Path path, String text) throws IOException {

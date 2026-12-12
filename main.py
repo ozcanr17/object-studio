@@ -2,6 +2,9 @@ import sys
 
 
 def main():
+    if sys.argv[1:2] == ["--fixture"]:
+        from object_studio.fixture_registry import main as launch_fixture
+        return launch_fixture(sys.argv[2:])
     try:
         from PyQt5 import QtCore, QtGui, QtWidgets
     except ImportError as error:

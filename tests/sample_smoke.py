@@ -1,7 +1,10 @@
 """Short desktop check for the two samples available in the Inspector."""
 import argparse
 import ctypes
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -13,6 +16,7 @@ from PyQt5.QtTest import QTest
 
 from object_studio import capture
 from object_studio.catalog import display_role, option_names
+from object_studio.fixture_registry import registered_targets
 from object_studio.ui import Studio
 
 
@@ -28,10 +32,8 @@ def wait_for(predicate):
 
 
 def check(studio, kind, evidence):
-    studio.fixture.setCurrentIndex(studio.fixture.findData(kind))
-    studio.launch_fixture()
     session = studio.session
-    assert session is not None
+    assert session is not None and session.kind == kind
     title = session.titles[0]
     wait_for(lambda: capture.session_windows(session).get(title))
     cancelled = Event()
@@ -49,6 +51,39 @@ def check(studio, kind, evidence):
     def act(record, action, value=""):
         return capture.perform_action(session, record, action, value, cancelled)
 
+    def check_editor(record, widget_type, configure, matched, *, tag=None, change=None):
+        studio.select_key(capture.key(record))
+        assert studio.action_tools["check_value"].isVisible(), (record["tab"], record["properties"])
+        errors = []
+
+        def fill():
+            dialog = W.QApplication.activeModalWidget()
+            try:
+                form = dialog.findChild(W.QStackedWidget)
+                editor = form.currentWidget()
+                assert isinstance(editor, widget_type), (record["role"], type(editor))
+                timeout = next(widget for widget in dialog.findChildren(W.QSpinBox) if widget is not editor)
+                assert timeout.value() == 2
+                timeout.setValue(8)
+                configure(editor)
+                if evidence and tag:
+                    dialog.grab().save(str(evidence / (kind + "-" + tag + ".png")))
+                dialog.findChild(W.QDialogButtonBox).button(W.QDialogButtonBox.Ok).click()
+            except Exception as error:
+                errors.append(error)
+                if dialog is not None:
+                    dialog.reject()
+
+        C.QTimer.singleShot(0, fill)
+        studio.action_tools["check_value"].click()
+        if errors:
+            raise errors[0]
+        if change:
+            assert studio.value_check is not None
+            change()
+        wait_for(lambda: studio.value_check is None)
+        assert "Eşleşen değer · " + matched in studio.action_feedback.text(), studio.action_feedback.text()
+
     if kind == "javafx":
         capture.open_fixture_tab(session, "Settings Window", "Temperature", cancelled)
         reading = get("Temperature", "label")
@@ -56,6 +91,8 @@ def check(studio, kind, evidence):
         assert value(reading) == "20.00" and value(reading, "measurement_unit") == "°C"
         assert value(reading, "unit_selector") == "Temperature Unit"
         assert value(units, "unit_for") == "Temperature"
+        assert units["alias"] == "javafx_settings_window_temperature_temperature_unit_button"
+        assert units["locator"]["role"] == "combobox"
         assert value(units, "options") == ["°C", "°F", "K"]
         assert " °C" in studio.read_feedback(reading, summary=True)
         act(units, "select", "°F")
@@ -124,7 +161,7 @@ def check(studio, kind, evidence):
         studio.start_value_check(checkbox, "selected", False, 2)
         act(checkbox, "uncheck")
         wait_for(lambda: studio.value_check is None)
-        assert "Eşleşen değer · Hayır" in studio.action_feedback.text()
+        assert "Eşleşen değer · İşaretli değil" in studio.action_feedback.text()
         studio.start_value_check(name, "value", "Never", 15)
         studio.cancel_check_button.click()
         assert studio.value_check is None and not studio.cancel_check_button.isVisible()
@@ -202,6 +239,10 @@ def check(studio, kind, evidence):
     assert value(active, "selected") is True and value(active, "display_text") == "Active"
     assert value(active, "background") != value(switch, "background")
     assert value(active, "foreground") == "#ffffff" != value(switch, "foreground")
+    studio.run_scan(title)
+    wait_for(lambda: studio.job is None)
+    check_editor(active, W.QComboBox, lambda editor: editor.setCurrentIndex(editor.findData(True)), "Açık",
+                 tag="switch-check")
     if kind == "qt":
         capture.open_fixture_tab(session, "Settings Window", "Appearance", cancelled)
         assert get("Foreground sample", "label")["alias"].endswith("label_foreground_sample")
@@ -217,6 +258,15 @@ def check(studio, kind, evidence):
     assert value(get("Font Size", "spinbox")) == seed
     act(font, "value", "18")
     assert value(get("Font Size", "spinbox")) == 18
+    date = get("Delivery Date" if kind == "qt" else "Review Date", "date")
+    act(date, "value", "2026-10-17")
+    studio.run_scan(title)
+    wait_for(lambda: studio.job is None)
+    check_editor(scale, W.QLineEdit, lambda editor: editor.setText("125,0"),
+                 str(value(get("Preview scale", "slider"))), tag="slider-check")
+    check_editor(font, W.QSpinBox, lambda editor: editor.setValue(18), "18")
+    check_editor(date, W.QDateEdit, lambda editor: editor.setDate(C.QDate(2026, 10, 17)), "2026-10-17",
+                 tag="date-check")
     capture.open_fixture_tab(session, "Settings Window", "Lists", cancelled)
     catalog = get("Inventory Option", "combobox")
     assert display_role(catalog) == "comboboxlist" and "_comboboxlist_" in catalog["alias"]
@@ -395,6 +445,11 @@ def check(studio, kind, evidence):
     wait_for(lambda: studio.job is None)
     studio.select_key(capture.key(defaults))
     assert studio.active_record["role"] == "tabitem"
+    check_editor(defaults, W.QComboBox, lambda editor: editor.setCurrentIndex(editor.findData(True)), "Sekme açık")
+    check_editor(defaults, W.QComboBox, lambda editor: editor.setCurrentIndex(editor.findData(False)), "Sekme kapalı",
+                 tag="tab-check", change=lambda:
+                 capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled))
+    assert "Advanced › Defaults" not in capture.scan(session, title, cancelled)[1]
     studio.select_key(capture.key(mode))
     capture.open_fixture_tab(session, "Settings Window", "Validation", cancelled)
     try:
@@ -453,6 +508,9 @@ def check(studio, kind, evidence):
     assert value(window, "window_title") == title and value(window, "window_width") > 300
     assert value(window, "window_height") > 140 and value(window, "app_version") == "1.0.0"
     assert value(window, "application_id").startswith("object_studio.")
+    assert value(window, "pid") == session.pid
+    if sys.platform == "win32" or kind == "qt":
+        assert value(window, "window_id") > 0 and value(window, "window_pid") == session.pid
     assert Path(value(window, "root_directory")).is_dir()
     studio.select_key(capture.key(window))
     assert studio.rename_scope_button.isVisible() and studio.inspector.currentWidget() is studio.properties
@@ -504,10 +562,47 @@ def main():
         assert helper and "qt_settings_window_advanced_tab_profiles" in helper.toPlainText()
         try:
             for kind in args.kinds or ("qt", "javafx"):
-                check(studio, kind, args.evidence)
+                check_standalone(studio, kind, args.evidence)
         finally:
             studio.close()
             app.processEvents()
+
+
+def check_standalone(studio, kind, evidence):
+    previous = {target.id for target in registered_targets()}
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    process = subprocess.Popen([sys.executable, str(capture.ROOT / "main.py"), "--fixture", kind],
+                               cwd=str(capture.ROOT), creationflags=flags)
+    session = None
+    try:
+        session = wait_for(lambda: next((target for target in registered_targets()
+                                         if target.id not in previous and target.kind == kind), None))
+        studio.refresh_targets()
+        target_index = studio.targets.findData(session.id)
+        assert target_index >= 0, (kind, session.id)
+        studio.targets.setCurrentIndex(target_index)
+        check(studio, kind, evidence)
+        studio.set_target(None)
+        assert process.poll() is None, "Detaching Inspector closed the standalone fixture"
+        print("PASS {}: standalone target, process metadata and detach".format(kind), flush=True)
+    finally:
+        if process.poll() is None:
+            if os.name == "nt" and session is not None:
+                try:
+                    for hwnd in reversed(tuple(capture.adapter().windows(session).values())):
+                        if hwnd:
+                            ctypes.windll.user32.PostMessageW(ctypes.c_void_p(hwnd), 0x0010, 0, 0)
+                    process.wait(timeout=4)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    pass
+        if process.poll() is None:
+            try:
+                process.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
+                process.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
 
 
 if __name__ == "__main__":

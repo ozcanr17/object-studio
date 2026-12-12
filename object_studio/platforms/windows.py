@@ -12,6 +12,14 @@ import time
 
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+kernel32.WaitForSingleObject.restype = wintypes.DWORD
+kernel32.ProcessIdToSessionId.argtypes = (wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
 enumproc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = (enumproc, wintypes.LPARAM)
 user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
@@ -34,6 +42,25 @@ thread_dpi_context = getattr(user32, "SetThreadDpiAwarenessContext", None)
 if thread_dpi_context is not None:
     thread_dpi_context.argtypes = (ctypes.c_void_p,)
     thread_dpi_context.restype = ctypes.c_void_p
+
+
+def process_identity(pid):
+    current, target = wintypes.DWORD(0), wintypes.DWORD(0)
+    if (not kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(current))
+            or not kernel32.ProcessIdToSessionId(pid, ctypes.byref(target)) or current.value != target.value):
+        return None
+    handle = kernel32.OpenProcess(0x101000, False, pid)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        created, exited, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        if (kernel32.WaitForSingleObject(handle, 0) == 258
+                and kernel32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
+                                             ctypes.byref(kernel), ctypes.byref(user))):
+            return (created.dwHighDateTime << 32) | created.dwLowDateTime
+        return None
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def owner(handle):
@@ -86,7 +113,7 @@ def show_window(session, title):
     if handle and owner(handle) == session.pid:
         if user32.IsIconic(handle):
             user32.ShowWindowAsync(handle, 9)
-        return bool(user32.SetForegroundWindow(handle))
+        return user32.GetForegroundWindow() == handle or bool(user32.SetForegroundWindow(handle))
     return False
 
 
@@ -240,6 +267,7 @@ class UIAReader:
                 raise RuntimeError(rows["error"])
             if not isinstance(rows, list) or len(rows) < 2:
                 raise RuntimeError("The backend did not expose a fixture accessibility tree.")
+            rows[0]["window_id"] = request["hwnd"]
             return rows
         except BaseException:
             # A late reply after cancellation must never satisfy the next request.
@@ -254,6 +282,8 @@ def snapshot(session, title, cancelled):
         request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
                    "dll": str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))}
         args = [sys._base_executable, "-m", "object_studio.platforms.jab"]
-        return scan_process(args, request, cancelled), "real · Windows Java Access Bridge"
+        rows = scan_process(args, request, cancelled)
+        rows[0]["window_id"] = request["hwnd"]
+        return rows, "real · Windows Java Access Bridge"
     reader = vars(session).setdefault("uia_reader", UIAReader())
     return reader.snapshot(session, title, cancelled), "real · Windows UI Automation"

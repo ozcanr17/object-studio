@@ -6,7 +6,7 @@ import unittest
 
 from object_studio.catalog import (Catalog, describe_colors, display_role, key, observed, property_value,
                                    option_names, review_records, suggest_missing_names)
-from object_studio.capture import apply_awt_data, normalize, prepare_expected
+from object_studio.capture import apply_awt_data, normalize, prepare_expected, snapshot_observation
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
 from object_studio.export_fields import CORE_FIELDS, field_inventory
@@ -440,6 +440,36 @@ class ObjectExportTests(unittest.TestCase):
         self.assertEqual(prepare_expected(item, "selection", "Two"), ["Two"])
         with self.assertRaises(ValueError):
             prepare_expected(item, "value", "unavailable")
+
+    def test_numeric_slider_accepts_a_localized_fraction(self):
+        item = dict(sample(), role="slider")
+        item["properties"]["value"] = property_value(85.1782363977486, "supported")
+        self.assertEqual(prepare_expected(item, "value", "85,1782363977486"), 85.1782363977486)
+        self.assertEqual(prepare_expected(item, "value", "-5e-9"), -5e-9)
+        with self.assertRaises(ValueError):
+            prepare_expected(item, "value", "2.0e9999")
+
+    def test_nested_tab_check_needs_explicit_visibility_or_a_closed_parent(self):
+        def tab(path, selected, visible=True):
+            props = {"selected": property_value(selected, "supported", "test"),
+                     "visible": property_value(visible, "supported", "test")}
+            return observed(dict(window="Settings Window", tab=path, role="tabitem",
+                                 label=path.split(" › ")[-1], properties=props), "qt", "test")
+
+        record = tab("Advanced › Defaults", True)
+        hidden = tab(record["tab"], True, visible=False)
+
+        def check(*rows):
+            return snapshot_observation(([(row, None, 0) for row in rows],), record, "selected", False)
+
+        self.assertIs(check(record)["value"], True)
+        self.assertEqual(check(hidden)["status"], "unknown")
+        self.assertIs(check(hidden, tab("Advanced", False))["value"], False)
+        self.assertIs(check(tab("Advanced", False))["value"], False)
+        self.assertEqual(check(tab("Advanced", True)), {})
+        self.assertEqual(check(), {})
+        with self.assertRaises(RuntimeError):
+            check(record, record)
 
     def test_semantic_identifier_can_name_generic_field_without_using_an_observed_value(self):
         field = observed(dict(window="Settings Window", tab="General", label="Field", role="textbox",

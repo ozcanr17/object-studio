@@ -56,6 +56,7 @@ SOURCES = {
     "AWT Choice": "Örnek modeli · AWT Choice",
     "Local fixture model": "Örnek uygulamanın yerel veri modeli",
     "Fixture launch settings": "Örnek uygulamanın başlatma bilgileri",
+    "Local fixture window API": "Örnek pencerenin yerel API’si",
     "Accessible label": "Erişilebilir etiket",
     "JavaFX fixture model": "Sentetik · JavaFX örnek modeli",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
@@ -72,6 +73,7 @@ FIELDS = {
     "window_title": "Kaynak pencere başlığı", "window_x": "Sol konum (X)", "window_y": "Üst konum (Y)",
     "window_width": "Pencere genişliği", "window_height": "Pencere yüksekliği",
     "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
+    "pid": "Örnek işlem kimliği (PID)", "window_pid": "Pencere işlem kimliği", "window_id": "Yerel pencere kimliği",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Nesne ipucu",
@@ -171,8 +173,13 @@ EXPORT_FIELD_TIPS = {
     "window_y": ("Son gözlenen pencerenin üst ekran konumu.", "Last observed top screen coordinate."),
     "window_width": ("Son gözlenen pencere genişliği.", "Last observed window width."),
     "window_height": ("Son gözlenen pencere yüksekliği.", "Last observed window height."),
-    "application_id": ("Object Studio’nun başlattığı örneğin sabit kimliği.",
-                       "Stable identity of the sample launched by Object Studio."),
+    "application_id": ("Kayıtlı sentetik örneğin sabit kimliği.", "Stable identity of the registered sample."),
+    "pid": ("Başlatıcının doğruladığı örnek süreç kimliği. Oturum boyunca geçerlidir.",
+            "Sample process ID verified by the launcher. Valid for the current session."),
+    "window_pid": ("Pencere sağlayıcısının bildirdiği sahip süreç kimliği. Oturuma göre değişebilir.",
+                   "Owner process ID reported by the window provider. May change between sessions."),
+    "window_id": ("Pencere sağlayıcısının bildirdiği anlık kimlik. Linux’ta X11 XID, Windows’ta pencere tanıtıcısı olabilir.",
+                  "Transient window identifier reported by the provider, such as an X11 XID or Windows window handle."),
     "app_version": ("Sentetik örneğin bildirdiği uygulama sürümü.", "Application version reported by the fixture."),
     "root_directory": ("Örneğin başlatıldığı yerel çalışma dizini.",
                        "Local working directory used to launch the fixture."),
@@ -351,8 +358,10 @@ HELP = """
 bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini saklar.</p>
 
 <h3>1. İlk nesnenizi bulun</h3>
-<p><b>Qt örnek uygulaması</b> seçiliyken <b>Örneği Aç</b>’a basın.
-Object Studio’da <b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
+<p>Qt örneğini proje dizininden başlatın. Windows’ta <code>open-qt.bat</code>, Linux’ta
+<code>bash open-qt.sh</code> komutunu kullanın. Açılan örneği <b>Hedef</b> listesinden
+seçin. Yanındaki ok düğmesi pencereyi öne getirir.</p>
+<p><b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
 eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
 penceresinde ilgili sekmeyi açar ve doğrulanan nesneyi sarı çerçeveyle işaretler.
@@ -361,12 +370,14 @@ Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
 
 <h3>2. Bir pencereyi keşfedin</h3>
-<p><b>Canlı Tarama</b>’ya (Ctrl+2) basıp örneğin ana penceresine tıklayın. <b>Lists</b>
-ve <b>Advanced</b> gibi sekmeleri ve içlerindeki sekmeleri açın. <b>General</b>’daki
-<b>Open Secondary Window</b> düğmesiyle açılan ikinci pencereyi de gezin.
+<p><b>Hızlı</b> seçili pencereyi, <b>Derin</b> aynı örneğin açık ikincil pencerelerini de
+izler. <b>Canlı Tarama</b>’yı (Ctrl+2) başlatın ve <b>Lists</b>, <b>Advanced</b> gibi
+sekme ve iç sekmeleri açın. Derin taramada <b>General</b>’daki <b>Open Secondary Window</b>
+düğmesiyle açılan ikinci pencereyi de gezin.
 Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İşiniz bitince
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
-<p><b>JavaFX örnek uygulaması</b> için <b>Örneği Aç → Canlı Tarama</b> yeterlidir.
+<p>JavaFX örneğini Windows’ta <code>open-javafx.bat</code>, Linux’ta <code>bash open-javafx.sh</code>
+ile başlatın. <b>Hedef</b> listesinden seçin ve <b>Canlı Tarama</b>’yı başlatın.
 Bu akış sentetik örnek modelinden okur. <b>Göster</b> ilgili sekmeyi açıp örneğin
 içinde sarı çerçeve çizer. Konuma göre tıklayarak seçme model modunda kapalıdır.</p>
 
@@ -461,8 +472,8 @@ JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir.</p>
 tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
 Qt veya JavaFX örneği kendi nesnesini değiştirir. Object Studio ardından açık örnek
 pencerelerini yeniden okuyarak sonuçları günceller. Uygun bağımlılıklar hazırlandığında
-bu akış ağsız makinede çalışır. Canlı işlemlerin kapsamı Object Studio’nun başlattığı
-proje içi sentetik test örnekleridir.</p>
+bu akış ağsız makinede çalışır. Canlı hedef listesi, proje başlatıcılarının kaydettiği
+sentetik test örneklerini gösterir.</p>
 
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+1</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+2</b> Canlı taramayı başlat veya durdur<br>
@@ -478,18 +489,22 @@ HELP_EN = """
 object's data, available actions and locator. Change the interface language from the
 gear icon in the title bar.</p>
 <h3>1. Find your first object</h3>
-<p>Choose the <b>Qt sample app</b> and click <b>Open Sample</b>. In Object Studio choose
-<b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
+<p>Start the Qt sample from the project directory with <code>open-qt.bat</code> on Windows
+or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target</b> list. The adjacent
+arrow brings its window forward.</p>
+<p>Choose <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
 The catalog adds it or selects its existing record. In an open Qt sample,
 <b>Highlight</b> opens the corresponding tab and outlines the verified match.
 Select the window in the tree and click <b>Highlight</b> to outline the entire window.
 You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
-<p>Start <b>Live Capture</b> (Ctrl+2), click the main sample window, and browse
-<b>Lists</b>, <b>Advanced</b> and their nested tabs. Open a secondary window with
-<b>Open Secondary Window</b> on <b>General</b>. The footer counts distinct objects
+<p><b>Quick</b> watches the selected window. <b>Deep</b> also watches open secondary windows
+in the same sample. Start <b>Live Capture</b> (Ctrl+2) and browse <b>Lists</b>, <b>Advanced</b>
+and their nested tabs. In Deep mode, open a secondary window with <b>Open Secondary Window</b>
+on <b>General</b>. The footer counts distinct objects
 observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
-<p>For the <b>JavaFX sample app</b>, choose <b>Open Sample → Live Capture</b>.
+<p>Start JavaFX with <code>open-javafx.bat</code> on Windows or <code>bash open-javafx.sh</code>
+on Linux. Select it from <b>Target</b> and choose <b>Live Capture</b>.
 The synthetic fixture model supplies the data. <b>Highlight</b> opens the relevant tab and
 draws a yellow outline in the sample window. Pointer picking is disabled in model mode.</p>
 <h3>3. Inspect and name a record</h3>
@@ -557,7 +572,7 @@ surface. Click the canvas to change the circle color and compare the new observa
 as a separate source. <b>Read</b> refreshes the observation. For changes, Object Studio first
 verifies a unique target, then sends a local request to the launched sample.
 The sample applies the change and Object Studio reads the current state again. This works
-offline with the required dependencies. Live actions are scoped to the bundled samples.</p>
+offline with the required dependencies. The Target list shows synthetic samples registered by the project launchers.</p>
 <h3>Keyboard shortcuts</h3>
 <p><b>Ctrl+1</b> Pick element &nbsp; · &nbsp; <b>Ctrl+2</b> Start or stop live capture<br>
 <b>Ctrl+F</b> Search &nbsp; · &nbsp; <b>Ctrl+O</b> Open catalog &nbsp; · &nbsp; <b>Ctrl+E</b> Preview export<br>
@@ -589,19 +604,27 @@ def naming_guide():
     lines = "".join("<li>{} · <tt>{}</tt></li>".format(escape(title), escape(name)) for title, name in entries)
     if language() == "en":
         intro = ("<h3>Window details and Python names</h3>"
-                 "<p>Select a window at the top of the tree to see its title, last position, size and sample identity. "
+                 "<p>Select a window at the top of the tree to see its title, last position, size, sample identity and "
+                 "available process and native window IDs. The latter IDs apply to the current session. "
                  "Rename a window or tab from its details to update its scope and generated names. Custom aliases are preserved.</p>"
                  "<p>The window's Python name is the prefix for every generated name in that window. Tab, group and label add scope. An associated label or a stable identifier "
                  "can supply the name. Current values and snapshot coordinates stay separate.</p>"
+                 "<p>A control with a reported measurement relationship gets a <code>_unit_button</code> name, "
+                 "such as <code>javafx_settings_window_temperature_temperature_unit_button</code>. "
+                 "The recorded type continues to describe the control, for example <code>combobox</code>.</p>"
                  "<p>In Validation, enter a value from 10 to 100. Red marks invalid input, green a valid draft and "
                  "the normal theme color a value accepted by Apply.</p>")
     else:
         intro = ("<h3>Pencere ayrıntıları ve Python adları</h3>"
-                 "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu ve örnek kimliğini görün. "
+                 "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu, örnek kimliğini ve biliniyorsa "
+                 "süreç ve yerel pencere kimliklerini görün. Süreç ve pencere kimlikleri oturuma özeldir. "
                  "Pencere veya sekmeyi ayrıntılardan yeniden adlandırınca kapsam ve otomatik adlar güncellenir. "
                  "El ile verilen özel Python adları korunur.</p>"
                  "<p>Pencerenin Python adı, o penceredeki tüm otomatik adların başına gelir. Sekme, grup ve etiket kapsamı tamamlar. İlişkili etiket veya "
                  "sağlayıcının sabit kimliği de adlandırmaya yardımcı olur. Güncel değer ve anlık koordinatlar ayrı kalır.</p>"
+                 "<p>Bir ölçümle ilişkisi bildirilen birim seçicinin adı <code>_unit_button</code> ile biter. "
+                 "Örnek ad <code>javafx_settings_window_temperature_temperature_unit_button</code>. "
+                 "Kayıttaki tür, örneğin <code>combobox</code>, denetimin davranışını göstermeye devam eder.</p>"
                  "<p>Validation alanına 10 ile 100 arasında bir değer girin. Kırmızı geçersiz girdiyi, "
                  "yeşil geçerli taslağı ve normal tema rengi Apply ile kabul edilen değeri gösterir.</p>")
     return intro + "<ul>" + lines + "</ul>"

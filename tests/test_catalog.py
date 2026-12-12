@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from object_studio.catalog import Catalog, key, observed, property_value, suggestion
+from object_studio.catalog import Catalog, key, observed, option_names, property_value, suggestion
 from object_studio.export import CATALOG, CLIENT, EXAMPLE, PYTHON, Preview, definitions
 
 
@@ -35,6 +35,26 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(next_pass.records), 3)
         missing, _ = second_pass.merge([], "qt", "Settings Window", {"General"})
         self.assertEqual(missing.records[0]["availability"], "unavailable")
+
+    def test_unit_selector_alias_uses_observed_measurement_and_keeps_locator(self):
+        properties = {"unit_for": property_value("Sıcaklık", "supported", "fixture"),
+                      "options": property_value(["°C", "Kelvin"], "supported", "fixture")}
+        units = record("Temperature Unit", "Readings", properties=properties)
+        self.assertEqual(units["alias"], "qt_settings_window_readings_sicaklik_unit_button")
+        self.assertEqual(units["locator"]["role"], "combobox")
+        self.assertEqual(units["locator"]["accessible_name"], "Temperature Unit")
+        self.assertEqual(option_names(units)["Kelvin"], units["alias"] + "_item_kelvin")
+
+        previous = dict(units, alias="qt_settings_window_readings_combobox_temperature_unit")
+        restored = Catalog.from_document({"format": "object-studio-fixtures", "schema": 1,
+                                          "components": [previous]}).records[0]
+        self.assertEqual(restored["alias"], units["alias"])
+        manual = Catalog([dict(units, alias="manual_units")])
+        refreshed, _ = manual.merge([units], "qt", "Settings Window", {"Readings"})
+        self.assertEqual(refreshed.records[0]["alias"], "manual_units")
+
+        unknown = record("Temperature Unit", "Readings", properties={"unit_for": property_value(status="unknown")})
+        self.assertEqual(unknown["alias"], previous["alias"])
 
     def test_ambiguity_and_alias_collision_block_export(self):
         first = record()

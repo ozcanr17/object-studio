@@ -1,6 +1,7 @@
 """AT-SPI queries scoped to the application PID of the Linux fixture."""
 import ctypes as C
 from ctypes.util import find_library
+import json
 import os
 
 from ..catalog import property_value
@@ -37,10 +38,14 @@ def fixture_windows(session):
 
 
 def windows(session):
+    if getattr(session, "reader_socket", None):
+        return session.atspi_request("windows")
     return {title: title if window is not None else None for title, window in fixture_windows(session).items()}
 
 
 def snapshot(session, title, cancelled):
+    if getattr(session, "reader_socket", None):
+        return session.atspi_request("snapshot", title, cancelled=cancelled)
     pyatspi = api()
     window = fixture_windows(session).get(title)
     if window is None:
@@ -240,10 +245,25 @@ def escape_pressed():
                     and state[code // 8] & (1 << (code % 8)))
 
 
-def pick_scope(session, position=None):
+def active_window(session):
     with X11() as x11:
         active = x11.property(x11.root, b"_NET_ACTIVE_WINDOW")
-        if x11.property(active, b"_NET_WM_PID") != session.pid:
+        return x11.property(active, b"_NET_WM_PID") == session.pid, active
+
+
+def pick_scope(session, position=None):
+    owned, active = active_window(session)
+    if not owned:
+        return None, active
+    if getattr(session, "reader_socket", None):
+        session.check()
+        if session.kind != "qt":
+            return None, active
+        try:
+            ids = json.loads(session.inspector_path.read_text(encoding="utf-8")).get("window_ids", {})
+            matches = [title for title in session.titles if ids.get(title) == active]
+            return (matches[0] if len(matches) == 1 else None), active
+        except (OSError, ValueError, AttributeError):
             return None, active
     pyatspi = api()
     for title, window in fixture_windows(session).items():

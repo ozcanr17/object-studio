@@ -220,6 +220,19 @@ class Playground(W.QWidget):
             self.action_timer = C.QTimer(self, interval=40)
             self.action_timer.timeout.connect(self.poll_action)
             self.action_timer.start()
+        if self.inspector_path:
+            self.secondary.installEventFilter(self)
+            self.tabs.currentChanged.connect(self.publish_inspector_data)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.inspector_path:
+            C.QTimer.singleShot(0, self.publish_inspector_data)
+
+    def eventFilter(self, watched, event):
+        if watched is self.secondary and event.type() in (C.QEvent.Show, C.QEvent.Hide):
+            C.QTimer.singleShot(0, self.publish_inspector_data)
+        return super().eventFilter(watched, event)
 
     def poll_action(self):
         try:
@@ -300,6 +313,9 @@ class Playground(W.QWidget):
                     "slider": W.QSlider, "spinbox": W.QSpinBox, "date": W.QDateEdit,
                     "label": W.QLabel, "canvas": Geometry}.get(role)
         windows = [window for window in (self, self.secondary) if window.windowTitle() == title and window.isVisible()]
+        if action == "focus" and role == "window" and len(windows) == 1 and label == title:
+            self.focus_window(windows[0])
+            return True
         if action == "reveal" and role == "window" and len(windows) == 1 and label == title:
             return self.show_outline(windows[0], windows[0], windows[0].rect(), value)
         if not kind or len(windows) != 1:
@@ -397,6 +413,13 @@ class Playground(W.QWidget):
         if self.outline is not None:
             self.outline.hide()
 
+    @staticmethod
+    def focus_window(window):
+        if window.isMinimized():
+            window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
     def show_outline(self, window, widget, rect, duration):
         try:
             milliseconds = int(duration)
@@ -404,10 +427,7 @@ class Playground(W.QWidget):
             return False
         if not 100 <= milliseconds <= 60000:
             return False
-        if window.isMinimized():
-            window.showNormal()
-        window.raise_()
-        window.activateWindow()
+        self.focus_window(window)
         if self.outline is None:
             self.outline = W.QFrame(window)
             self.outline.setAttribute(C.Qt.WA_TransparentForMouseEvents)
@@ -498,6 +518,16 @@ class Playground(W.QWidget):
         self.publish_inspector_data()
 
     def publish_inspector_data(self):
+        current = self.tabs.currentWidget()
+        title = self.tabs.tabText(self.tabs.currentIndex())
+        active_tabs = [title]
+        nested = current.findChild(W.QTabWidget, options=C.Qt.FindDirectChildrenOnly)
+        if nested is not None and nested.currentIndex() >= 0:
+            active_tabs.append(title + " › " + nested.tabText(nested.currentIndex()))
+        self.inspector_data["active_tabs"] = active_tabs
+        self.inspector_data["window_ids"] = {
+            window.windowTitle(): int(window.winId()) for window in (self, self.secondary) if window.isVisible()
+        }
         file = C.QSaveFile(self.inspector_path)
         if file.open(C.QIODevice.WriteOnly):
             data = json.dumps(self.inspector_data, ensure_ascii=False).encode("utf-8")
@@ -622,6 +652,8 @@ class Playground(W.QWidget):
                 self.describe_tree(tree)
             nested.addTab(page, title)
         form.addRow(nested)
+        if self.inspector_path:
+            nested.currentChanged.connect(self.publish_inspector_data)
 
     def toggle_dynamic(self):
         if self.dynamic.rowCount():

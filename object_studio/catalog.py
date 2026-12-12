@@ -77,6 +77,15 @@ def naming_label(label, properties, fixture_key=""):
     return caption or (fixture_key if not label.strip() or generic_label(label) else label) or label
 
 
+def unit_target(record):
+    association = record["properties"].get("unit_for")
+    if isinstance(association, dict) and association.get("status") == "supported":
+        value = association.get("value")
+        if isinstance(value, str) and snake_case(value):
+            return value
+    return ""
+
+
 def option_names(record):
     """Map unambiguous combo choices to Python identifiers without losing their source text."""
     observed_options = record["properties"].get("options", {})
@@ -182,8 +191,10 @@ def default_alias(record):
     if record["role"] == "tabitem" and tab:
         tab, _, label = tab.rpartition(" › ")
     panel = "" if record["role"] == "group" and record["panel"] == record["label"] else record["panel"]
-    return suggestion(window, tab,
-                      panel, display_role(record), label)
+    measurement = unit_target(record)
+    if measurement:
+        return suggestion(window, tab, panel, "unit_button", measurement)
+    return suggestion(window, tab, panel, display_role(record), label)
 
 
 def generated_aliases(record):
@@ -195,6 +206,9 @@ def generated_aliases(record):
     if role == "window":
         for title in (record["label"], scope_title(record) + " " + record["fixture"]):
             result.add(snake_case(title))
+    if unit_target(record):
+        result.add(suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
+                              record["panel"], display_role(record), label))
     if label and role in ("combobox", "list", "table", "tree", "label", "radio", "toggle", "slider", "date", "canvas"):
         result.add(snake_case(" ".join((prefix, label, role))))
         if role == "combobox":
@@ -228,7 +242,7 @@ def suggest_missing_names(record, records, role_name):
                 index += 1
     alias = record["alias"]
     if not valid_alias(alias):
-        if record["role"] in ("window", "tabitem"):
+        if record["role"] in ("window", "tabitem") or unit_target(record):
             stem = default_alias(record)
         else:
             stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
@@ -312,7 +326,7 @@ class Catalog:
             if isinstance(parent_role, str) and is_qt_tab_scroll(record["fixture"], record["role"],
                                                                 record["label"], parent_role):
                 continue
-            if record["role"] == "tree" and record["alias"] in generated_aliases(record):
+            if (record["role"] == "tree" or unit_target(record)) and record["alias"] in generated_aliases(record):
                 record = dict(record, alias=default_alias(record))
             restored.append(record)
         return cls(restored)

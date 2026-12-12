@@ -144,8 +144,8 @@ def execute(session, request):
             result = capture.wait_for_property(session, title, record, field, expected, seconds, Event())
         except capture.PropertyCheckTimeout as error:
             return {"matched": False, "expected": expected, "observed": error.observation}
-        match = next(row for row, _, _ in result[0] if row["locator"] == locator)
-        return {"matched": True, "expected": expected, "observed": capture.check_observation(match, field, expected)}
+        return {"matched": True, "expected": expected,
+                "observed": capture.snapshot_observation(result, record, field, expected)}
     value = request.get("value", "")
     if not isinstance(value, str):
         raise ValueError("The fixture value must be text.")
