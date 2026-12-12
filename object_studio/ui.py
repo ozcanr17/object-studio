@@ -45,7 +45,7 @@ ALIAS_HINT = "Python adını ayrıntılarda düzenlemek için çift tıklayın v
 ACTION_TITLES = {
     "read": "Oku", "text": "Yaz", "clear": "Sil", "click": "Tıkla", "select": "Seç",
     "check": "İşaretle", "uncheck": "Kaldır", "value": "Değer Ata",
-    "increment": "Artır", "decrement": "Azalt", "verify": "Uygulamayı Doğrula", "open_tab": "Sekmeyi Aç",
+    "increment": "Artır", "decrement": "Azalt", "check_value": "Kontrol", "open_tab": "Sekmeyi Aç",
 }
 ASSETS = Path(__file__).with_name("assets")
 APP_ICON = ASSETS / "object-studio.svg"
@@ -331,6 +331,41 @@ class ScanSignals(C.QObject):
     failed = C.pyqtSignal(object, str)
 
 
+class ValueCheck(C.QRunnable):
+    def __init__(self, session, record, field, expected, seconds):
+        super().__init__()
+        self.session, self.record, self.field = session, record, field
+        self.expected, self.seconds = expected, seconds
+        self.cancelled = Event()
+        self.signals = ScanSignals()
+
+    def run(self):
+        title = self.record["window"] + " · " + capture.SUFFIX[self.session.kind]
+        try:
+            snapshot = capture.wait_for_property(self.session, title, self.record, self.field, self.expected,
+                                                 self.seconds, self.cancelled)
+        except Exception as error:
+            if not self.cancelled.is_set():
+                self.signals.failed.emit(self, str(error))
+        else:
+            if not self.cancelled.is_set():
+                self.signals.done.emit(self, snapshot)
+
+
+class ActionEditor(W.QPlainTextEdit):
+    submitted = C.pyqtSignal()
+
+    def keyPressEvent(self, event):
+        if event.key() in (C.Qt.Key_Return, C.Qt.Key_Enter):
+            if event.modifiers() & C.Qt.ShiftModifier:
+                self.insertPlainText("\n")
+            else:
+                self.submitted.emit()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+
 class Highlight(W.QWidget):
     def __init__(self, parent):
         super().__init__(parent, C.Qt.Tool | C.Qt.FramelessWindowHint | C.Qt.WindowStaysOnTopHint
@@ -444,7 +479,7 @@ class ScanJob(C.QRunnable):
                     result = None
                 else:
                     result = capture.perform_action(self.session, record, action, value, self.cancelled)
-                if action in ("read", "highlight", "verify"):
+                if action in ("read", "highlight"):
                     self.signals.done.emit(self, [(self.title, result)])
                     return
                 self.applied = True
@@ -483,6 +518,11 @@ class Studio(W.QMainWindow):
         self.session = None
         self.active_title = None
         self.job = None
+        self.value_check = None
+        self.feedback_timer = C.QTimer(self, singleShot=True, interval=5000, timerType=C.Qt.PreciseTimer)
+        self.feedback_timer.timeout.connect(self.clear_action_feedback)
+        self.export_notice_timer = C.QTimer(self, singleShot=True, interval=5000, timerType=C.Qt.PreciseTimer)
+        self.export_notice_timer.timeout.connect(self.update_export_status)
         self.live = False
         self.live_log = []
         self.pick_armed = False
@@ -518,6 +558,8 @@ class Studio(W.QMainWindow):
         self.build_workspace()
         self.statusBar().setSizeGripEnabled(True)
         self.statusBar().setMinimumHeight(30)
+        self.status_notice_timer = C.QTimer(self, singleShot=True, interval=5000, timerType=C.Qt.PreciseTimer)
+        self.status_notice_timer.timeout.connect(self.statusBar().clearMessage)
         self.status_activity = W.QStackedWidget()
         self.status_activity.setFixedSize(32, 12)
         self.status_activity.addWidget(W.QWidget())
@@ -543,6 +585,7 @@ class Studio(W.QMainWindow):
             self.table.horizontalHeader().restoreState(state)
         self.apply_theme()
         self.rebuild()
+        W.QApplication.instance().installEventFilter(self)
         self.notify(tr_text("Bir örnek uygulama açın veya kayıtlı bir katalog yükleyin."))
 
     def build_workspace(self):
@@ -569,7 +612,7 @@ class Studio(W.QMainWindow):
         heading.setSpacing(4)
         logo = W.QLabel()
         logo.setAttribute(C.Qt.WA_TransparentForMouseEvents)
-        logo.setPixmap(self.windowIcon().pixmap(26, 26))
+        logo.setPixmap(self.windowIcon().pixmap(23, 23))
         heading.addWidget(logo, alignment=C.Qt.AlignVCenter)
         title = label("Object Studio", "brand")
         title.setAttribute(C.Qt.WA_TransparentForMouseEvents)
@@ -851,10 +894,12 @@ class Studio(W.QMainWindow):
         action_row.setContentsMargins(0, 3, 0, 3)
         self.action_hint = label("", "muted")
         action_row.addWidget(self.action_hint)
-        self.action_text = W.QPlainTextEdit(placeholderText=tr_text("Yeni metin"))
+        self.action_text = ActionEditor(placeholderText=tr_text("Yeni metin"))
         self.action_text.setAccessibleName(tr_text("Bileşenin yeni metni"))
-        self.action_text.setFixedHeight(47)
-        action_row.addWidget(self.action_text, 1)
+        self.action_text.setToolTip(tr_text("Enter uygular. Shift+Enter yeni satır ekler."))
+        self.action_text.submitted.connect(self.run_component_action)
+        self.action_text.blockCountChanged.connect(self.resize_action_editor)
+        action_row.addWidget(self.action_text, 1, C.Qt.AlignVCenter)
         self.action_choice = W.QComboBox(objectName="inspectorChoice")
         self.action_choice.setMaxVisibleItems(10)
         self.action_choice.view().setVerticalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
@@ -870,8 +915,14 @@ class Studio(W.QMainWindow):
         self.action_feedback.setWordWrap(True)
         self.action_feedback.setTextInteractionFlags(C.Qt.TextSelectableByMouse | C.Qt.TextSelectableByKeyboard)
         self.action_feedback.setAccessibleName(tr_text("Bileşen işleminin sonucu"))
-        self.action_feedback.hide()
-        layout.addWidget(self.action_feedback)
+        self.action_feedback_row = W.QWidget()
+        feedback_layout = W.QHBoxLayout(self.action_feedback_row)
+        feedback_layout.setContentsMargins(0, 0, 0, 0)
+        feedback_layout.addWidget(self.action_feedback, 1)
+        self.cancel_check_button = button(tr_text("İptal Et"), self.cancel_value_check)
+        feedback_layout.addWidget(self.cancel_check_button, alignment=C.Qt.AlignVCenter)
+        self.action_feedback_row.hide()
+        layout.addWidget(self.action_feedback_row)
         self.description = W.QLineEdit(placeholderText=tr_text("İsteğe bağlı açıklama"))
         self.description.setAccessibleName(tr_text("Katalog açıklaması"))
         self.description.setToolTip(tr_text("Bu bileşenin kullanım amacını yazabilirsiniz."))
@@ -1199,7 +1250,7 @@ class Studio(W.QMainWindow):
                                            control_height=max(17, font_px + 3),
                                            button_height=max(17, font_px + 2))))
         for action, tool in self.action_tools.items():
-            icon = {"verify": "check", "increment": "value", "decrement": "value",
+            icon = {"check_value": "check", "increment": "value", "decrement": "value",
                     "open_tab": "navigate"}.get(action, action)
             tool.setIcon(material_icon(icon, theme["text"]))
         self.action_header.arrange()
@@ -1218,7 +1269,7 @@ class Studio(W.QMainWindow):
         self.progress.setToolTip(tr_text("İşlem sürüyor"))
         self.progress.update()
         self.update_caption_icons(theme)
-        self.action_text.setFixedHeight(max(39, font_px * 2 + 8))
+        self.resize_action_editor()
         self.table.verticalHeader().setDefaultSectionSize(font_px + 12)
         self.cells.verticalHeader().setDefaultSectionSize(font_px + 12)
         self.navigation.resizeColumnToContents(1)
@@ -1395,6 +1446,9 @@ class Studio(W.QMainWindow):
     def switch_language(self, chosen):
         if chosen not in ("tr", "en") or chosen == self.language or self.job or self.live or self.pick_armed:
             return
+        self.cancel_value_check(announce=False)
+        self.feedback_timer.stop()
+        self.export_notice_timer.stop()
         active = key(self.active_record) if self.active_record else None
         selected = {key(record) for record in self.selected_records()}
         fixture, role = self.fixture.currentData(), self.role.currentData()
@@ -1463,6 +1517,7 @@ class Studio(W.QMainWindow):
 
     def notify(self, message, log=False):
         self.statusBar().showMessage(message.splitlines()[0] if message else "")
+        self.status_notice_timer.start()
         if log:
             self.log.appendPlainText(message)
 
@@ -1473,6 +1528,7 @@ class Studio(W.QMainWindow):
         self.history.setCurrentWidget(self.validation)
         if self.pages.currentWidget() is self.export_page:
             self.export_note.setText(message)
+            self.export_notice_timer.start()
 
     def review_changes(self):
         self.history.setCurrentWidget(self.validation)
@@ -1509,7 +1565,7 @@ class Studio(W.QMainWindow):
         session = self.session is not None
         editing = not self.live
         model_only = session and self.session.uses_fixture_model
-        self.status_activity.setCurrentIndex(int(self.job is not None))
+        self.status_activity.setCurrentIndex(int(self.job is not None or self.value_check is not None))
         self.fixture.setEnabled(not busy and editing)
         self.launch.setEnabled(not busy and editing)
         self.pick_button.setEnabled(session and not model_only and not busy and editing)
@@ -1586,6 +1642,7 @@ class Studio(W.QMainWindow):
         self.source_label.setText(tr_text(SOURCES.get(self.source, self.source)))
 
     def launch_fixture(self):
+        self.cancel_value_check(announce=False)
         try:
             if self.session is not None:
                 self.session.close()
@@ -1612,6 +1669,7 @@ class Studio(W.QMainWindow):
             self.report(str(error))
 
     def fixture_changed(self):
+        self.cancel_value_check(announce=False)
         if self.session is not None:
             self.session.close()
             self.session = None
@@ -1622,6 +1680,7 @@ class Studio(W.QMainWindow):
         self.controls()
 
     def run_scan(self, title=None, live_scope=None):
+        self.cancel_value_check(announce=False)
         self.job = ScanJob(self.session, title, live_scope=live_scope)
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
@@ -1704,12 +1763,9 @@ class Studio(W.QMainWindow):
                     if action == "highlight":
                         self.active_title = snapshots[0][0]
                         feedback = tr_text("Gösteriliyor · ") + self.component_name(job.action[0])
-                    elif action in ("read", "verify"):
+                    elif action == "read":
                         actual = next((item for item in catalog.records if key(item) == key(job.action[0])), None)
-                        if action == "verify" and actual:
-                            feedback = tr_text("Uygulanan değer doğrulandı · ") + str(actual["properties"]["applied_value"]["value"])
-                        else:
-                            feedback = self.read_feedback(actual)
+                        feedback = self.read_feedback(actual)
                     elif action in ("navigate", "open_tab"):
                         path = job.action[0]["tab"] if action == "open_tab" else job.action[2]
                         feedback = tr_text("Sekme açıldı · ") + path
@@ -1746,6 +1802,7 @@ class Studio(W.QMainWindow):
     def arm_pick(self, *, for_live=False):
         if not self.session or self.session.uses_fixture_model or self.job or self.live or self.pick_armed:
             return
+        self.cancel_value_check(announce=False)
         try:
             platform = capture.adapter()
             _, self.pick_foreground = platform.pick_scope(self.session)
@@ -1807,6 +1864,7 @@ class Studio(W.QMainWindow):
                 self.arm_pick(for_live=True)
 
     def begin_live(self):
+        self.cancel_value_check(announce=False)
         self.live = True
         self.clear_export()
         self.live_log = []
@@ -1834,7 +1892,9 @@ class Studio(W.QMainWindow):
         self.controls()
 
     def cancel(self):
-        if self.live:
+        if self.value_check is not None:
+            self.cancel_value_check()
+        elif self.live:
             self.stop_live()
         elif self.job or self.pick_armed:
             if self.job and self.job.action:
@@ -2002,6 +2062,7 @@ class Studio(W.QMainWindow):
     def rename_scope(self, scope):
         if self.job or self.live or self.pick_armed:
             return
+        self.cancel_value_check(announce=False)
         fixture, window, prefix = scope
         record = next((item for item in self.catalog.records
                        if item["fixture"] == fixture and item["window"] == window), None)
@@ -2373,7 +2434,8 @@ class Studio(W.QMainWindow):
         self.populate_cells(record["properties"] if record else {})
         self.inspector.setTabVisible(self.inspector.indexOf(self.options_page), bool(self.options.count()))
         if changed:
-            self.action_feedback.hide()
+            if self.value_check is None:
+                self.clear_action_feedback()
             if record and record["role"] == "window":
                 self.inspector.setCurrentWidget(self.properties)
             elif self.cells.rowCount():
@@ -2407,8 +2469,18 @@ class Studio(W.QMainWindow):
         self.option_count.setText(tr_text("{} / {} seçenek").format(matches, total) if query else tr_text("{} seçenek").format(total))
 
     def record_actions(self, record):
-        return () if id(record) in self.ambiguous_rows else capture.available_actions(
-            self.session, record, with_tab_navigation=True)
+        if id(record) in self.ambiguous_rows:
+            return ()
+        actions = capture.available_actions(self.session, record, with_tab_navigation=True)
+        actions = tuple(action for action in actions if action != "verify")
+        if "read" in actions and capture.check_fields(record):
+            actions += ("check_value",)
+        return actions
+
+    def resize_action_editor(self):
+        lines = min(4, self.action_text.blockCount())
+        height = lines * self.action_text.fontMetrics().lineSpacing() + 2 * round(self.action_text.document().documentMargin()) + 4
+        self.action_text.setFixedHeight(max(self.action_button.sizeHint().height(), height))
 
     def configure_actions(self, record):
         actions = self.record_actions(record)
@@ -2434,18 +2506,15 @@ class Studio(W.QMainWindow):
                 self.action_choice.setCurrentText(selected[0] if isinstance(selected, list) else str(selected))
             self.action_button.setText(tr_text("Seçimi Uygula"))
     def choose_action(self, action):
-        if action == "verify" and self.active_record:
-            value, accepted = self.prompt_text(tr_text("Uygulamayı Doğrula"), tr_text("Bekleme süresi (saniye, 1–120)"), "5")
-            if accepted:
-                if re.fullmatch(r"[0-9]{1,3}", value) and 1 <= int(value) <= 120:
-                    self.start_action(self.active_record, action, value)
-                else:
-                    self.report(tr_text("Doğrulama için 1–120 saniye seçin."))
+        if action == "check_value" and self.active_record:
+            self.prompt_value_check(self.active_record)
         elif action in ("text", "value"):
+            self.cancel_value_check(announce=False)
             self.action_panel.show()
             self.action_text.setFocus()
             self.action_text.selectAll()
         elif action == "select":
+            self.cancel_value_check(announce=False)
             self.action_panel.show()
             self.action_choice.setFocus()
             self.action_choice.showPopup()
@@ -2471,25 +2540,119 @@ class Studio(W.QMainWindow):
     def start_action(self, record, action, value):
         if not self.session or self.job or self.live or self.pick_armed:
             return
-        if action not in ("read", "verify"):
+        self.cancel_value_check(announce=False)
+        if action != "read":
             self.clear_export()
-        title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action in ("read", "verify") else None
+        title = record["window"] + " · " + capture.SUFFIX[self.session.kind] if action == "read" else None
         self.job = ScanJob(self.session, title, (record, action, value))
         self.job.signals.done.connect(self.scan_done)
         self.job.signals.failed.connect(self.scan_failed)
-        self.show_action_feedback(tr_text({"read": "Değer okunuyor…", "verify": "Uygulanan değer bekleniyor…"}
-                                          .get(action, "İşlem uygulanıyor…")))
+        self.show_action_feedback(tr_text("Değer okunuyor…" if action == "read" else "İşlem uygulanıyor…"))
         self.controls()
         C.QThreadPool.globalInstance().start(self.job)
 
-    def show_action_feedback(self, message, warning=False):
+    def prompt_value_check(self, record):
+        dialog = StudioDialog(self, tr_text("Kontrol"))
+        form = W.QFormLayout()
+        field = W.QComboBox()
+        names = {"value": "Değer", "selected": "İşaret veya seçim durumu", "selection": "Seçili seçenek",
+                 "applied_value": "Doğrulanan son değer"}
+        for key in capture.check_fields(record):
+            field.addItem(tr_text(names.get(key) or FIELDS[key]), key)
+        expected = ActionEditor()
+        expected.setFixedHeight(54)
+        expected.setAccessibleName(tr_text("Beklenen değer"))
+        expected.setToolTip(tr_text("Enter uygular. Shift+Enter yeni satır ekler."))
+        seconds = W.QSpinBox()
+        seconds.setRange(1, 120)
+        seconds.setValue(2)
+        seconds.setSuffix(tr_text(" sn"))
+        form.addRow(tr_text("Kontrol edilecek alan"), field)
+        form.addRow(tr_text("Beklenen değer"), expected)
+        form.addRow(tr_text("Bekleme süresi"), seconds)
+        dialog.content.addLayout(form)
+        error = label("", "notice")
+        error.hide()
+        dialog.content.addWidget(error)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        buttons.button(W.QDialogButtonBox.Ok).setText(tr_text("Kontrol"))
+        buttons.button(W.QDialogButtonBox.Cancel).setText(tr_text("İptal"))
+        dialog.content.addWidget(buttons)
+
+        def accept():
+            try:
+                value = capture.prepare_expected(record, field.currentData(), expected.toPlainText())
+            except ValueError as problem:
+                error.setText(tr_text(str(problem)))
+                error.show()
+                C.QTimer.singleShot(5000, error.hide)
+                return
+            self.start_value_check(record, field.currentData(), value, seconds.value())
+            dialog.accept()
+
+        buttons.accepted.connect(accept)
+        expected.submitted.connect(accept)
+        buttons.rejected.connect(dialog.reject)
+        expected.setFocus()
+        dialog.exec_()
+
+    def start_value_check(self, record, field, expected, seconds):
+        if not self.session or self.job or self.live or self.pick_armed or field not in capture.check_fields(record):
+            return
+        self.cancel_value_check(announce=False)
+        worker = self.value_check = ValueCheck(self.session, record, field, expected, seconds)
+        worker.signals.done.connect(self.value_check_done)
+        worker.signals.failed.connect(self.value_check_failed)
+        self.show_action_feedback(tr_text("{} · Beklenen değer bekleniyor…").format(self.component_name(record)),
+                                  waiting=True)
+        self.controls()
+        C.QThreadPool.globalInstance().start(worker)
+
+    def cancel_value_check(self, *, announce=True):
+        worker = self.value_check
+        if worker is not None:
+            self.value_check = None
+            worker.cancelled.set()
+            self.clear_action_feedback()
+            self.controls()
+            if announce:
+                self.notify(tr_text("Kontrol iptal edildi."), True)
+
+    def value_check_done(self, worker, snapshot):
+        if worker is not self.value_check:
+            return
+        self.value_check = None
+        message = tr_text("{} · Beklenen değer eşleşti").format(self.component_name(worker.record))
+        self.show_action_feedback(message)
+        self.notify(message, True)
+        self.controls()
+
+    def value_check_failed(self, worker, error):
+        if worker is not self.value_check:
+            return
+        self.value_check = None
+        message = "{} · {}".format(self.component_name(worker.record), error_text(error))
+        self.show_action_feedback(message, warning=True)
+        self.report(message)
+        self.controls()
+
+    def clear_action_feedback(self):
+        self.feedback_timer.stop()
+        self.action_feedback_row.hide()
+
+    def show_action_feedback(self, message, warning=False, waiting=False):
         feedback = self.action_feedback
         if feedback.property("warning") != warning:
             feedback.setProperty("warning", warning)
             feedback.style().unpolish(feedback)
             feedback.style().polish(feedback)
         feedback.setText(message)
-        feedback.show()
+        self.cancel_check_button.setVisible(waiting)
+        self.action_feedback_row.show()
+        if waiting:
+            self.feedback_timer.stop()
+        else:
+            self.feedback_timer.start()
 
     @staticmethod
     def read_feedback(record, summary=False):
@@ -2551,6 +2714,7 @@ class Studio(W.QMainWindow):
         record = self.active_record
         if not record or not self.reveal_button.isEnabled():
             return
+        self.cancel_value_check(announce=False)
         self.highlight.hide()
         title = record["window"] + " · " + capture.SUFFIX[self.session.kind]
         self.job = ScanJob(self.session, title, (record, "highlight", str(self.highlight_ms)))
@@ -2610,7 +2774,26 @@ class Studio(W.QMainWindow):
             if event.type() == C.QEvent.KeyPress:
                 self.discard_alias()
             return True
+        if (event.type() == C.QEvent.MouseButtonPress and isinstance(watched, W.QWidget)
+                and watched.window() is self and self.is_blank_surface(watched)):
+            focus = W.QApplication.focusWidget()
+            if isinstance(focus, W.QLineEdit):
+                focus.deselect()
+            elif isinstance(focus, (W.QPlainTextEdit, W.QTextEdit)):
+                cursor = focus.textCursor()
+                cursor.clearSelection()
+                focus.setTextCursor(cursor)
+            if isinstance(focus, (W.QLineEdit, W.QPlainTextEdit, W.QTextEdit,
+                                  W.QComboBox, W.QAbstractSpinBox, W.QAbstractButton)):
+                focus.clearFocus()
         return super().eventFilter(watched, event)
+
+    @staticmethod
+    def is_blank_surface(widget):
+        if isinstance(widget, W.QLabel):
+            return widget.textInteractionFlags() == C.Qt.NoTextInteraction
+        return (type(widget) in (Studio, W.QWidget, W.QFrame)
+                and not isinstance(widget.parentWidget(), W.QAbstractScrollArea))
 
     def reset_order(self):
         self.table.sortItems(-1, C.Qt.AscendingOrder)
@@ -2795,6 +2978,7 @@ class Studio(W.QMainWindow):
             self.clear_export()
 
     def open_catalog(self):
+        self.cancel_value_check(announce=False)
         path = self.open_catalog_path()
         if path:
             try:
@@ -2816,6 +3000,7 @@ class Studio(W.QMainWindow):
                 self.report(str(error))
 
     def save_catalog(self):
+        self.cancel_value_check(announce=False)
         if not self.opened_catalog or not self.save_catalog_button.isEnabled():
             return
         path, original = self.opened_catalog
@@ -2942,6 +3127,7 @@ class Studio(W.QMainWindow):
     def prepare_export(self, checked=False, mode_override=None):
         if self.job or self.pick_armed or self.live:
             return
+        self.cancel_value_check(announce=False)
         if mode_override:
             self.mode.setCurrentIndex(self.mode.findData(mode_override))
         records = self.export_records(self.mode.currentData())
@@ -3042,6 +3228,8 @@ class Studio(W.QMainWindow):
         self.controls()
 
     def closeEvent(self, event):
+        self.cancel_value_check(announce=False)
+        W.QApplication.instance().removeEventFilter(self)
         self.highlight.hide()
         self.pick_timer.stop()
         self.live_timer.stop()

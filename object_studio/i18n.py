@@ -1,6 +1,20 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Kontrol": "Check",
+    "Kontrol edilecek alan": "Property to check",
+    "Beklenen değer": "Expected value",
+    "İşaret veya seçim durumu": "Checked or selected state",
+    "İptal Et": "Cancel",
+    "Enter uygular. Shift+Enter yeni satır ekler.": "Enter submits. Shift+Enter inserts a new line.",
+    "{} · Beklenen değer bekleniyor…": "{} · Waiting for the expected value…",
+    "{} · Beklenen değer eşleşti": "{} · Expected value matched",
+    "Beklenen değer süre dolmadan gözlenmedi.": "The expected value was not observed before the timeout.",
+    "Durum için True veya False girin.": "Enter True or False for the state.",
+    "Birden fazla seçenek için JSON metin listesi girin.": "Enter a JSON list of strings for multiple selections.",
+    "Bekleme süresi": "Timeout",
+    "Geçerli bir sayı girin.": "Enter a valid number.",
+    "Kontrol iptal edildi.": "Check cancelled.",
     "Katalog adını değiştir…": "Rename in catalog…",
     "Pencere veya sekme adını ve bağlı otomatik Python adlarını güncelleyin.": "Rename the window or tab and update the related generated Python names.",
     "Pencere · ({}, {}) · {} × {}": "Window · ({}, {}) · {} × {}",

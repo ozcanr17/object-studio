@@ -217,6 +217,48 @@ def record_actions(record, with_tab_navigation=False):
 
 
 def wait_for_applied(session, title, record, expected, timeout, cancelled):
+    return wait_for_property(session, title, record, "applied_value", expected, timeout, cancelled,
+                             require_confirmed=True)
+
+
+def check_fields(record):
+    props = record["properties"]
+    candidates = ("value", "selected", "selection", "display_text", "foreground", "background", "border",
+                  "validation_state")
+    fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
+    if props.get("apply_confirmation") and record["role"] == "textbox":
+        fields.append("applied_value")
+    return fields
+
+
+def prepare_expected(record, field, text):
+    """Use the observed property type to interpret the expected value."""
+    observed_value = record["properties"].get(field, {}).get("value")
+    if field == "selection":
+        if len(observed_value) > 1 and text.startswith("["):
+            try:
+                values = json.loads(text)
+            except ValueError:
+                values = None
+            if isinstance(values, list) and all(isinstance(value, str) for value in values):
+                return values
+            raise ValueError("Birden fazla seçenek için JSON metin listesi girin.")
+        return [text] if text else []
+    if isinstance(observed_value, bool):
+        normalized = text.strip().casefold().replace("ı", "i")
+        if normalized in ("true", "evet", "on"):
+            return True
+        if normalized in ("false", "hayir", "off"):
+            return False
+        raise ValueError("Durum için True veya False girin.")
+    if isinstance(observed_value, (int, float)):
+        if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)", text.strip()):
+            raise ValueError("Geçerli bir sayı girin.")
+        return float(text) if "." in text else int(text)
+    return text
+
+
+def wait_for_property(session, title, record, field, expected, timeout, cancelled, *, require_confirmed=False):
     deadline = time.monotonic() + timeout
     class VerificationScan:
         def is_set(self):
@@ -234,18 +276,24 @@ def wait_for_applied(session, title, record, expected, timeout, cancelled):
                 break
             raise
         candidates = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
-        if len(candidates) != 1:
+        if len(candidates) > 1 or (require_confirmed and not candidates):
             raise RuntimeError("Bileşen seçicisi bu örnekte tekil olarak doğrulanamadı.")
-        props = candidates[0]["properties"]
-        evidence = props.get("applied_value", {})
-        state = props.get("apply_confirmation", {})
-        if (state.get("status") == evidence.get("status") == "supported"
-                and state["value"] == "confirmed" and evidence["value"] == expected and not verification.is_set()):
-            return snapshot
+        if candidates:
+            props = candidates[0]["properties"]
+            evidence = props.get(field, {})
+            state = props.get("apply_confirmation", {})
+            confirmed = state.get("status") == "supported" and state.get("value") == "confirmed"
+            actual = evidence.get("value")
+            same_type = isinstance(actual, bool) == isinstance(expected, bool)
+            if (evidence.get("status") == "supported" and same_type and actual == expected
+                    and (confirmed or not require_confirmed) and not verification.is_set()):
+                return snapshot
         verification.wait(0.20)
     if cancelled.is_set():
         raise InterruptedError("Capture canceled.")
-    raise TimeoutError("Beklenen değerin uygulandığı verilen sürede doğrulanamadı.")
+    message = ("Beklenen değerin uygulandığı verilen sürede doğrulanamadı." if require_confirmed
+               else "Beklenen değer süre dolmadan gözlenmedi.")
+    raise TimeoutError(message)
 
 
 def perform_action(session, record, action, value, cancelled, snapshot=None):

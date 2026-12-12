@@ -6,7 +6,7 @@ import unittest
 
 from object_studio.catalog import (Catalog, describe_colors, display_role, key, observed, property_value,
                                    option_names, review_records, suggest_missing_names)
-from object_studio.capture import apply_awt_data, normalize
+from object_studio.capture import apply_awt_data, normalize, prepare_expected
 from object_studio.colors import color_family
 from object_studio.export import Preview, python_literal
 from object_studio.export_fields import CORE_FIELDS, field_inventory
@@ -410,6 +410,31 @@ class ObjectExportTests(unittest.TestCase):
         scope.rename_scope("qt", "Settings Window", "Advanced › Profiles", "Presets")
         self.assertEqual(scope.records[0]["alias"], "qt_settings_window_advanced_tab_presets")
         self.assertEqual(key(scope.records[0]), key(tab))
+
+    def test_window_prefix_and_type_first_aliases(self):
+        cases = (("window", "", "Settings Window · Qt", "qt_settings_window", "settings_window_qt"),
+                 ("slider", "Appearance", "Preview scale", "qt_settings_window_appearance_slider_preview_scale",
+                  "qt_settings_window_appearance_preview_scale_slider"),
+                 ("date", "Appearance", "Delivery Date", "qt_settings_window_appearance_date_delivery_date",
+                  "qt_settings_window_appearance_delivery_date_date"),
+                 ("canvas", "Graphics", "Geometry canvas", "qt_settings_window_graphics_canvas_geometry_canvas",
+                  "qt_settings_window_graphics_geometry_canvas_canvas"))
+        for role, tab, label, expected, old in cases:
+            item = observed(dict(window="Settings Window", tab=tab, role=role, label=label), "qt", "test")
+            self.assertEqual(item["alias"], expected)
+            catalog, _ = Catalog([dict(item, alias=old)]).merge([item], "qt", "Settings Window")
+            self.assertEqual(catalog.records[0]["alias"], expected)
+
+    def test_expected_value_uses_observed_type(self):
+        item = sample()
+        item["properties"]["value"] = property_value(12, "supported")
+        item["properties"]["selected"] = property_value(True, "supported")
+        item["properties"]["selection"] = property_value(["One"], "supported")
+        self.assertEqual(prepare_expected(item, "value", "12.5"), 12.5)
+        self.assertIs(prepare_expected(item, "selected", "Hayır"), False)
+        self.assertEqual(prepare_expected(item, "selection", "Two"), ["Two"])
+        with self.assertRaises(ValueError):
+            prepare_expected(item, "value", "unavailable")
 
     def test_semantic_identifier_can_name_generic_field_without_using_an_observed_value(self):
         field = observed(dict(window="Settings Window", tab="General", label="Field", role="textbox",

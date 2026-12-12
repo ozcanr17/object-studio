@@ -42,6 +42,13 @@ Kaynak değişikliğinden sonra `python -m unittest discover -s tests -q` çalı
 
 ## Kalan doğrulama ve geliştirme
 
+### Değer kontrolü ve düzenleme
+
+- **Kontrol** seçilen okunabilir alanı beklenen değerle karşılaştırır. Süre varsayılan olarak 2 saniyedir. Destekleyen örnekte son uygulanan değer ayrıca seçilebilir. Bekleme iş parçacığında çalışır ve kayıt seçimini engellemez. İptal veya yeni bileşen işlemi eski kontrolün sonucunu bastırır. Qt UI Automation’da bir sağlayıcı sorgusunun tamamlanma süresi ortama bağlıdır.
+- Başlık logosunun görünüm boyutu 26 pikselden 23 piksele indi. Girdi alanları Enter ile gönderilir. Shift+Enter satır ekler. Pasif alana tıklamak metin seçimini ve düzenleyici odağını temizler. Geçici geri bildirimler 5 saniye görünür ve hata ayrıntıları İşlem Geçmişi’nde kalır.
+- Pencere adı artık otomatik alt adların ortak ön ekidir. Kaydırıcı, tarih seçici ve çizim alanı türü etiketten önce alır. Eski otomatik adlar yeniden taramada güncellenir. [Ad örnekleri](objects_format.md)
+- Windows’ta Qt ve JavaFX kısa masaüstü testleri geçti. WSL’de JavaFX ile beklerken başka kayıt seçme, eşleşme, iptal, zaman aşımı ve girdi kısayolları çalıştı. WSL’de varsayılan Qt zamanlayıcısının uyarıyı 5 saniyeden uzun tutabildiği görüldü. Geçici uyarı ve durum mesajları hassas zamanlayıcı kullanır. Python 3.6, 3.11 ve WSL’de 33 birim test geçti. [Windows](../.evidence/value-check-windows.log) · [WSL](../.evidence/value-check-linux.log)
+
 ### Pencere bilgileri ve doğrulama görünümleri
 
 - Pencere başlığı, son konumu ve boyutu canlı gözlemden gelir. Uygulama kimliği ve yerel çalışma dizini, Object Studio’nun başlattığı sentetik oturuma aittir. Sürüm, örnek tarafından bildirildiğinde saklanır. Pencere ve sekme görünen adları ayrıntı panelinden değiştirilebilir. Yeniden adlandırma alt kayıtların otomatik Python adlarını günceller ve teknik seçicilerini korur.

@@ -59,7 +59,8 @@ def suggestion(window, tab, panel, role, label):
     if not label.strip():
         return ""
     token = {"radio": "radio_button", "toggle": "switch_button", "tabitem": "tab"}.get(role, role)
-    name = (token, label) if role in ("combobox", "comboboxlist", "list", "table", "label", "tabitem") else (label, token)
+    type_first = ("combobox", "comboboxlist", "list", "table", "label", "tabitem", "slider", "date", "canvas")
+    name = (token, label) if role in type_first else (label, token)
     value = snake_case(" ".join(filter(None, (window, tab, panel) + name)))
     if not valid_alias(value):
         value = "component_" + value
@@ -156,12 +157,9 @@ def display_tab(record):
 
 
 def default_alias(record):
+    window = record["fixture"] + " " + scope_title(record)
     if record["role"] == "window":
-        title = record["label"]
-        if "window" in record.get("scope_names", {}):
-            suffix = title.partition(" · ")[2]
-            title = " ".join(filter(None, (scope_title(record), suffix)))
-        name = snake_case(title)
+        name = snake_case(window)
         return name if valid_alias(name) else "window_" + name
     label = record.get("display_label") if not record["label"].strip() else None
     label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
@@ -177,7 +175,7 @@ def default_alias(record):
     tab = display_tab(record)
     if record["role"] == "tabitem" and tab:
         tab, _, label = tab.rpartition(" › ")
-    return suggestion(record["fixture"] + " " + scope_title(record), tab,
+    return suggestion(window, tab,
                       record["panel"], display_role(record), label)
 
 
@@ -187,7 +185,10 @@ def generated_aliases(record):
     label = naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
     prefix = " ".join((record["fixture"], scope_title(record), display_tab(record), record["panel"]))
     result = {default_alias(record)}
-    if label and role in ("combobox", "list", "table", "label", "radio", "toggle"):
+    if role == "window":
+        for title in (record["label"], scope_title(record) + " " + record["fixture"]):
+            result.add(snake_case(title))
+    if label and role in ("combobox", "list", "table", "label", "radio", "toggle", "slider", "date", "canvas"):
         result.add(snake_case(" ".join((prefix, label, role))))
         if role == "combobox":
             result.add(snake_case(" ".join((prefix, role, label))))
@@ -321,7 +322,7 @@ class Catalog:
         proposed = []
         for record in affected:
             updated = dict(record, scope_names=names)
-            if record["alias"] == default_alias(record):
+            if record["alias"] in generated_aliases(record):
                 updated["alias"] = default_alias(updated)
             proposed.append((record, updated))
         previous_keys = {id(record) for record in affected}

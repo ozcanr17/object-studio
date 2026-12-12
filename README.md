@@ -29,7 +29,7 @@ Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama
 
 ## Bir değişikliği doğrulayın
 
-Örnekte **Name** alanını değiştirin, ardından **Apply** düğmesine basın. **Name → Uygulamayı Doğrula** ile 1–120 saniye seçin. Araç, örneğin uyguladığı değeri gösterir veya eşleşme zamanında görülmezse zaman aşımını bildirir.
+Bir bileşende **Kontrol**’e basın. Okunacak alanı, beklenen değeri ve bekleme süresini seçin. Varsayılan süre 2 saniyedir. **Doğrulanan son değer** alanı örneğin Apply ile uyguladığı değeri kontrol eder. Beklerken hedef örnekte değişiklik yapabilir veya Inspector’da kayıtlar arasında gezinebilirsiniz. **İptal Et** veya başka bir bileşen işlemi beklemeyi durdurur.
 
 **İşlem Geçmişi → Karşılaştırma** sekmesinde **Referans Al** ile mevcut kataloğu dondurun veya **Referans Aç…** ile daha önce dışa aktardığınız kataloğu açın. Örnekteki işlemi yapıp yeni durumu tekrar okuyun, ardından **Karşılaştır**’a basın. Önceki ve sonraki değerleri bir sonuç satırından inceleyebilir, kanıtı JSON olarak kopyalayabilirsiniz. Karşılaştırma tüm katalog üzerinde çalışır. Son katalogda bulunmayan bir kayıt keşif kapsamı değiştiğinde de görülebilir.
 

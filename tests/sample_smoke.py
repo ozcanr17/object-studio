@@ -9,6 +9,7 @@ from time import monotonic, sleep
 from unittest.mock import patch
 
 from PyQt5 import QtCore as C, QtWidgets as W
+from PyQt5.QtTest import QTest
 
 from object_studio import capture
 from object_studio.catalog import display_role, option_names
@@ -47,6 +48,65 @@ def check(studio, kind, evidence):
 
     def act(record, action, value=""):
         return capture.perform_action(session, record, action, value, cancelled)
+
+    if kind == "javafx":
+        studio.run_scan(title)
+        wait_for(lambda: studio.job is None)
+        name = get("Name", "textbox")
+        studio.select_key(capture.key(name))
+        studio.action_text.setPlainText("Submitted from Inspector")
+        QTest.keyClick(studio.action_text, C.Qt.Key_Return)
+        wait_for(lambda: studio.job is None)
+        assert value(get("Name", "textbox")) == "Submitted from Inspector"
+        studio.action_text.moveCursor(studio.action_text.textCursor().End)
+        QTest.keyClick(studio.action_text, C.Qt.Key_Return, C.Qt.ShiftModifier)
+        assert studio.job is None and studio.action_text.toPlainText().endswith("\n")
+        assert studio.action_text.blockCount() == 2
+        W.QApplication.setActiveWindow(studio)
+        studio.action_text.setFocus()
+        studio.action_text.selectAll()
+        QTest.mouseClick(studio.breadcrumb, C.Qt.LeftButton)
+        assert not studio.action_text.textCursor().hasSelection() and not studio.action_text.hasFocus()
+        assert capture.key(studio.active_record) == capture.key(name)
+
+        def fill_dialog():
+            dialog = W.QApplication.activeModalWidget()
+            picker = dialog.findChild(W.QSpinBox)
+            assert picker.value() == 2
+            picker.setValue(8)
+            editor = dialog.findChild(W.QPlainTextEdit)
+            editor.setPlainText("Changed in the sample")
+            QTest.keyClick(editor, C.Qt.Key_Return)
+
+        C.QTimer.singleShot(0, fill_dialog)
+        studio.action_tools["check_value"].click()
+        assert studio.value_check is not None and studio.job is None and studio.cancel_check_button.isVisible()
+        if evidence:
+            W.QApplication.processEvents()
+            studio.grab().save(str(evidence / "javafx-value-check.png"))
+        checkbox = get("Enabled", "checkbox")
+        studio.select_key(capture.key(checkbox))
+        assert studio.value_check and studio.action_tools["read"].isEnabled()
+        act(name, "text", "Changed in the sample")
+        wait_for(lambda: studio.value_check is None)
+        assert studio.action_feedback.text().endswith("eşleşti") and studio.active_record["role"] == "checkbox"
+        studio.start_value_check(checkbox, "selected", False, 2)
+        act(checkbox, "uncheck")
+        wait_for(lambda: studio.value_check is None)
+        assert studio.action_feedback.text().endswith("eşleşti")
+        studio.start_value_check(name, "value", "Never", 15)
+        studio.cancel_check_button.click()
+        assert studio.value_check is None and not studio.cancel_check_button.isVisible()
+        studio.start_value_check(name, "value", "Never", 15)
+        studio.action_tools["read"].click()
+        assert studio.value_check is None
+        wait_for(lambda: studio.job is None)
+        studio.start_value_check(name, "value", "Never", 1)
+        wait_for(lambda: studio.value_check is None)
+        assert studio.action_feedback.property("warning") and studio.feedback_timer.remainingTime() <= 5000
+        assert studio.statusBar().currentMessage() and "gözlenmedi" in studio.action_feedback.text()
+        wait_for(lambda: studio.action_feedback_row.isHidden() and not studio.statusBar().currentMessage())
+        print("PASS javafx: expected value dialog, non-blocking check, cancel, timeout and edit shortcuts", flush=True)
 
     def fixture_image(name):
         if evidence and sys.platform == "win32":
@@ -89,6 +149,9 @@ def check(studio, kind, evidence):
     snapshot = act(target, "verify", "5")
     verified, = [row for row, _, _ in snapshot[0] if row["alias"] == target["alias"]]
     assert value(verified, "applied_value") == "Updated synthetic name"
+    studio.start_value_check(verified, "applied_value", "Updated synthetic name", 2)
+    wait_for(lambda: studio.value_check is None)
+    assert studio.action_feedback.text().endswith("eşleşti")
     check_box = get("Enabled", "checkbox")
     act(check_box, "uncheck")
     assert value(get("Enabled", "checkbox"), "selected") is False
@@ -221,7 +284,7 @@ def check(studio, kind, evidence):
     studio.run_scan(title)
     wait_for(lambda: studio.job is None)
     window, = [row for row in studio.catalog.records if row["fixture"] == kind and row["role"] == "window"]
-    assert window["alias"] == "settings_window_" + kind
+    assert window["alias"] == kind + "_settings_window"
     assert value(window, "window_title") == title and value(window, "window_width") > 300
     assert value(window, "window_height") > 140 and value(window, "app_version") == "1.0.0"
     assert value(window, "application_id").startswith("object_studio.")
@@ -231,7 +294,7 @@ def check(studio, kind, evidence):
     with patch.object(studio, "prompt_text", return_value=("Inventory Lab", True)):
         studio.rename_scope_button.click()
     updated, = [row for row in studio.catalog.records if capture.key(row) == capture.key(window)]
-    assert updated["alias"] == "inventory_lab_" + kind
+    assert updated["alias"] == kind + "_inventory_lab"
     tab, = [row for row in studio.catalog.records
             if row["fixture"] == kind and row["role"] == "tabitem" and row["tab"] == "Validation"]
     studio.select_key(capture.key(tab))

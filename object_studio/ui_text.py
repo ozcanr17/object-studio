@@ -388,8 +388,13 @@ bir metin girip <b>Metni Uygula</b>’ya basın. <b>Oku</b> ile kutunun güncel 
 bileşen başlığının altında görün. <b>Apply</b> düğmesini seçip <b>Tıkla</b>’yı kullanın,
 sonra <b>Status</b> alanını okuyun. <b>Applied:</b> ile başlayan sonuç örneğin
 değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değiştirir, örnekteki
-<b>Apply</b> düğmesi ise ayarı onaylar. Ardından <b>Name → Uygulamayı Doğrula</b> ile
-bekleme süresini girin. Uygulanan değer eşleşmezse zaman aşımı bildirilir.</p>
+<b>Apply</b> düğmesi ise ayarı onaylar. Beklediğiniz bir sonucu sınamak için bileşeni
+seçip <b>Kontrol</b>’e basın. Okunacak alanı ve beklenen değeri yazın. Süre varsayılan
+olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</b> alanını
+seçin. Kontrol sürerken hedef örnekte değişiklik yapabilir veya Inspector’da başka
+bir bileşeni inceleyebilirsiniz. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
+<p>Girdi alanında <b>Enter</b> değişikliği uygular. <b>Shift+Enter</b> yeni satır ekler.
+Geçici uyarılar beş saniye sonra kaybolur. Ayrıntılar <b>İşlem Geçmişi</b>’nde kalır.</p>
 <p>Sağ üstteki komutlar seçili bileşene göre değişir. Örneğin metin kutusunda <b>Sil</b>,
 onay kutusunda <b>İşaretle</b> ve <b>Kaldır</b>, listede <b>Seç</b> kullanılabilir.
 Bilinen sekme kapalıysa Inspector gereken sekmeyi açıp bileşeni tekrar doğrular.
@@ -487,10 +492,13 @@ could not be verified. <b>Unsupported</b> means the provider does not expose the
 <p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
 <b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
 and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
-and includes your text. Use <b>Name → Verify applied value</b> and choose a timeout
-to confirm that the new value was committed. If a known tab is closed, Inspector opens it
-and verifies the component again before acting.
+and includes your text. Use <b>Check</b> on a component and enter the property, expected
+value and timeout. The default timeout is two seconds. Choose <b>Last confirmed value</b>
+to check what the sample committed. While the check runs, you can edit the sample or
+browse other components. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
+<p>Press <b>Enter</b> to submit an edit and <b>Shift+Enter</b> to insert a line break.
+Temporary warnings clear after five seconds. The Activity tab keeps the details.</p>
 <h3>5. Inspect options and table cells</h3>
 <p>Search captured values in <b>Options</b>. To change the sample's selection, use the
 <b>Select</b> action and <b>Apply Selection</b>. The menu shows up to ten rows. Scroll or use
@@ -559,7 +567,7 @@ def naming_guide():
         intro = ("<h3>Window details and Python names</h3>"
                  "<p>Select a window at the top of the tree to see its title, last position, size and sample identity. "
                  "Rename a window or tab from its details to update its scope and generated names. Custom aliases are preserved.</p>"
-                 "<p>Component names combine the sample, window, tab, group and label. An associated label or a stable identifier "
+                 "<p>The window's Python name is the prefix for every generated name in that window. Tab, group and label add scope. An associated label or a stable identifier "
                  "can supply the name. Current values and snapshot coordinates stay separate.</p>"
                  "<p>In Validation, enter a value from 10 to 100. Red marks invalid input, green a valid draft and "
                  "the normal theme color a value accepted by Apply.</p>")
@@ -568,7 +576,7 @@ def naming_guide():
                  "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu ve örnek kimliğini görün. "
                  "Pencere veya sekmeyi ayrıntılardan yeniden adlandırınca kapsam ve otomatik adlar güncellenir. "
                  "El ile verilen özel Python adları korunur.</p>"
-                 "<p>Bileşen adı örneği, pencereyi, sekmeyi, grubu ve etiketi kullanır. İlişkili etiket veya "
+                 "<p>Pencerenin Python adı, o penceredeki tüm otomatik adların başına gelir. Sekme, grup ve etiket kapsamı tamamlar. İlişkili etiket veya "
                  "sağlayıcının sabit kimliği de adlandırmaya yardımcı olur. Güncel değer ve anlık koordinatlar ayrı kalır.</p>"
                  "<p>Validation alanına 10 ile 100 arasında bir değer girin. Kırmızı geçersiz girdiyi, "
                  "yeşil geçerli taslağı ve normal tema rengi Apply ile kabul edilen değeri gösterir.</p>")
