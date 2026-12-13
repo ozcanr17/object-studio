@@ -1,5 +1,31 @@
 # SikuliX ile sentetik nesne testleri
 
+## Çalışma anında işlem desteği ve kontrol
+
+`Fixture` aynı arayüzü CPython 2.7 ve SikuliX Jython’a sunar. Inspector kapalıyken başlatılan Python 3 süreç, yerel sağlayıcıyı veya açıkça seçilen laboratuvar kanalını kullanır. Katalogdaki nesne değişkenlerini hedef olarak verin.
+
+| İş | Python API |
+|---|---|
+| Güncel işlem listesi, doğrulanabilir alanlar, kaynak ve tanıma dayanağı | `session.capabilities(target)` |
+| Özellik, konum ve hücre okuma | `get`, `component_region`, `cell` |
+| Metin değişikliği ve betik içinde metin taşıma | `set_text`, `clear`, `copy`, `paste` |
+| Onay kutusu, radyo ve switch için istenen durum | `set_checked(target, True)` veya `set(target, True)` |
+| Seçim ve ağaç | `select`, `expand`, `collapse` |
+| Sayı ve tarih | `set_value`, `increment`, `decrement` |
+| Düğme veya sekme | `click`, `activate_tab`, yönetilen oturumda `switch` |
+
+Aynı Boolean durumu tekrar ayarlamak ikinci kez tıklamaz. Seçili radyoyu kapatmak için grubun diğer üyesini seçin. Kopyalama metni betiğe döndürür. Katalog dışındaki işlemler ve özellikler için destek sağlayıcıya göre değişir. Okuma ve yazma öncesinde güncel hedef tekilliği yeniden kontrol edilir.
+
+```python
+target = objects.qt_settings_window_general_name_textbox
+session.paste(target, u"Demo")
+session.assert_all(target, {"value": u"Demo", "enabled": True}, seconds=3)
+```
+
+`assert_all` bütün beklenen değerleri aynı tarama turunda karşılaştırır. Örneğin tablo satırını `{"table_row": {"ID": "3", "Quantity": "15"}, "rows": 40}` ile kontrol edin. Sütunlar görünür ve tekil olmalıdır. `tolerances={"value": 0.1}` sayısal mutlak tolerans ekler. `applied_value` kontrolü onay durumunu da bekler. Eşleşme hatasında beklenen ve görülen değerler, okunamayan alanda alan adı bildirilir. `expect_all` aynı sonucu bir sözlük olarak döndürür. `timeout` hedefi bulma süresi, `seconds` doğrulama süresidir.
+
+`examples/automation_contract.sikuli` Qt ve JavaFX akışını örnekler. SikuliX’te arşivin `Object-Studio` dizinini çalışma dizini yapın veya `OBJECT_STUDIO_CHECKOUT` ile belirtin. JavaFX laboratuvarını Preloader ile başlatmak için `Fixture(root, "javafx", preloader=True)` kullanın.
+
 ## Katalogdaki Python adlarıyla çalışma
 
 **Dışa Aktar → Nesne kataloğu** içinde tüm kataloğu **Temel alanlar** veya **Tüm alanlar** ile kaydedin. **Test taslakları → Katalogdan test modülü** ekranında kapsam dışı nesne sayısını kontrol edin. Tekil bir adı ve tekil bir seçicisi olan her kayıt için bir fonksiyon üretilir. Kaydedilen `object_studio_catalog_checks.py` ile nesne dosyasını birlikte güncel tutun. Tek bir türün taslağında uygun tek nesne otomatik seçilir. Birden fazla aday varsa istediğiniz adı seçin.

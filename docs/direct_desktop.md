@@ -68,6 +68,12 @@ Java denemelerinde Temurin 11.0.33.1 ve JavaFX denemelerinde OpenJFX 11.0.2 kull
 
 ## Nesne işlemleri ve hata geri bildirimi
 
+### Standart JavaFX ve CentOS
+
+CentOS 8 X11 üzerinde Temurin 11.0.33.1 / JavaFX 11.0.2 ve Temurin 25.0.5.1 / JavaFX 25.0.2 kombinasyonlarında standart envanter laboratuvarının pencere düğümü görüldü. Her kombinasyonda Java ATK Wrapper ile ve onsuz 12’şer AT-SPI gözlemi yapıldı. Dört koşulda da pencerenin alt nesne sayısı sıfırdı. GTK’nin sunduğu pencere bilgisinden JavaFX sahne ağacı elde edilemedi. JavaFX 25 için GTK sürüm gereksinimi ve erişilebilirlik kapsamı ayrı konulardır. [OpenJFX 25 sürüm notları](https://github.com/openjdk/jfx/blob/master/doc-files/release-notes-25.md) · [Oracle JavaFX 25.0.2 erişilebilirlik raporu](https://www.oracle.com/sa/corporate/accessibility/templates/t2-18894.html)
+
+Projeye ait Preloader, laboratuvar JVM’sinin başlangıcında yüklenir ve sahneye JavaFX’in `Window.getWindows()` API’si üzerinden ulaşır. İki sürümde aynı laboratuvar JAR’ı ile kullanıldı. JAR’ın özeti testten önce ve sonra eşleşti. AT-SPI kapalıyken canlı tarama, tıklayarak seçim, iç sekmeler, liste ve tablo, ağaç seçimi ve Apply doğrulaması geçti. JavaFX örneğini bu modda `bash open-javafx.sh --preloader` ile başlatın. Önceden açılmış standart bir JavaFX penceresi için Linux’ta bu mod kullanılabilir hâle gelmez. AccessibleFxLab ayrı bir erişilebilirlik uyarlamasıdır. [JavaFX Window API](https://openjfx.io/javadoc/25/javafx.graphics/javafx/stage/Window.html) · [Başlatma ayrıntıları](offline_setup.md#inspector-ile-javafx-preloader)
+
 - **Windows UI Automation** sağlayıcının yayımladığı Value, RangeValue, Toggle, Invoke ve Selection örüntülerine göre işlemleri açar. Standart JavaFX, `IsOffscreen` bilgisini yayımlamadığında bu alan belirsiz kalır. İşleme izin vermek için nesnenin güncel sınırı aynı doğrulanmış pencerenin içinde olmalıdır.
 - **Windows Java Access Bridge** düzenlenebilir Swing metin alanlarına yazabilir ve köprünün bildirdiği tıklama işlemini çağırabilir. AWT’nin standart metin bağlamı bu yazma yolunu sunmadığı için AWT yazma düğmesi gösterilmez.
 - **Linux AT-SPI** EditableText, doğrulanmış Action, Value ve Selection arayüzlerine göre çalışır. Açılır listenin aranan öğesi yalnızca doğrulanmış ve tekil bir alt nesne olarak yayımlanıyorsa seçilir.

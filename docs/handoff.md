@@ -1,14 +1,14 @@
 # Object Studio devir notu
 
-Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
+Güncel durum 14 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
 
-## 0.1.2 geliştirme durumu
+## 0.1.2
 
-Son yayımlanan sürüm v0.1.1. Bu değişiklikler kaynak ağacında. [Kullanım kılavuzu](user_guide.md) ve F1 sayfası raporu açıklar.
+[Kullanım kılavuzu](user_guide.md) ve F1 sayfası tarama raporunu açıklar. [SikuliX rehberi](sikulix_automation.md) ve `examples/automation_contract.sikuli` güncel test API’sini örnekler. `capabilities` desteklenen işlemleri ve tanıma dayanağını döndürür. `assert_all` aynı tarama turunda birden fazla koşulu sınar. Boolean durum ataması tekrarlanabilir.
 
 - `capture.py` tekilliği hem pencere hem sekme yolu ve panel kapsamında ölçer. `catalog.py` bağlı etiketleri, çelişmeyen yerleşim ipuçlarını ve anlamlı teknik kimlikleri değerlendirir. Geçici JavaFX numaraları, PID ve konum adlandırma dayanağı olamaz. Özel Python adı korunur.
 - `recognition.py` güveni kaynak kanıtından hesaplar. Kullanıcının ad vermesi seçiciyi tekil hâle getirmez. `ui.py` son gözlemleri raporlar, aynı turdaki çakışmaları korur ve belirsiz satırdan gezinmeyi engeller. Rapor bellektedir. Filtreler örtüşebilir. Güven düzeyi işlem yetkisi sağlamaz.
-- Windows Python 3.11 ve CentOS 8.0.1905 X11 Python 3.6.8 üzerinde `python -m unittest discover -s tests -q` ile 77 testin tümü geçti. Windows’ta İngilizce görünüm, ad önerisi ve belirsiz satırdan geçişin engellenmesi ayrıca denendi.
+- Windows Python 3.11 ve CentOS 8.0.1905 X11 Python 3.6.8 üzerinde `python -m unittest discover -s tests -q` ile 79 test geçti. Windows’ta İngilizce görünüm, ad önerisi ve belirsiz satırdan geçişin engellenmesi ayrıca denendi. SikuliX 2.0.5 ile Qt ve JavaFX senaryoları iki platformda da geçti. Linux JavaFX senaryosu Preloader üzerinden çalıştı.
 - [Masaüstü testi](direct_desktop.md) iki platformda dört hedefin her birinde iki canlı okuma turu, filtre sayısı, rapordan özelliklere dönüş ve Tıklayarak Seç ile geçti. Aşağıdaki sayılar pencereyi içerir. Süreler iki turun toplam okuma süresidir, kullanıcı bekleme süresini içermez.
 
 | Laboratuvar | Windows kayıt / süre | CentOS kayıt / süre |
@@ -18,7 +18,7 @@ Son yayımlanan sürüm v0.1.1. Bu değişiklikler kaynak ağacında. [Kullanım
 | AWT | 7 / 0,187 sn | 7 / 0,051 sn |
 | JavaFX | 26 / 1,734 sn | 10 / 0,051 sn |
 
-Yerel görüntüler `.evidence/reports012/{windows,centos}/` altında. CentOS JavaFX testi erişilebilirlik destekli AccessibleFxLab ile geçti. Standart JavaFX’in önceki yalnız pencere sonucu geçerliliğini koruyor. Windows JavaFX’te iki düşük güvenli kayıt ve bir temel veri desteği eksiği raporlandı. Aynı metni taşıyan etiket ve denetimi salt ad benzerliğiyle birleştirmeyin. Sonraki adım [karşılaştırma tablosuyla](inspector_comparison.md) JavaFX etiket ilişkilerini ve Linux liste kapsamını değerlendirmek. [Yerel model rehberi](offline_ai_handoff.md) ve [inceleme becerisi](../.agents/skills/fixture-review/SKILL.md) mevcut.
+Yerel görüntüler `.evidence/reports012/{windows,centos}/` altında. Tablodaki CentOS JavaFX testi AccessibleFxLab ile yapıldı. Standart JavaFX, Java 11 ve 25 ile Java ATK Wrapper açık ve kapalıyken AT-SPI üzerinden yalnızca pencereyi yayımladı. Aynı örnek JAR’ı başlangıçta Preloader yüklenerek iki sürümde de tarandı ve değiştirildi. [Deney ve kaynaklar](direct_desktop.md#standart-javafx-ve-centos) bölümüne bakın. Windows JavaFX’te iki düşük güvenli kayıt ve bir temel veri desteği eksiği raporlandı. Aynı metni taşıyan etiket ve denetimi salt ad benzerliğiyle birleştirmeyin. [Yerel model rehberi](offline_ai_handoff.md) ve [inceleme becerisi](../.agents/skills/fixture-review/SKILL.md) mevcut.
 
 ## Amaç ve kapsam
 
