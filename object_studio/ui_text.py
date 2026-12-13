@@ -411,6 +411,11 @@ HELP = """
 <p>Solda bulduğunuz nesneler, sağda seçili nesnenin ayrıntıları yer alır. Katalog,
 bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini saklar.</p>
 
+<p><b>İlk kullanım</b> · Object Studio ile laboratuvarı ayrı ayrı açın. Paketteki
+<tt>open-qt.bat</tt> veya <tt>bash open-qt.sh</tt> komutuyla bir pencere açabilirsiniz.
+Bir alanı seçin, sağda değerini okuyun ve kaydı kataloğa aktarın.
+Bir otomasyon yazıyorsanız <a href="#drafts">fonksiyon taslaklarına</a> veya
+<a href="#example">örnek çağrıya</a> geçin.</p>
 <h3>1. İlk nesnenizi bulun</h3>
 <p>İnceleyeceğiniz laboratuvar penceresini görünür bırakın. <b>Tıklayarak Seç</b> (Ctrl+1)
 ile başlayıp bir nesneye tıklayın. Yeni bir nesne kataloğa eklenir, kayıtlı bir nesne
@@ -459,14 +464,6 @@ olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</
 seçin. Kontrol sürerken hedefte değişiklik yapabilir veya Inspector’da başka
 bir nesneyi inceleyebilirsiniz. Sonuç, eşleşen değeri veya süre dolduğunda beklenen
 ve son okunan değerleri gösterir. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
-<p><b>Dışa Aktar → Test taslakları</b> sekmesinden tarama yapmadan da bir tür seçebilirsiniz.
-Katalog açıksa açılır listeden değişkeni seçin. <b>Kodu kopyala</b> veya
-<b>Dışa Aktar</b> ile ekrandaki bloğu alın. Bütün tipleri tek Python dosyasına
-yazmak için <b>Tüm taslaklar</b> satırını seçin. İşlem örnekleri için
-<code>docs/sikulix_automation.md</code> dosyasına bakın.</p>
-<p><b>Kontrol → Test kodu</b> aynı koşulu Python veya SikuliX için hazırlar.
-Mevcut testinizdeki <code>session</code> bloğuna ekleyin veya <b>Tam betik</b> seçin.
-Tam betik yeni bir laboratuvar penceresi açar. Kod önizlemesi kontrolü çalıştırmaz.</p>
 <p>Girdi alanında <b>Enter</b> değişikliği uygular. <b>Shift+Enter</b> yeni satır ekler.
 Geçici uyarılar beş saniye sonra kaybolur. Ayrıntılar <b>İşlem Geçmişi</b>’nde kalır.</p>
 <p>Sağ üstteki komutlar seçili nesneye göre değişir. Örneğin metin kutusunda <b>Sil</b>,
@@ -517,6 +514,72 @@ katalog hazırlar. Tam liste seçenekleri ve ham sağlayıcı alanları için <b
 önceden kaydedilmiş bir kataloğu <b>Referans Aç…</b> ile seçin. Hedefte değişiklik yapıp
 yeni durumu tarayın. <b>Karşılaştır</b>’a basınca önceki ve sonraki değerleri görebilirsiniz.
 </p>
+<h3><a name="drafts"></a>8. Fonksiyon taslağı hazırlayın</h3>
+<p><b>Dışa Aktar → Test taslakları</b> bölümünde soldan ne üretmek istediğinizi seçin.
+Sağda oluşan Python kodunu inceleyin. Taslak bir fonksiyon tanımıdır. Dosyayı açmak veya
+içe aktarmak hedefte işlem başlatmaz. Test betiğiniz fonksiyonu çağırdığında çalışır.</p>
+<p><b>Tek tür</b> · Örneğin soldan <tt>textbox</tt> seçin. Üstteki listede
+<b>Genel taslak</b> seçiliyse <tt>check_textbox</tt> fonksiyonuna ikinci argüman olarak
+tek bir nesne verirsiniz. Bu taslağı tarama yapmadan da hazırlayabilirsiniz.
+Bir katalog değişkeni seçerseniz fonksiyon nesneyi kendisi bulur ve ikinci argüman
+olarak katalog modülünü bekler. Tek uygun kayıt otomatik seçilebilir. Kopyalamadan önce
+ilk satırda <tt>target</tt> mı, <tt>objects</tt> mi yazdığını kontrol edin.</p>
+<p><b>Tüm taslaklar</b> · Her nesne türü için bir fonksiyonu
+<tt>object_studio_templates.py</tt> dosyasında toplar. Türlerde yaptığınız değişken
+seçimleri korunur. Bağlanmamış türler genel kalır.</p>
+<p><b>Katalogdan test modülü</b> · Her uygun nesne için Python adını kullanan
+bir kontrol üretir. Örneğin adı <tt>isim</tt> olan kayıt <tt>check_isim</tt>
+fonksiyonunu oluşturur. Aynı türden beş farklı alanı ayrı ayrı kontrol etmek için
+bu yolu kullanın. Hazır ve kapsam dışı sayılarını inceleyin. Geçersiz veya yinelenen
+adı düzeltin, seçicinin tek bir nesneye karşılık geldiğini doğrulayın.</p>
+<p><b>Kodu kopyala</b> ekrandaki bloğu panoya alır. <b>Dışa Aktar…</b> seçtiğiniz
+klasöre yeni bir dosya yazar. Aynı adlı dosya varsa başka bir klasör seçin.
+Katalog adlarını değiştirdiğinizde hem nesne dosyasını hem bağlı fonksiyonları yenileyin.</p>
+<h3><a name="example"></a>9. İlk fonksiyonu çağırın</h3>
+<p>Paket kökünü, <tt>examples</tt> ve <tt>examples/playground_objects_lib.sikuli</tt>
+klasörlerini betiğinizin Python arama yoluna ekleyin. Oturumu
+<tt>from object_studio.fixture_client import Fixture</tt> ve
+<tt>with Fixture(paket_koku, "qt") as session:</tt> ile açın. Aşağıdaki satırları açık bir Qt
+laboratuvar oturumunda, <tt>with Fixture(...) as session:</tt> bloğunun içinde kullanın.
+İlk çağrı metni yazar ve okur. İkinci çağrı yalnızca beklenen değeri kontrol eder.</p>
+<pre>import playground_objects_lib as objects
+from object_studio_templates import check_textbox
+
+field = objects.qt_settings_window_general_name_textbox
+check_textbox(session, field, u"Demo", text=u"Demo", seconds=5)
+check_textbox(session, field, u"Demo")</pre>
+<p><tt>session</tt> açık oturumdur. <tt>field</tt> dışa aktarılan tek nesnedir.
+<tt>u"Demo"</tt> beklenen metin, <tt>text</tt> yazılacak metin ve
+<tt>seconds</tt> eşleşme için en uzun bekleme süresidir. Varsayılan süre 2 saniyedir.
+<tt>clear=True</tt> önce alanı temizler. Yalnızca silmeyi sınarken beklenen değer olarak
+<tt>u""</tt> verin. Katalogdaki eski değer değişmez. Güncel değeri <tt>session.get(field)</tt> ile okuyun.</p>
+<p>Paketin <tt>examples/object_studio_catalog_checks.py</tt> dosyası
+<b>Katalogdan test modülü</b> çıktısının çalışan bir örneğidir. Aynı alanı sınamak için yukarıdaki
+<tt>objects</tt> içe aktarımını ve açık oturumu kullanın. Bu kez modülün tamamını geçirin.</p>
+<pre>from object_studio_catalog_checks import check_qt_settings_window_general_name_textbox
+
+check_qt_settings_window_general_name_textbox(session, objects, u"Demo")</pre>
+<p><b>Hangi değeri vermeliyim?</b><br>
+<b>Onay kutusu</b> · <tt>True</tt> işaretli, <tt>False</tt> işaretsiz demektir.
+Durumu değiştirmek için <tt>change=True</tt> ekleyin.<br>
+<b>Liste ve açılır liste</b> · Beklenen seçim <tt>[u"Books"]</tt> gibi bir listedir.
+Seçim yoksa <tt>[]</tt> kullanın. Seçmek için <tt>choose=u"Books"</tt> verin.
+Kaydırılabilir listede seçenek metni tam ve tekil olmalıdır.<br>
+<b>Tablo</b> · <tt>expected_row={"ID": "3", "Quantity": "15"}</tt> iki hücreyi
+aynı satırda arar. Başlıkları ve değerleri kendi tablonuzdan alın.<br>
+<b>Ağaç</b> · Aynı adlı düğümleri ayırmak için seçeneklerdeki tam dal yolunu kullanın.<br>
+<b>Kaydırıcı ve sayı alanı</b> · <tt>new_value</tt> yeni değeri ayarlar.
+Sayı alanında tek adım için bunun yerine <tt>step="increment"</tt> veya
+<tt>step="decrement"</tt> kullanın.</p>
+<p><b>Tek bir koşulu hemen denemek için</b> nesneye dönüp <b>Kontrol → Test kodu</b>
+yolunu izleyin. Mevcut oturum için üretilen kodu açık oturum bloğuna ekleyin.
+<b>Tam betik</b> çalıştırıldığında yeni bir laboratuvar oturumu açar.
+Kurulum ve çağrı örnekleri <tt>docs/sikulix_automation.md</tt> içindedir.</p>
+<p><b>Bir şey çalışmadığında</b> önce fonksiyonun ilk satırındaki parametreleri okuyun.
+Modül bulunamıyorsa dosyanın bulunduğu klasörü, değişken bulunamıyorsa katalogdaki Python adını
+kontrol edin. Yalnızca bölge döndüren taslaklar konum ve boyutu verir. Değer okuma
+ve değiştirme desteğini ilgili nesnenin işlem düğmelerinden kontrol edin.</p>
+
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
 <p><b>Oku</b> geçerli durumu tekrar alır. Sağ üstte yalnız kullanılabilen işlemler görünür.
 Erişilebilirlik verisi, uygulamanın paylaştığı model ve ekran ölçümü farklı kaynaklardır.
@@ -535,6 +598,10 @@ HELP_EN = """
 <p>The left panel lists the objects you have found. The right panel shows the selected
 object's data, available actions and locator. Change the interface language from the
 gear icon in the title bar.</p>
+<p><b>First run</b> · Open Object Studio and the lab separately. Use the packaged
+<tt>open-qt.bat</tt> or <tt>bash open-qt.sh</tt> to open a lab window.
+Pick a field, read its details and export the catalog. For automation, jump to
+<a href="#drafts">function templates</a> or the <a href="#example">example call</a>.</p>
 <h3>1. Find your first object</h3>
 <p>Keep the lab window visible. Choose <b>Pick Element</b> (Ctrl+1), then click an object.
 New objects enter the catalog. Existing records are selected. Press Esc to cancel.</p>
@@ -571,13 +638,6 @@ to check what the application committed. While the check runs, you can edit the 
 browse other objects. The result shows the matching value or, at timeout, the expected
 and last read values. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
-<p>Open <b>Export → Test templates</b> and pick a type even before a scan. With a catalog open,
-choose a variable in the dropdown. Copy or export the displayed block.
-Select <b>All templates</b> for a single Python file covering all types.
-For examples, see <code>docs/sikulix_automation.md</code>.</p>
-<p><b>Check → Test code</b> previews the same condition for Python or SikuliX.
-Paste it into your existing <code>session</code> block or choose <b>Full script</b>
-to start a new lab window when run. Previewing does not run the check.</p>
 <p>Press <b>Enter</b> to submit an edit and <b>Shift+Enter</b> to insert a line break.
 Temporary warnings clear after five seconds. The Activity tab keeps the details.</p>
 <h3>5. Inspect options and table cells</h3>
@@ -612,6 +672,69 @@ status and observed colors in a compact catalog. Use <b>All fields</b> for compl
 <p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
 saved catalog with <b>Open Reference…</b>. Change the application, capture its new state and
 click <b>Compare</b> to review the previous and current values.</p>
+<h3><a name="drafts"></a>8. Prepare a function template</h3>
+<p>Open <b>Export → Test templates</b> and choose an output on the left. The generated
+Python code appears on the right. Opening or importing the file loads its function
+definitions. Your test calls the functions when it is ready to interact with the lab.</p>
+<p><b>One type</b> · Select <tt>textbox</tt>, for example. The <b>Generic template</b>
+takes a single object as the second argument to <tt>check_textbox</tt>. You can generate it
+before scanning. If you bind a catalog variable, the function takes the catalog module
+and resolves that variable internally. A sole eligible object may be selected automatically.
+Check whether the signature says <tt>target</tt> or <tt>objects</tt> before copying.</p>
+<p><b>All templates</b> · Saves one function per type in <tt>object_studio_templates.py</tt>.
+It keeps your bindings for individual types. Types without a binding use generic functions.</p>
+<p><b>Test module from catalog</b> · Generates one function per eligible object.
+An object named <tt>name_field</tt> gets a <tt>check_name_field</tt> function. Use this option
+when you need separate tests for several objects of the same type. Review the count of
+excluded objects. Give each object a valid, unique Python name and verify its locator
+matches a single object.</p>
+<p><b>Copy code</b> copies the displayed block. <b>Export…</b> creates a new file
+in a folder you choose. Choose another folder if a file with the same name exists.
+After renaming objects, export the catalog and regenerate functions that refer to it.</p>
+<h3><a name="example"></a>9. Call your first function</h3>
+<p>Add the package root, <tt>examples</tt> and <tt>examples/playground_objects_lib.sikuli</tt>
+to your script’s Python search path. Open a session with
+<tt>from object_studio.fixture_client import Fixture</tt> and
+<tt>with Fixture(package_root, "qt") as session:</tt>. Paste these lines into an open Qt lab session,
+inside the <tt>with Fixture(...) as session:</tt> block. The first call writes and checks
+the text. The second call checks the value again.</p>
+<pre>import playground_objects_lib as objects
+from object_studio_templates import check_textbox
+
+field = objects.qt_settings_window_general_name_textbox
+check_textbox(session, field, u"Demo", text=u"Demo", seconds=5)
+check_textbox(session, field, u"Demo")</pre>
+<p><tt>session</tt> is the open session. <tt>field</tt> is a single exported object.
+<tt>u"Demo"</tt> is the expected text, <tt>text</tt> supplies the new text and
+<tt>seconds</tt> is the maximum wait for a match. The default is 2 seconds.
+Use <tt>clear=True</tt> to clear the field first. To check clearing alone, pass
+<tt>u""</tt> as the expected value. The catalog retains its original snapshot.
+Use <tt>session.get(field)</tt> to read the current value.</p>
+<p>The packaged <tt>examples/object_studio_catalog_checks.py</tt> is an example of
+<b>Test module from catalog</b>. To check the same field, keep the
+<tt>objects</tt> import and open session above. Pass the whole catalog module this time.</p>
+<pre>from object_studio_catalog_checks import check_qt_settings_window_general_name_textbox
+
+check_qt_settings_window_general_name_textbox(session, objects, u"Demo")</pre>
+<p><b>What should I pass?</b><br>
+<b>Checkbox</b> · Use <tt>True</tt> for checked or <tt>False</tt> for unchecked.
+Add <tt>change=True</tt> to set the state.<br>
+<b>List and combo box</b> · Pass the expected selection as a list like <tt>[u"Books"]</tt>.
+Use <tt>[]</tt> for no selection or <tt>choose=u"Books"</tt> to select an item.
+A scrollable combo box needs the exact, unique option text.<br>
+<b>Table</b> · <tt>expected_row={"ID": "3", "Quantity": "15"}</tt> looks for both values
+in the same row. Use your table's actual column names and values.<br>
+<b>Tree</b> · Use the full path from the options to distinguish nodes with identical names.<br>
+<b>Slider and spin box</b> · Pass <tt>new_value</tt> to set a value. For a single spin box step,
+use <tt>step="increment"</tt> or <tt>step="decrement"</tt>.</p>
+<p><b>To try one condition first</b>, return to the object and open <b>Check → Test code</b>.
+Paste the current-session code into an open session. <b>Full script</b> opens a new lab
+session when run. See <tt>docs/sikulix_automation.md</tt> for setup and call examples.</p>
+<p><b>If a call fails</b>, check its signature first. For a missing module, check the
+folder on the Python search path. For a missing variable, check the name in the catalog.
+Region templates report position and size. Use the object's action buttons to check
+whether the provider exposes reading or editing.</p>
+
 <h3>How reads and changes work</h3>
 <p><b>Read</b> refreshes the observation. Available operations appear at the top right.
 Accessibility, application models and screen measurements are distinct sources.
