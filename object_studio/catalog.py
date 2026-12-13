@@ -12,6 +12,8 @@ from .colors import color_family
 
 SCHEMA = 1
 COLORS = ("foreground", "background", "border")
+PROVIDER_ID_FIELDS = ("AutomationElementIdentifiers.AutomationIdProperty", "AutomationId", "accessible_id")
+NAMING_SCOPE = ("fixture", "window", "tab", "panel")
 FIXTURE_TABS = {
     "qt": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
     "swing": ("General", "Appearance", "Lists", "Validation", "Advanced", "Graphics"),
@@ -69,12 +71,57 @@ def suggestion(window, tab, panel, role, label):
 
 
 def generic_label(label):
-    return bool(re.fullmatch(r"(field|input|edit|control|alan|girdi)\s*\d*", label.strip(), re.IGNORECASE))
+    return bool(re.fullmatch(r"(text[ _-]?(field|box)|field|input|edit|control|alan|girdi)[ _-]*\d*",
+                             label.strip(), re.IGNORECASE))
 
 
-def naming_label(label, properties, fixture_key=""):
-    caption = properties.get("caption", {}).get("value")
-    return caption or (fixture_key if not label.strip() or generic_label(label) else label) or label
+def meaningful_name(value):
+    return isinstance(value, str) and bool(re.search(r"[^\W\d_]", value)) and not generic_label(value)
+
+
+def provider_name(value):
+    if not meaningful_name(value):
+        return False
+    return (bool(re.fullmatch(r"[^\W\d][\w.-]*", value)) and bool(snake_case(value))
+            and not re.fullmatch(r"[0-9a-f-]{8,}|(?:hwnd|pid|runtime[_-]?id)[_.-]?\d+(?:[_.-]\d+)*",
+                                 value, re.IGNORECASE))
+
+
+def unique_candidate(candidate):
+    count = candidate.get("matches_in_scope_snapshot", candidate.get("matches_in_window_snapshot"))
+    return type(count) is int and count == 1
+
+
+def naming_label(record):
+    label = record["label"]
+    display_label = record.get("display_label", "")
+    if not label.strip() and display_label.strip():
+        return display_label
+
+    candidates = record.get("identity_candidates", [])
+    if not isinstance(candidates, list):
+        candidates = []
+    candidates = [candidate for candidate in candidates if isinstance(candidate, dict)]
+    caption_property = record["properties"].get("caption", {})
+    caption = caption_property.get("value") if caption_property.get("status") == "supported" else None
+    scoped_captions = [candidate for candidate in candidates if candidate.get("field") == "scoped_caption"]
+    caption_scope = {field: record[field] for field in ("tab", "panel", "role")}
+    caption_scope["caption"] = caption
+    if meaningful_name(caption) and (not scoped_captions or any(
+            unique_candidate(candidate) and candidate.get("value") == caption_scope for candidate in scoped_captions)):
+        return caption
+    if label.strip() and not generic_label(label):
+        return label
+
+    fixture_key = record["locator"].get("fixture_key")
+    keyed = [candidate for candidate in candidates if candidate.get("field") == "fixture_key"]
+    if provider_name(fixture_key) and (not keyed or any(
+            unique_candidate(candidate) and candidate.get("value") == fixture_key for candidate in keyed)):
+        return fixture_key
+    provider_ids = {candidate["value"] for candidate in candidates
+                    if candidate.get("field") in PROVIDER_ID_FIELDS and unique_candidate(candidate)
+                    and provider_name(candidate.get("value"))}
+    return next(iter(provider_ids)) if len(provider_ids) == 1 else ""
 
 
 def unit_target(record):
@@ -172,21 +219,14 @@ def display_tab(record):
 
 
 def default_alias(record):
+    return contextual_alias(record, naming_label(record))
+
+
+def contextual_alias(record, label):
     window = record["fixture"] + " " + scope_title(record)
     if record["role"] == "window":
         name = snake_case(window)
         return name if valid_alias(name) else "window_" + name
-    label = record.get("display_label") if not record["label"].strip() else None
-    label = label or naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
-    if not label.strip() or generic_label(label):
-        native = record.get("observation", {}).get("provider_properties", {})
-        for field in ("AutomationElementIdentifiers.AutomationIdProperty", "accessible_id"):
-            identity = native.get(field, {})
-            value = identity.get("value")
-            if (identity.get("status") == "supported" and isinstance(value, str)
-                    and re.search(r"[A-Za-z]", value) and not generic_label(value)):
-                label = value
-                break
     tab = display_tab(record)
     if record["role"] == "tabitem" and tab:
         tab, _, label = tab.rpartition(" › ")
@@ -198,11 +238,26 @@ def default_alias(record):
 
 
 def generated_aliases(record):
-    """Recognize the automatic names written before control type tokens were updated."""
+    """Recognize current and previously generated names when reapplying scope or capture."""
     role = record["role"]
-    label = naming_label(record["label"], record["properties"], record["locator"].get("fixture_key", ""))
+    label = naming_label(record)
     prefix = " ".join((record["fixture"], scope_title(record), display_tab(record), record["panel"]))
-    result = {default_alias(record)}
+    result = {contextual_alias(record, label)}
+    raw = record["label"]
+    if not raw.strip() or generic_label(raw):
+        native = record.get("observation", {}).get("provider_properties", {})
+        legacy = record["properties"].get("caption", {}).get("value") or record["locator"].get("fixture_key") or raw
+        if not isinstance(legacy, str):
+            legacy = raw
+        if not legacy.strip() or generic_label(legacy):
+            for field in (PROVIDER_ID_FIELDS[0], "accessible_id"):
+                identity = native.get(field, {})
+                value = identity.get("value")
+                if (identity.get("status") == "supported" and isinstance(value, str)
+                        and re.search(r"[A-Za-z]", value) and not generic_label(value)):
+                    legacy = value
+                    break
+        result.add(contextual_alias(record, legacy))
     if role == "window":
         for title in (record["label"], scope_title(record) + " " + record["fixture"]):
             result.add(snake_case(title))
@@ -217,25 +272,18 @@ def generated_aliases(record):
 
 
 def suggest_missing_names(record, records, role_name):
-    label = record.get("display_label") or naming_label(record["label"], record["properties"]).strip()
+    label = naming_label(record).strip()
     if not label:
-        candidates = [record["properties"].get("caption", {}).get("value"), record["locator"].get("fixture_key")]
-        candidates.extend(candidate.get("value") for candidate in record.get("identity_candidates", [])
-                          if candidate.get("matches_in_window_snapshot") == 1
-                          and candidate.get("field") in ("AutomationId", "accessible_id",
-                                                         "AutomationElementIdentifiers.AutomationIdProperty"))
-        candidates.extend(reversed(record["locator"].get("ancestor_names", [])))
         known = {record["window"], record["panel"]}
         known.update(record["tab"].split(" › "))
-        candidates.extend(ancestor.get("label") for ancestor in reversed(record.get("observation", {}).get("ancestors", []))
-                          if ancestor.get("role", "").lower() in ("group", "grouping", "panel", "pane", "section")
-                          and ancestor.get("label") not in known)
-        label = next((value for value in candidates if isinstance(value, str)
-                      and re.search(r"[^\W\d_]", value) and not generic_label(value)), "")
+        ancestors = reversed(record.get("observation", {}).get("ancestors", []))
+        label = next((ancestor["label"] for ancestor in ancestors if isinstance(ancestor, dict)
+                      and ancestor.get("role", "").lower() in ("group", "grouping", "panel", "pane", "section")
+                      and meaningful_name(ancestor.get("label")) and ancestor["label"] not in known), "")
         if not label:
             used_labels = {(other.get("display_label") or other["label"]).casefold() for other in records
                            if other is not record and all(other[field] == record[field]
-                           for field in ("fixture", "window", "tab", "panel"))}
+                           for field in NAMING_SCOPE)}
             label = role_name
             index = 2
             while label.casefold() in used_labels:
@@ -243,11 +291,7 @@ def suggest_missing_names(record, records, role_name):
                 index += 1
     alias = record["alias"]
     if not valid_alias(alias):
-        if record["role"] in ("window", "tabitem") or unit_target(record):
-            stem = default_alias(record)
-        else:
-            stem = suggestion(record["fixture"] + " " + scope_title(record), display_tab(record),
-                              record["panel"], display_role(record), label)
+        stem = contextual_alias(record, label)
         alias = stem
         taken = {other["alias"] for other in records}
         index = 2

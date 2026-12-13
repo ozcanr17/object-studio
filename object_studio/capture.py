@@ -14,7 +14,8 @@ import tempfile
 import time
 import uuid
 
-from .catalog import FIXTURE_TABS, generic_label, is_qt_tab_scroll, key, observed, property_value
+from .catalog import (FIXTURE_TABS, NAMING_SCOPE, PROVIDER_ID_FIELDS, default_alias, generic_label,
+                      is_qt_tab_scroll, key, observed, property_value)
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -800,7 +801,6 @@ def pair_labels(raw, observations, source, fixture):
 
 
 def identity_candidates(records):
-    provider_keys = {"AutomationElementIdentifiers.AutomationIdProperty", "AutomationId", "accessible_id"}
     options = []
     for record in records:
         locator = record["locator"]
@@ -808,22 +808,29 @@ def identity_candidates(records):
                                                                        "ancestor_names")}}
         if locator.get("fixture_key"):
             candidates["fixture_key"] = locator["fixture_key"]
-        caption = record["properties"].get("caption", {}).get("value")
-        if caption:
+        observed_caption = record["properties"].get("caption", {})
+        caption = observed_caption.get("value")
+        if observed_caption.get("status") == "supported" and isinstance(caption, str) and caption.strip():
             candidates["scoped_caption"] = {"tab": record["tab"], "panel": record["panel"],
                                               "role": record["role"], "caption": caption}
-        native = record["observation"]["provider_properties"]
-        for field in sorted(provider_keys & native.keys()):
-            value = native[field].get("value")
-            if native[field].get("status") == "supported" and isinstance(value, str) and value.strip():
+        native = record["observation"].get("provider_properties", {})
+        for field in PROVIDER_ID_FIELDS:
+            prop = native.get(field, {})
+            value = prop.get("value")
+            if prop.get("status") == "supported" and isinstance(value, str) and value.strip():
                 candidates[field] = value
-        options.append(candidates)
-    counts = Counter((field, json.dumps(value, sort_keys=True)) for candidates in options
-                     for field, value in candidates.items())
-    for record, candidates in zip(records, options):
+        options.append([(field, value, json.dumps(value, sort_keys=True))
+                        for field, value in sorted(candidates.items())])
+    scopes = [tuple(record[field] for field in NAMING_SCOPE) for record in records]
+    counts = Counter((field, encoded) for candidates in options for field, _, encoded in candidates)
+    scope_counts = Counter((scope, field, encoded) for scope, candidates in zip(scopes, options)
+                           for field, _, encoded in candidates)
+    for record, scope, candidates in zip(records, scopes, options):
         record["identity_candidates"] = [
-            {"field": field, "value": value, "matches_in_window_snapshot":
-             counts[field, json.dumps(value, sort_keys=True)]} for field, value in sorted(candidates.items())]
+            {"field": field, "value": value, "matches_in_window_snapshot": counts[field, encoded],
+             "matches_in_scope_snapshot": scope_counts[scope, field, encoded]}
+            for field, value, encoded in candidates]
+        record["alias"] = default_alias(record)
 
 
 def collection_bounds(raw, index):
@@ -1317,6 +1324,7 @@ def scan_javafx_model(session, title, cancelled):
             coverage.add(parts[0])
             coverage.add(row["tab"])
         results.append((record, control_bounds, len(parts)))
+    identity_candidates([record for record, _, _ in results])
     results.insert(0, (fixture_window_record(session, title, provider, bounds, version), bounds, 0))
     return results, coverage, bounds, provider
 
