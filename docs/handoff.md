@@ -6,6 +6,83 @@ Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan iki Linux laboratuvarı sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
+## çevrimdışı ortamde mevcut Inspector ile test
+
+İlk hedef, **önceden açılmış standart JavaFX laboratuvarını** mevcut Inspector’ın tıklayarak ne kadar okuyabildiğini görmek. Karşılaştırmayı deponun sentetik envanter ekranında baştan sona tamamlayın.
+
+### Gitmeden önce
+
+- Linux x64 arşivini ve SHA-256 dosyasını alın. Arşivin içinde hazır Java 11, JavaFX 11, örnek JAR, bu devir notu ve karşılaştırma tablosu var. Arşivi açmak için en az yaklaşık 571 MiB ve çıktı dosyaları için ek alan ayırın. Java 25’i de sınayacaksanız hedef ortamda izinli Java 25 ve eşleşen **Linux OpenJFX 25 SDK** hazır olsun. [Paketler](offline_packages.md)
+- Mevcut Inspector’ın uygulama içi yardımını veya araç sahibinin verdiği kullanım belgesini erişilebilir tutun. Özellikle **açık pencereyi seçme**, **nesne özelliklerini görme** ve **dışa aktarma** komutlarını bulun. Eldeki belgede tarif edilen başlangıç gereksinimlerini not edin.
+
+### 1. Oturumu ve kayıt klasörünü hazırlayın
+
+Arşivi çıkarın. Linux grafik masaüstündeki terminalde **Object-Studio** dizinine geçin. Araçları laboratuvarla aynı kullanıcı ve grafik oturumunda çalıştırın. Hedef bir masaüstü hesabıyla açılıyorsa o hesabı kullanın. Root oturumu kullanılacaksa laboratuvar ve Inspector için aynı yetkili oturumu seçin. [Linux oturum rehberi](linux_sessions.md)
+
+```bash
+SONUC="$PWD/inspector-sonuc-java11"
+mkdir -p "$SONUC"
+cp docs/inspector_comparison.csv "$SONUC/karsilastirma.csv"
+bash setup-linux.sh --check > "$SONUC/kurulum-kontrol.txt" 2>&1
+```
+
+`kurulum-kontrol.txt` içinde Python/PyQt, PyAT-SPI ve grafik oturumu durumuna bakın. AT-SPI devreye girmediyse Object Studio’nun AT-SPI sonucunu **oturum engeli** olarak kaydedin. Mevcut Inspector çalışabiliyorsa onun ölçümünü yine yapın. Java 25 için ayrı `inspector-sonuc-java25` klasörü kullanın.
+
+### 2. JavaFX hedefini bağımsız açın
+
+İlk koşumda paket içindeki Java 11’i kullanın. `JAVA_BIN` ve `FX_LIB` değerlerini Java 25 koşumunda laboratuvar için hazırlanmış Java 25 çalıştırılabilir dosyasına ve OpenJFX 25 `lib` dizinine yönlendirin. Terminali açık bırakın.
+
+```bash
+JAVA_BIN="$PWD/.runtime/java/bin/java"
+FX_LIB="$PWD/.runtime/javafx/lib"
+LAB_JAR="$PWD/.runtime/javafx/playground.jar"
+"$JAVA_BIN" -version
+sha256sum "$LAB_JAR"
+env -u OBJECT_STUDIO_FIXTURE_DATA -u OBJECT_STUDIO_FIXTURE_ACTION \
+    -u OBJECT_STUDIO_INVENTORY_SESSION \
+    "$JAVA_BIN" --module-path "$FX_LIB" --add-modules javafx.controls \
+    -cp "$LAB_JAR" FxPlayground
+```
+
+Başlık **Settings Window · JavaFX** ve ilk sekme **General** olmalı. Bu komut standart JAR’ı açar. Karşılaştırmanın bu adımında Preloader oturumu kapalı kalsın. Araç bir yardımcıyla yeniden başlatma istiyorsa bu isteği kaydedin. Ayrı bir koşumu ancak araç sahibinin belgelenmiş laboratuvar akışı varsa planlayın. İlk koşumu **açık pencereyi okuma doğrulanmadı** diye işaretleyin.
+
+### 3. İki Inspector ile aynı alanları inceleyin
+
+Mevcut Inspector’ı **hedef açıldıktan sonra** başlatın. Açık pencereyi veya öğeyi seçme özelliğiyle sentetik pencereye tıklayın. Hangi menü veya eylemi kullandığınızı yazın. İlk okumayı aşağıdaki sırada yapın. Her satıra `okundu`, `bulunamadı`, `engellendi` veya `denenmedi` durumunu ve gözlenen değeri yazın.
+
+| Kontrol | Kaydedilecek gözlem |
+| --- | --- |
+| General → Name | Başlangıçta `Sample`. Tür, etiket, değer, varsa seçici ve pencerenin altında görünen nesne sayısı. Sayıya pencerenin kendisi dahil mi, belirtin. |
+| General → Enabled | Başlangıçta işaretli. Onay kutusunun ayrı bir nesne olarak çıkıp çıkmadığını ve işaret durumunun okunup okunmadığını kaydedin. |
+| Advanced → Profiles → Mode ve Advanced → Defaults → Mode | İki alan için ayrı ayrı tam yolu, değeri ve seçiciyi alın. Başlangıç değerleri `Profiles` ve `Defaults`. İlkinde sayfayı açmadan deneyin. Ardından sayfaları açıp tekrar okuyun. Sonuca **sekme açılmadan** veya **sekme açılınca** notu düşülmeli. |
+| Lists → Inventory Option ve Inventory List | Açılır listede ve bağımsız listede 40’ar öğe var. Açılır listeyi açmadan ve açtıktan sonra ne görüldüğünü yazın. Son öğenin okunması görünür bölümün ötesine geçilip geçilmediğini gösterir. |
+| Lists → Inventory Table | 40 satır, 5 sütun. Üçüncü satırdaki `Quantity` değeri `15`. Kaç satırın görüldüğünü ve doğrudan hücre değeri okunup okunmadığını yazın. |
+
+Aynı pencere açıkken başka terminalden `bash start.sh` ile Object Studio’yu açın. **Tıklayarak Seç** veya **Canlı Tarama** ile aynı hedefe tıklayın. Önceki CentOS koşumunda standart JavaFX için yalnız pencere görüldü. Bu testte de alt nesne yoksa sonucu olduğu gibi kaydedin. Pencereyi bile bulamıyorsa hata metnini ayrı not edin. Diğer Inspector hedefi değiştirebiliyorsa ilk deneme boyunca salt okunur kalın. Gerekirse her araç için aynı başlangıç değerleriyle yeniden açın.
+
+Aynı standart komutla laboratuvarı **bir kez yeniden açıp** iki `Mode` kaydını tekrar alın. Varsa seçicinin ne kadarının aynı kaldığını karşılaştırın. PID, ekran koordinatı ve pencere tanıtıcısı gibi oturuma bağlı alanları ayrı düşünün.
+
+### 4. Sonucu doğrulayın
+
+- **İlk başarı ölçütü** mevcut Inspector’ın önceden açık standart laboratuvarda `Name = Sample` ve `Enabled = işaretli` durumunu göstermesi ve aynı adlı iki `Mode` alanının farklı sekme yollarını ayırabilmesi. Alt sekmeleri açmak gerekiyorsa bu koşulu sonuca yazın.
+- **Kısa teyit** için yalnız sentetik pencerede `Name` değerini elle `LAB-42` yapın. Mevcut Inspector’da yenileyip yeni değeri kaydedin. Bu adım okumanın güncelliğini sınar. Araç belgelenmiş yazma sunuyorsa onu ayrı bir satırda sınayın. **Apply** sonrası pencerenin `Status` alanı `Applied: LAB-42` gösterirse sonucu kaydedin.
+- **Nesne bulunamazsa** hata mesajını ve hangi adımda çıktığını saklayın. Oturum sorununu ayırmak için isteğe bağlı olarak `bash start.sh --check-atspi --native-only --fixture qt --json "$SONUC/qt-atspi.json"` çalıştırın. JavaFX AT-SPI kontrolü aynı komutta `--fixture javafx` ile yapılabilir. JavaFX raporundaki `window_only` ve çıkış kodu 1, alt nesne okunmadığının geçerli bir sonucudur. Bu iki komut kendi test pencerelerini açıp kapatır.
+- **İsteğe bağlı referans** olarak standart pencereyi kapatıp ayrı bir koşumda Object Studio Preloader’ını açabilirsiniz. CSV’de başlangıç biçimini `Preloader` olarak tutun. [Preloader başlatma adımları](offline_setup.md#inspector-ile-javafx-preloader)
+
+### 5. Geri getirilecek dosyalar
+
+Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız paylaşımına izin verilmiş **sentetik** sonuçları kurumun onaylı aktarım yoluyla getirin. Çıkışa izin verilmiyorsa sonuçları çevrimdışı ortamda bırakıp aynı notu oradaki geliştiriciye veya AI’ya verin.
+
+| Dosya | İçerik |
+| --- | --- |
+| **`ozet.txt`** | Diğer Inspector’ın adı ve sürümü, Linux sürümü, X11/Wayland, root/normal hesap türü, kullanılan Java ile OpenJFX sürümleri, JAR özeti, hedefi hangi komutla açtığınız, hangi Inspector özelliğiyle seçtiğiniz ve sonuç. Yardımda geçen sağlayıcı veya ek başlangıç gereksinimi varsa belge başlığını da yazın. |
+| **`karsilastirma.csv`** | İki aracın standart koşum sonuçları. Açılan sekmeleri ve başarısız adımları işaretleyin. Şablondaki eski CentOS değerleri referanstır. Kendi ölçümünüzü ayrı kaydedin. |
+| `mevcut-inspector.json`, `.csv` veya `.xml` | Araç izinli veri çıktısı sunuyorsa sentetik dört kaydın ham örneği. Name, Enabled ve iki Mode kaydında görünen alan adlarını koruyun. Dışa aktarım yoksa `ozet.txt` içine alanları elle yazın veya yalnız sentetik sonuç panelini gösteren bir ekran görüntüsü koyun. |
+| `kurulum-kontrol.txt` ve varsa `qt-atspi.json` ile `javafx-atspi.json` | Oturum ve sağlayıcı sorununu ayırmak için. Paylaşmadan önce kullanıcı ve makine adlarını, kurum yollarını ve oturum bilgilerini çıkarın. |
+| Varsa onaylı API veya dışa aktarım notu | Formatın sürümü, alan sözlüğü ve sorgulamanın desteklenip desteklenmediği. Veri örneği ve belge bölümü yeterli. |
+
+**İlk dönüş için** özet, doldurulmuş CSV ve araçtan gelen bir sentetik örnek çıktı yeterli. Nesne ağacı veya seçici bilgisi belgelenmiş bir veri çıktısıyla geliyorsa sonraki adım alanları mevcut katalog sözleşmesine eşlemek. Çıktı yalnız ekran metni ve konumdan oluşuyorsa bunu görsel gözlem olarak kaydedin. Veri kaynağı bilinmiyorsa araç sahibinden yalnız yöntemin adını ve desteklenen veri arayüzünü öğrenin. [Ayrıntılı karşılaştırma rehberi](inspector_comparison.md)
+
 ## Kullanım
 
 - Windows’ta `start.bat`, Linux grafik oturumunda `./start.sh`. Çevrimdışı arşivler hazır çalışma ortamı ve derlenmiş Java örnekleri içerir. [Paketler](offline_packages.md)
