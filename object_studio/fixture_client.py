@@ -33,7 +33,7 @@ class Fixture(object):
         self.environment = os.environ.copy()
         if preloader:
             self.environment["OBJECT_STUDIO_JAVAFX_PRELOADER"] = "1"
-        if self.python_executable == bundled:
+        if self.python_executable == bundled and not self.use_linux_launcher:
             self.environment["PYTHONPATH"] = os.path.join(runtime, "qt")
             self.environment["JAVA_HOME"] = os.path.join(runtime, "java")
             if not windows:
