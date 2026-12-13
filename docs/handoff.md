@@ -124,6 +124,8 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Tekrar ü
 
 CentOS’ta SikuliX 2.0.5 ile 34 genel taslak iki laboratuvarda ayrı ayrı geçti. İlk koşumda dört JavaFX öğesinde çizim zamanlaması sorunu görüldü. Test gerçek konumlar hazır olunca devam ediyor. [Kaynaklar ve tür bazında kapsam](draft_matrix.md). Önce yalnızca genel fonksiyonların içe aktarılması ve tek tablo sınanmıştı. Ek Coverage sekmesi normal kullanımda kapalıdır.
 
+Arşivden gelen `playground_objects_lib` ve `object_studio_catalog_checks` ile katalog modunda da 68 kontrol geçti. Python 3.6.8 ve paket Python 3.11.18 üzerinde ayrı ayrı 57 birim testi çalıştı. Dosya denetimi ilk açılış öncesi ve test sonrasında sonuç verdi. GitHub Windows koşucusu kısa Windows yoluyla katalog kaydında hata gösterdi. Kayıt önizlemesi artık dosya yolunu karşılaştırmadan önce çözümler.
+
 ### Linux dağıtımı ve test kodu
 
 CentOS'ta paket içindeki Python 3.11 ve sistem Python 3.6 ile 51 testin tamamı geçti. Çalıştırma sonrasındaki ikinci dosya denetiminde yorumlayıcının yenilediği dört önbellek dosyası değişiklik olarak göründü. Paketleyici artık çalışma ortamının yeniden üretilen `__pycache__` dizinlerini dağıtımın dışında tutuyor. Her yeni dağıtımda `--verify` komutunu ilk kullanımdan önce ve sonra tekrar çalıştırın.

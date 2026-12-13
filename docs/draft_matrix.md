@@ -41,6 +41,10 @@
 | `document` | PASS · model | PASS · model | Bölge |
 | `progressbar` | PASS · model | PASS · sahne | Bölge |
 
+## Katalog değişkenleriyle doğrulama
+
+Paketin 106 tekil nesne değişkenini ve bunlara karşılık gelen test fonksiyonlarını SikuliX/Jython yükledi. Katalog üzerinden 34 türün Qt ve JavaFX’teki 68 kontrolü geçti. İlk katalog koşumunda Qt menüsünün yerel erişilebilirlik ölçümü iki saniyeyi aştı. VM matrisi altı saniyelik bütçe kullanınca kontrol geçti. Uygulama ve taslakların varsayılan süresi iki saniye olarak kaldı.
+
 ## Tekrar çalıştırma
 
 Arşivin açıldığı Object-Studio dizininde, grafik oturumuyla aynı kullanıcıdan çalıştırın. JAR yolunu mevcut Linux kurulumuna göre değiştirin.
