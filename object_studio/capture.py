@@ -705,6 +705,8 @@ def pair_labels(raw, observations, source, fixture):
             scope = (item["tab"], item["panel"], item["label"])
             fields.setdefault(scope, []).append(item)
     matches = {}
+    linked_fields = Counter()
+    claimed = set()
     for index, caption in observations:
         if caption["role"] != "label" or not caption["label"]:
             continue
@@ -713,15 +715,20 @@ def pair_labels(raw, observations, source, fixture):
         if caption.get("relation_targets"):
             related = [field for signature in caption["relation_targets"] for field in signatures.get(tuple(signature), [])
                        if field["tab"] == caption["tab"]]
-        if related:
-            for field in related:
-                field["properties"]["caption"] = property_value(caption["label"], "supported", source)
+        if related or caption.get("relation_targets"):
+            claimed.add(index)
+            linked_fields.update(id(field) for field in related)
             if len(related) == 1:
                 matches.setdefault(id(related[0]), []).append((index, caption, related[0], "provider_relation"))
+    # Resolve explicit links first. Ambiguous links must not fall back to geometry.
+    for index, caption in observations:
+        if index in claimed or caption["role"] != "label" or not caption["label"]:
             continue
         scope = (caption["tab"], caption["panel"], caption["label"])
         candidates = []
         for field in fields.get(scope, []):
+            if id(field) in linked_fields or field.get("caption_id"):
+                continue
             parent = field["parent"]
             while parent >= 0 and parent != caption["parent"]:
                 parent = raw[parent]["parent"]
@@ -738,14 +745,15 @@ def pair_labels(raw, observations, source, fixture):
             candidates.append(field)
         if len(candidates) == 1:
             matches.setdefault(id(candidates[0]), []).append((index, caption, candidates[0], "same_name_and_layout"))
-    claimed = {index for group in matches.values() for index, _, _, _ in group}
+    claimed.update(index for group in matches.values() for index, _, _, _ in group)
     # A label must be the sole nearby candidate, and the field its sole nearby target.
     nearby = {}
     editable = {}
     labels = Counter((item["tab"], item["panel"], item["role"], item["label"])
                      for _, item in observations if item["role"] != "label")
     for _, field in observations:
-        if (id(field) not in matches and field.get("rect")
+        if (id(field) not in matches and id(field) not in linked_fields and not field.get("caption_id")
+                and field.get("rect") and field["properties"].get("visible", {}).get("value") is True
                 and field["role"] in ("textbox", "spinbox", "date", "combobox", "slider")
                 and (not field["label"].strip() or generic_label(field["label"])
                      or (fixture == "javafx" and field["role"] == "textbox" and
@@ -756,22 +764,27 @@ def pair_labels(raw, observations, source, fixture):
         if index in claimed or caption["role"] != "label" or not caption["label"].strip():
             continue
         cap = caption.get("rect")
-        if not cap:
+        if not cap or caption["properties"].get("visible", {}).get("value") is not True:
             continue
         x, y, width, height = cap
         for field in editable.get(caption["parent"], ()):
-            if field["tab"] != caption["tab"]:
+            if field["tab"] != caption["tab"] or field["panel"] != caption["panel"]:
                 continue
-            fx, fy, _, fh = field["rect"]
-            if -2 <= fx - (x + width) <= 32 and abs((y + height / 2) - (fy + fh / 2)) <= 9:
+            fx, fy, fw, fh = field["rect"]
+            if min(width, height, fw, fh) <= 0:
+                continue
+            left = -2 <= fx - (x + width) <= 32 and abs((y + height / 2) - (fy + fh / 2)) <= 9
+            above = (abs(fx - x) <= 4 and 0 <= fy - (y + height) <= 12 and width <= fw
+                     and (not field["label"].strip() or generic_label(field["label"])))
+            if left or above:
                 nearby.setdefault(index, []).append((index, caption, field, "adjacent_same_container"))
     targets = Counter(id(entry[2]) for group in nearby.values() for entry in group)
     for group in nearby.values():
         if len(group) == 1 and targets[id(group[0][2])] == 1:
             matches[id(group[0][2])] = group
     removed = set()
-    for group in matches.values():
-        if len(group) != 1:
+    for field_id, group in matches.items():
+        if len(group) != 1 or linked_fields[field_id] > 1:
             continue
         index, caption, field, method = group[0]
         field["properties"]["caption"] = property_value(caption["label"], "supported", source)

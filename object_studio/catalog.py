@@ -221,8 +221,9 @@ def suggest_missing_names(record, records, role_name):
     if not label:
         candidates = [record["properties"].get("caption", {}).get("value"), record["locator"].get("fixture_key")]
         candidates.extend(candidate.get("value") for candidate in record.get("identity_candidates", [])
-                          if candidate.get("field") in ("AutomationId", "accessible_id",
-                                                        "AutomationElementIdentifiers.AutomationIdProperty"))
+                          if candidate.get("matches_in_window_snapshot") == 1
+                          and candidate.get("field") in ("AutomationId", "accessible_id",
+                                                         "AutomationElementIdentifiers.AutomationIdProperty"))
         candidates.extend(reversed(record["locator"].get("ancestor_names", [])))
         known = {record["window"], record["panel"]}
         known.update(record["tab"].split(" › "))

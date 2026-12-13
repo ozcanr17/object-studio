@@ -55,6 +55,15 @@ class ObjectExportTests(unittest.TestCase):
         self.assertEqual(review_records([row]), [])
         self.assertEqual(suggest_missing_names(row, [row], "Text field"), (label, alias))
 
+    def test_name_suggestions_skip_shared_provider_ids(self):
+        row = sample()
+        row["identity_candidates"] = [
+            dict(field="AutomationId", value="GenericEditor", matches_in_window_snapshot=2),
+            dict(field="accessible_id", value="ProductName", matches_in_window_snapshot=1)]
+        self.assertEqual(suggest_missing_names(row, [row], "Textbox")[0], "ProductName")
+        row["identity_candidates"].pop()
+        self.assertEqual(suggest_missing_names(row, [row], "Textbox")[0], "Textbox")
+
     def test_save_reopened_catalog_keeps_path_backup_and_manual_code(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -342,6 +351,43 @@ class ObjectExportTests(unittest.TestCase):
         self.assertEqual(len(fields), 2)
         self.assertTrue(all("caption" not in row["properties"] for row in fields))
         self.assertTrue(all(row["identity_candidates"][0]["matches_in_window_snapshot"] == 2 for row in fields))
+
+    def test_visible_caption_above_blank_field_preserves_native_name(self):
+        def node(role, label, rect, visible=True):
+            return dict(parent=0, depth=1, role=role, label=label, rect=rect,
+                        props={"visible": property_value(visible, "supported")})
+
+        def field(*captions):
+            raw = [dict(node("Window", "Settings Window", [0, 0, 500, 300]), parent=-1, depth=0),
+                   node("Edit", "", [100, 30, 180, 20])] + list(captions)
+            rows, _ = normalize(raw, "qt", "Settings Window", "synthetic unit test")
+            return next(row for row, _, _ in rows if row["role"] == "textbox")
+
+        above = node("Text", "Reference", [100, 5, 70, 20])
+        row = field(above)
+        self.assertEqual(row["locator"]["accessible_name"], "")
+        self.assertTrue(row["alias"].endswith("reference_textbox"))
+        self.assertEqual(row["properties"]["caption_method"]["value"], "adjacent_same_container")
+        self.assertNotIn("caption", field(above, node("Text", "Other", [20, 30, 70, 20]))["properties"])
+        self.assertNotIn("caption", field(node("Text", "Hidden", [100, 5, 70, 20], False))["properties"])
+
+    def test_provider_links_outrank_geometry_and_conflicting_links_do_not_name_fields(self):
+        def node(role, label, x, **links):
+            return dict(parent=0, depth=1, role=role, label=label, rect=[x, 10, 70, 20],
+                        props={"visible": property_value(True, "supported")}, **links)
+
+        def field(*captions):
+            raw = [dict(node("Window", "Settings Window", 0), parent=-1, depth=0),
+                   node("Edit", "Field", 100, native_signature=[1]),
+                   node("Text", "Field", 20)] + list(captions)
+            rows, _ = normalize(raw, "qt", "Settings Window", "synthetic unit test")
+            return next(row for row, _, _ in rows if row["role"] == "textbox")
+
+        linked = node("Text", "Reference", 220, relation_targets=[[1]])
+        self.assertEqual(field(linked)["properties"]["caption"]["value"], "Reference")
+        other = node("Text", "Other", 300, relation_targets=[[1]])
+        for captions in ((linked, other), (other, linked)):
+            self.assertNotIn("caption", field(*captions)["properties"])
 
     def test_linux_nested_tab_pages_keep_captions_and_help_in_their_scope(self):
         def node(parent, role, label, hint=""):
