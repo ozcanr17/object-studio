@@ -71,7 +71,9 @@ Grafik oturumundaki bir terminalde proje klasörüne geçin.
 
 Örnekleri aynı grafik oturumunda `bash open-qt.sh` ve `bash open-javafx.sh` ile ayrı terminallerden açın. Dosyanın çalıştırma izni bulunmuyorsa `bash start.sh` Inspector’ı açar. Özel yorumlayıcı için `OBJECT_STUDIO_PYTHON=python3.6 ./start.sh` kullanılabilir. [Linux bağımlılıkları](requirements/offline.md) · [Çevrimdışı geliştirici ve AI devri](docs/offline_ai_handoff.md)
 
-**Hedef pencere** kutusunu açın veya pencere adından bir parça yazıp eşleşmeyi seçin. Uyumlu Java ATK Wrapper bulunan Linux laboratuvarında `bash open-awt.sh` ve `bash open-swing.sh` ile iki ek okuma örneği açılabilir. Dört sentetik arayüzün gerçek AT-SPI gözlemlerini toplamak için `bash start.sh --check-atspi --json .evidence/linux-atspi.json` kullanın. [Köprü kurulumu ve Java sürümü](docs/offline_setup.md#awt-ve-swing-ile-gerçek-at-spi)
+**Hedef pencere** kutusunu açın veya pencere adından bir parça yazıp eşleşmeyi seçin. Linux X11’de açılan pencereler otomatik listelenir. Kayıtlı laboratuvar örneği seçilince tarama kullanılabilir. Diğer pencereler seçilince sağlayıcı durumu gösterilir. JavaFX örneğini `bash open-javafx.sh` ile aynı kullanıcı ve kaynak klasöründen açın. Örnek, kayıt listesi dışında sahne ağacında bulunan standart denetimleri de Canlı Tarama’ya bildirir. [JavaFX ve Linux kurulumu](docs/offline_setup.md#javafx-ve-vmware-paylaşılan-kaynak-klasörü)
+
+Uyumlu Java ATK Wrapper bulunan Linux laboratuvarında `bash open-awt.sh` ve `bash open-swing.sh` ile iki ek okuma örneği açılabilir. Dört sentetik arayüzün gerçek AT-SPI gözlemlerini toplamak için `bash start.sh --check-atspi --json .evidence/linux-atspi.json` kullanın. [Köprü kurulumu ve Java sürümü](docs/offline_setup.md#awt-ve-swing-ile-gerçek-at-spi)
 
 ## Doğrulayın
 

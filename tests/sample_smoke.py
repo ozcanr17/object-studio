@@ -85,6 +85,34 @@ def check(studio, kind, evidence):
         assert "Eşleşen değer · " + matched in studio.action_feedback.text(), studio.action_feedback.text()
 
     if kind == "javafx":
+        studio.toggle_live()
+        wait_for(lambda: any(row["label"] == "Studio Inventory Lab" and row["tab"] == ""
+                             and row["source"] == capture.FX_SCENE_SOURCE for row in studio.catalog.records))
+        capture.open_fixture_tab(session, "Settings Window", "Advanced › Defaults", cancelled)
+        wait_for(lambda: any(row["label"] == "Deployment inventory" and row["tab"] == "Advanced › Defaults"
+                             and row["availability"] == "observed" for row in studio.catalog.records))
+        capture.open_fixture_tab(session, "Settings Window", "Temperature", cancelled)
+
+        def observed_progress(expected):
+            return next((row for row in studio.catalog.records if row["role"] == "progressbar"
+                         and row["tab"] == "Temperature" and row["source"] == capture.FX_SCENE_SOURCE
+                         and row["availability"] == "observed" and value(row) == expected), None)
+
+        wait_for(lambda: observed_progress(0.625))
+        act(get("Simulated temperature", "slider"), "value", "30")
+        gauge = wait_for(lambda: observed_progress(0.75))
+        studio.stop_live()
+        wait_for(lambda: studio.job is None)
+        studio.select_key(capture.key(gauge))
+        assert capture.available_actions(session, gauge) == ("read",)
+        assert "0.75" in studio.summary_text.text() and not studio.reveal_button.isEnabled()
+        studio.action_tools["read"].click()
+        wait_for(lambda: studio.job is None and "0.75" in studio.action_feedback.text())
+        if evidence:
+            W.QApplication.processEvents()
+            studio.grab().save(str(evidence / "javafx-scene-discovery.png"))
+        act(get("Simulated temperature", "slider"), "value", "20")
+        print("PASS javafx: live scene discovery, nested scope, and updated gauge value", flush=True)
         capture.open_fixture_tab(session, "Settings Window", "Temperature", cancelled)
         reading = get("Temperature", "label")
         units = get("Temperature Unit", "combobox")
@@ -358,7 +386,12 @@ def check(studio, kind, evidence):
     wait_for(lambda: studio.job is None and studio.value_check is None and "Eşleşen değer" in studio.action_feedback.text())
     if kind == "javafx":
         root = studio.navigation.topLevelItem(0)
-        assert root.text(1) == "window" and all(root.child(i).text(1) == "tab" for i in range(root.childCount()))
+        children = [root.child(i) for i in range(root.childCount())]
+        assert root.text(1) == "window"
+        assert {item.text(0) for item in children if item.text(1) == "tab"} == {
+            "General", "Lists", "Validation", "Advanced", "Temperature"}
+        assert {item.text(0) for item in children if item.text(1) == "label"} == {
+            "Studio Inventory Lab", "Synthetic catalog  /  Settings"}
         studio.collapse_button.click()
         studio.rebuild()
         assert not studio.navigation.topLevelItem(0).isExpanded()
@@ -561,24 +594,63 @@ def main():
         helper = studio.help_page.findChild(W.QTextBrowser)
         assert helper and "qt_settings_window_advanced_tab_profiles" in helper.toPlainText()
         try:
+            if sys.platform.startswith("linux"):
+                check_unregistered_target(studio)
             for kind in args.kinds or ("qt", "javafx"):
-                check_standalone(studio, kind, args.evidence)
+                check_standalone(studio, kind, args.evidence, temporary)
         finally:
             studio.close()
             app.processEvents()
 
 
-def check_standalone(studio, kind, evidence):
+def check_unregistered_target(studio):
+    assert studio.targets.isEnabled() and studio.session is None
+    W.QApplication.setActiveWindow(studio)
+    editor = studio.targets.lineEdit()
+    editor.setFocus()
+    QTest.keyClicks(editor, "Synthetic")
+    assert editor.text() == "Synthetic"
+    # This independent test window publishes X11 title metadata only.
+    process = subprocess.Popen([sys.executable, "-c", "from PyQt5.QtCore import Qt\n"
+                                "from PyQt5.QtWidgets import QApplication, QWidget\n"
+                                "app = QApplication([]); widget = QWidget()\n"
+                                "widget.setAttribute(Qt.WA_ShowWithoutActivating)\n"
+                                "widget.setWindowFlag(Qt.WindowDoesNotAcceptFocus)\n"
+                                "widget.setWindowTitle('Synthetic window without reader'); widget.show()\n"
+                                "app.exec_()"], stdout=subprocess.DEVNULL)
+    try:
+        def found():
+            return next((index for index in range(1, studio.targets.count())
+                         if studio.targets.itemText(index).startswith("Synthetic window without reader")), None)
+
+        wait_for(found)
+        assert editor.text() == "Synthetic", (editor.text(), editor.hasFocus(), editor.isModified())
+        editor.setText("Synthetic window without reader")
+        QTest.keyClick(editor, C.Qt.Key_Return)
+        assert str(studio.targets.currentData()).startswith("x11:")
+        assert not studio.live_button.isEnabled() and studio.session is None
+        assert "bir okuma sağlayıcısı yok" in studio.statusBar().currentMessage()
+    finally:
+        process.terminate()
+        process.wait(timeout=4)
+    wait_for(lambda: found() is None and studio.targets.currentData() is None)
+    point = studio.targets.mapTo(studio.header, studio.targets.rect().center())
+    assert not studio.header.can_drag_at(point)
+    assert studio.header.can_drag_at(studio.header_brand.geometry().center())
+    print("PASS Linux target list: typing before launch, X11-only warning, disappearance and caption drag boundary", flush=True)
+
+
+def check_standalone(studio, kind, evidence, launcher_temp):
     previous = {target.id for target in registered_targets()}
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    environment = dict(os.environ, TMPDIR=launcher_temp) if sys.platform.startswith("linux") else None
     process = subprocess.Popen([sys.executable, str(capture.ROOT / "main.py"), "--fixture", kind],
-                               cwd=str(capture.ROOT), creationflags=flags)
+                               cwd=str(capture.ROOT), creationflags=flags, env=environment)
     session = None
     try:
         session = wait_for(lambda: next((target for target in registered_targets()
                                          if target.id not in previous and target.kind == kind), None))
-        studio.refresh_targets()
-        target_index = studio.targets.findData(session.id)
+        target_index = wait_for(lambda: studio.targets.findData(session.id) + 1) - 1
         assert target_index >= 0, (kind, session.id)
         studio.targets.setCurrentIndex(target_index)
         assert studio.targets.mapTo(studio, C.QPoint()).x() < studio.live_button.mapTo(studio, C.QPoint()).x()

@@ -3,12 +3,18 @@
 ENGLISH = {
     "Doğrudan erişilebilir alt nesne sayısı": "Direct accessible children",
     "Hedef pencere": "Target window",
-    "Açık hedef yok": "No open target",
+    "Pencere seçilmedi": "No window selected",
+    "Pencere {}": "Window {}",
+    "Listeyi açın veya pencere adını yazın.": "Open the list or type a window name.",
+    "Tarama desteklenmiyor": "Capture unavailable",
+    "Yalnızca pencere başlığı · Tarama desteklenmiyor": "Window title only · Capture unavailable",
+    "Bu pencere için bir okuma sağlayıcısı yok. Canlı tarama için kayıtlı bir laboratuvar örneği seçin.":
+        "This window has no reader. Select a registered lab sample for Live Capture.",
+    "Sentetik · JavaFX sahne ağacı": "Synthetic · JavaFX scene graph",
     "Hedef seçin": "Select a target",
     "Hedefi Öne Getir": "Bring Target Forward",
     "Hedef pencere öne getirilemedi.": "The target window could not be brought forward.",
     "Öne getirildi · {}": "Brought forward · {}",
-    "Listeyi açın veya kayıtlı örneğin pencere adını yazın.": "Open the list or type the registered sample's window title.",
     "Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin.": "Start a sample with its launcher or open a saved catalog.",
     "Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2":
         "Observe the selected sample as you browse its tabs and windows. Ctrl+2",

@@ -10,6 +10,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.TextFieldTableCell;
@@ -284,6 +285,7 @@ public class FxPlayground extends Application {
                 group.getProperties().put("fixture_panel", groupName);
                 tree.getProperties().put("fixture_panel", groupName);
                 form.add(group, 0, 1, 2, 1);
+                form.add(new Label("Deployment inventory"), 0, 2, 2, 1);
             }
             nested.getTabs().add(tab(page, form));
         }
@@ -306,6 +308,7 @@ public class FxPlayground extends Application {
         input.setShowTickLabels(true);
         input.setMajorTickUnit(20);
         ProgressBar gauge = new ProgressBar();
+        gauge.setAccessibleText("Temperature progress");
         gauge.setMaxWidth(Double.MAX_VALUE);
         Runnable update = () -> {
             String unit = units.getValue();
@@ -375,8 +378,9 @@ public class FxPlayground extends Application {
     private Map<String, Object> state(Entry entry) {
         Control node = entry.control;
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("visible", entry.tab.equals(currentTab()));
-        if (entry.tab.equals(currentTab())) {
+        boolean visible = (entry.tab.isEmpty() || entry.tab.equals(currentTab())) && node.isVisible();
+        data.put("visible", visible);
+        if (visible) {
             Bounds bounds = node.localToScreen(node.getBoundsInLocal());
             if (bounds != null && bounds.getWidth() > 0 && bounds.getHeight() > 0) {
                 data.put("bounds", Arrays.asList(bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()));
@@ -420,13 +424,17 @@ public class FxPlayground extends Application {
             data.put("maximum", (int) slider.getMax());
         }
         if (node instanceof Spinner) {
-            Spinner<Integer> spinner = (Spinner<Integer>) node;
-            SpinnerValueFactory.IntegerSpinnerValueFactory range =
-                    (SpinnerValueFactory.IntegerSpinnerValueFactory) spinner.getValueFactory();
-            data.put("value", spinner.getValue());
-            data.put("minimum", range.getMin());
-            data.put("maximum", range.getMax());
+            Spinner<?> spinner = (Spinner<?>) node;
+            if (spinner.getValue() != null) data.put("value", spinner.getValue());
+            if (spinner.getValueFactory() instanceof SpinnerValueFactory.IntegerSpinnerValueFactory) {
+                SpinnerValueFactory.IntegerSpinnerValueFactory range =
+                        (SpinnerValueFactory.IntegerSpinnerValueFactory) spinner.getValueFactory();
+                data.put("minimum", range.getMin());
+                data.put("maximum", range.getMax());
+            }
         }
+        if (node instanceof ProgressIndicator && !((ProgressIndicator) node).isIndeterminate())
+            data.put("value", ((ProgressIndicator) node).getProgress());
         if (node instanceof DatePicker && ((DatePicker) node).getValue() != null) {
             data.put("value", ((DatePicker) node).getValue().toString());
         }
@@ -476,6 +484,89 @@ public class FxPlayground extends Application {
         return data;
     }
 
+    static void sceneControls(Node node, String scope, Map<String, List<Control>> scene) {
+        if (node instanceof Control) scene.computeIfAbsent(scope, path -> new ArrayList<>()).add((Control) node);
+        if (node instanceof TabPane) {
+            for (Tab tab : ((TabPane) node).getTabs())
+                sceneControls(tab.getContent(), scope.isEmpty() ? tab.getText() : scope + " › " + tab.getText(), scene);
+        } else if (node instanceof SplitPane) {
+            for (Node child : ((SplitPane) node).getItems()) sceneControls(child, scope, scene);
+        } else if (node instanceof TitledPane) {
+            sceneControls(((TitledPane) node).getContent(), scope, scene);
+        } else if (node instanceof ScrollPane) {
+            sceneControls(((ScrollPane) node).getContent(), scope, scene);
+        } else if (node instanceof Parent && !(node instanceof Control)) {
+            for (Node child : ((Parent) node).getChildrenUnmodifiable()) sceneControls(child, scope, scene);
+        }
+    }
+
+    private static String sceneRole(Control control) {
+        if (control instanceof Label) return "label";
+        if (control instanceof TextInputControl) return "textbox";
+        if (control instanceof CheckBox) return "checkbox";
+        if (control instanceof RadioButton) return "radio";
+        if (control instanceof ToggleButton) return "toggle";
+        if (control instanceof ButtonBase) return "button";
+        if (control instanceof ComboBox) return "combobox";
+        if (control instanceof ListView) return "list";
+        if (control instanceof TableView) return "table";
+        if (control instanceof TreeView) return "tree";
+        if (control instanceof Slider) return "slider";
+        if (control instanceof Spinner) return "spinbox";
+        if (control instanceof DatePicker) return "date";
+        if (control instanceof ProgressIndicator) return "progressbar";
+        if (control instanceof TitledPane) return "group";
+        return "";
+    }
+
+    private void addSceneState(List<Map<String, Object>> records) {
+        Map<String, List<Control>> scene = new LinkedHashMap<>();
+        sceneControls(stage.getScene().getRoot(), "", scene);
+        Set<Control> registered = Collections.newSetFromMap(new IdentityHashMap<>());
+        controls.forEach(entry -> registered.add(entry.control));
+        for (Map.Entry<String, List<Control>> scope : scene.entrySet()) {
+            String path = scope.getKey();
+            Map<Node, List<Label>> captions = new IdentityHashMap<>();
+            for (Control node : scope.getValue()) {
+                if (node instanceof Label && ((Label) node).getLabelFor() != null) {
+                    Label label = (Label) node;
+                    captions.computeIfAbsent(label.getLabelFor(), target -> new ArrayList<>()).add(label);
+                }
+            }
+            for (Control node : scope.getValue()) {
+                if (registered.contains(node) || (node instanceof Label && ((Label) node).getLabelFor() != null)) continue;
+                String role = sceneRole(node);
+                if (role.isEmpty()) continue;
+                List<Label> links = captions.getOrDefault(node, Collections.emptyList());
+                Label caption = links.size() == 1 ? links.get(0) : null;
+                String label = sceneName(node, caption);
+                if (node instanceof Label && controls.stream().anyMatch(entry -> entry.tab.equals(path)
+                        && entry.role.equals("label") && entry.label.equals(label))) continue;
+                Map<String, Object> fields = state(new Entry(path, role, label, node));
+                if (caption != null) fields.put("caption", caption.getText());
+                fields.put("class", node.getClass().getName());
+                fields.put("native_role", node.getAccessibleRole().name());
+                if (node.getId() != null && !node.getId().isBlank()) fields.put("automation_id", node.getId());
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("role", role);
+                row.put("tab", path);
+                row.put("label", label);
+                row.put("scene_graph", true);
+                row.put("fields", fields);
+                records.add(row);
+            }
+        }
+    }
+
+    private static String sceneName(Control node, Label caption) {
+        String printed = node instanceof Labeled ? ((Labeled) node).getText() : null;
+        for (String candidate : Arrays.asList(caption == null ? null : caption.getText(),
+                node.getAccessibleText(), printed, node.getId())) {
+            if (candidate != null && !candidate.isBlank()) return candidate;
+        }
+        return "";
+    }
+
     private static void options(Map<String, Object> data, List<String> values, String selected) {
         data.put("options", values);
         data.put("options_coverage", "complete");
@@ -511,6 +602,7 @@ public class FxPlayground extends Application {
             row.put("fields", state(entry));
             records.add(row);
         }
+        addSceneState(records);
         String snapshot = json(records);
         if (snapshot.equals(lastSnapshot)) return;
         try {

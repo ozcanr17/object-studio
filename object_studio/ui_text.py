@@ -59,6 +59,7 @@ SOURCES = {
     "Local fixture window API": "Örnek pencerenin yerel API’si",
     "Accessible label": "Erişilebilir etiket",
     "JavaFX fixture model": "Sentetik · JavaFX örnek modeli",
+    "JavaFX scene graph": "Sentetik · JavaFX sahne ağacı",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
@@ -363,7 +364,9 @@ bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini sakl
 <h3>1. İlk nesnenizi bulun</h3>
 <p>Qt örneğini proje dizininden başlatın. Windows’ta <code>open-qt.bat</code>, Linux’ta
 <code>bash open-qt.sh</code> komutunu kullanın. Açılan örneği <b>Hedef pencere</b> listesinden
-seçin. Yanındaki ok düğmesi pencereyi öne getirir.</p>
+seçin. Pencere adının bir bölümünü yazarak arayabilirsiniz. Linux X11’de liste, açılan ve
+kapanan pencerelerle güncellenir. Kayıtlı örnek dışındaki pencerelerde sağlayıcı uyarısı
+gösterilir. Yanındaki ok düğmesi desteklenen örneği öne getirir.</p>
 <p><b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
 eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
@@ -380,8 +383,9 @@ Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İ�
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
 <p>JavaFX örneğini Windows’ta <code>open-javafx.bat</code>, Linux’ta <code>bash open-javafx.sh</code>
 ile başlatın. <b>Hedef pencere</b> listesinden seçin ve <b>Canlı Tarama</b>’yı başlatın.
-Bu akış sentetik örnek modelinden okur. <b>Göster</b> ilgili sekmeyi açıp örneğin
-içinde sarı çerçeve çizer. Konuma göre tıklayarak seçme model modunda kapalıdır.</p>
+Örnek, kayıtlı nesnelerin yanı sıra sahne ağacında bulduğu standart denetimleri de bildirir.
+Örneğin <b>Temperature</b> sekmesindeki <b>Temperature progress</b> değerini <b>Oku</b> ile yenileyebilirsiniz.
+<b>Göster</b> desteklenen kayıtlı nesnelerde ilgili sekmeyi açıp sarı çerçeve çizer.</p>
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
@@ -477,8 +481,8 @@ JavaFX sürümleri AT-SPI üzerinden yalnızca pencereyi yayımladı.</p>
 tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
 Qt veya JavaFX örneği kendi nesnesini değiştirir. Object Studio ardından açık örnek
 pencerelerini yeniden okuyarak sonuçları günceller. Uygun bağımlılıklar hazırlandığında
-bu akış ağsız makinede çalışır. Canlı hedef listesi, proje başlatıcılarının kaydettiği
-sentetik test örneklerini gösterir.</p>
+bu akış ağsız makinede çalışır. Canlı okuma ve değiştirme proje başlatıcılarının kaydettiği
+sentetik örneklerle çalışır.</p>
 
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+1</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+2</b> Canlı taramayı başlat veya durdur<br>
@@ -495,8 +499,9 @@ object's data, available actions and locator. Change the interface language from
 gear icon in the title bar.</p>
 <h3>1. Find your first object</h3>
 <p>Start the Qt sample from the project directory with <code>open-qt.bat</code> on Windows
-or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target window</b> list. The adjacent
-arrow brings its window forward.</p>
+or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target window</b> list or type part of
+its name. On Linux X11, the list updates as windows open or close. Windows outside the
+registered fixtures display a provider warning. The adjacent arrow brings a supported sample forward.</p>
 <p>Choose <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
 The catalog adds it or selects its existing record. In an open Qt sample,
 <b>Highlight</b> opens the corresponding tab and outlines the verified match.
@@ -509,8 +514,9 @@ To try this in Qt, use <b>Open Secondary Window</b> on <b>General</b>. The foote
 observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
 <p>Start JavaFX with <code>open-javafx.bat</code> on Windows or <code>bash open-javafx.sh</code>
 on Linux. Select it from <b>Target window</b> and choose <b>Live Capture</b>.
-The synthetic fixture model supplies the data. <b>Highlight</b> opens the relevant tab and
-draws a yellow outline in the sample window. Pointer picking is disabled in model mode.</p>
+The sample also reports standard controls discovered in its scene graph. For example, use
+<b>Read</b> to refresh <b>Temperature progress</b> on the <b>Temperature</b> tab.
+<b>Highlight</b> opens the relevant tab and outlines supported registered objects.</p>
 <h3>3. Inspect and name a record</h3>
 <p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results
 by technical type, such as <code>textbox</code>, <code>combobox</code>, <code>comboboxlist</code>
@@ -579,7 +585,7 @@ tested on Linux published only the window over AT-SPI. <b>Read</b> refreshes the
 For changes, Object Studio first
 verifies a unique target, then sends a local request to the launched sample.
 The sample applies the change and Object Studio reads the current state again. This works
-offline with the required dependencies. The Target window list shows synthetic samples registered by the project launchers.</p>
+offline with the required dependencies. Live reads and changes work with synthetic samples registered by the project launchers.</p>
 <h3>Keyboard shortcuts</h3>
 <p><b>Ctrl+1</b> Pick element &nbsp; · &nbsp; <b>Ctrl+2</b> Start or stop live capture<br>
 <b>Ctrl+F</b> Search &nbsp; · &nbsp; <b>Ctrl+O</b> Open catalog &nbsp; · &nbsp; <b>Ctrl+E</b> Preview export<br>

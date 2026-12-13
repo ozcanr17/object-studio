@@ -98,7 +98,7 @@ bash start.sh
 
 Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı seçer. Yalnız PyQt5 bulunan ortamda Inspector ve JavaFX örnek modeli açılabilir. Qt canlı taraması için eksik çalışma zamanı ayrıca raporlanır. Yerel çalışma ortamı otomatik bulunur. Başka bir dizin kullandıysanız `OBJECT_STUDIO_RUNTIME_DIR` ile arşivdeki `.runtime` klasörünü gösterebilirsiniz. Paylaşılan klasördeki Python değişiklikleri programı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
 
-**Canlı Tarama** Linux’ta **Hedef** listesinde seçilen kayıtlı Qt veya JavaFX örneğinden başlar. Qt için **Tıklayarak Seç** ayrı işlemdir. Hedef listesi boşsa Inspector ve örneğin aynı kullanıcı, ekran ve kaynak klasöründen açıldığını denetleyin. Pencere listeleniyor ama Qt nesneleri gelmiyorsa `bash setup-linux.sh --check` ile aynı kullanıcıdaki PyAT-SPI ve oturum veri yolunu doğrulayın. **Sentetik örneklerin çalışma ortamı** satırı JavaFX kitaplığı ile Java modülünün yüklenebilirliğini ayrı gösterir.
+**Hedef pencere** kutusunu açarak veya başlığın bir bölümünü yazarak seçim yapın. Linux X11 pencereleri açıldıkça ve kapandıkça liste güncellenir. Başlık yoksa pencere sınıfı veya kimliği gösterilir. **Canlı Tarama**, yalnız doğrulanmış laboratuvar hedefine bağlanır. Açık bir pencere sağlayıcı uyarısı veriyorsa örneği kapatıp Inspector ile aynı kullanıcı, ekran ve kaynak klasöründen `bash open-javafx.sh` gibi proje başlatıcısıyla açın. Qt için **Tıklayarak Seç** ayrı işlemdir. Qt nesneleri gelmiyorsa `bash setup-linux.sh --check` ile aynı kullanıcıdaki PyAT-SPI ve oturum veri yolunu denetleyin.
 
 ### Root veya farklı bir kullanıcıyla açılış
 
@@ -134,7 +134,7 @@ env -u OBJECT_STUDIO_FIXTURE_DATA -u OBJECT_STUDIO_FIXTURE_ACTION \
   --add-modules javafx.controls -cp "$classes" FxSceneProbe
 ```
 
-Inspector’ın **Oku** ve **Canlı Tarama** akışını sınamak için kendi JAR’ı olan normal JavaFX örneğini açın. Inspector bu örneğin açıkça yayımladığı yerel veri sözleşmesini okur. `FxSceneProbe` yalnız geliştirici doğrulamasında çalışır. [Ölçüm sonuçları](handoff.md)
+Inspector’ın **Oku** ve **Canlı Tarama** akışını sınamak için güncel örnek JAR’ı ile `bash open-javafx.sh` çalıştırın. **Temperature → Temperature progress** ve **Advanced → Defaults → Deployment inventory** kayıtları doğrudan sahne ağacından gelir. **Özellikler** sekmesinde kaynak **Sentetik · JavaFX sahne ağacı** olarak gösterilir. Bu kayıtlar güncel değer için okunabilir. Örneğin açıkça desteklediği yazma eylemleri mevcut denetim kayıtlarından yürür. `FxSceneProbe` geliştirici doğrulamasında ayrıca kullanılabilir. [Ölçüm sonuçları](handoff.md)
 
 ### AWT ve Swing ile gerçek AT-SPI
 

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import socketserver
@@ -42,7 +43,9 @@ def process_identity(pid, parent=None):
 
 def desktop():
     if sys.platform.startswith("linux"):
-        return os.environ.get("DISPLAY", "")
+        display = os.environ.get("DISPLAY", "")
+        local = re.fullmatch(r"(?:unix/?)?(:\d+)(?:\.0)?", display)
+        return local.group(1) if local else display
     return "windows"
 
 
@@ -112,7 +115,11 @@ class RegisteredFixture:
 
 def registered_targets():
     result = []
-    for directory in sorted(Path(tempfile.gettempdir()).glob(PREFIX + "*")):
+    roots = {Path(tempfile.gettempdir()).resolve()}
+    if sys.platform.startswith("linux"):
+        roots.add(Path("/tmp"))
+    directories = {directory for root in roots for directory in root.glob(PREFIX + "*")}
+    for directory in sorted(directories):
         try:
             info = directory.lstat()
             if not stat.S_ISDIR(info.st_mode):
@@ -173,7 +180,8 @@ def reader_server(path, session):
 
 
 def launch(kind):
-    with tempfile.TemporaryDirectory(prefix=PREFIX) as directory_name:
+    directory_root = "/tmp" if sys.platform.startswith("linux") else None
+    with tempfile.TemporaryDirectory(prefix=PREFIX, dir=directory_root) as directory_name:
         directory = Path(directory_name)
         session = capture.FixtureSession(kind, directory=directory)
         server = None

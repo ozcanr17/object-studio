@@ -20,6 +20,7 @@ from .catalog import FIXTURE_TABS, generic_label, is_qt_tab_scroll, key, observe
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
 FX_SOURCE = "JavaFX fixture model"
+FX_SCENE_SOURCE = "JavaFX scene graph"
 SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK", "javafx": "JavaFX"}
 NESTED_FIXTURE_TABS = ("Advanced › Defaults", "Advanced › Profiles")
 CHROME = {"pane", "separator", "scrollbar", "scroll bar", "thumb", "titlebar", "statusbar",
@@ -1222,16 +1223,19 @@ def scan_javafx_model(session, title, cancelled):
             bounds = fields.get("bounds")
             version = fields.get("app_version")
             continue
-        parts = row["tab"].split(" › ")
+        parts = row["tab"].split(" › ") if row["tab"] else []
         control_bounds = fields.pop("bounds", None)
         if row["role"] == "group" and control_bounds is not None:
             fields["region"] = control_bounds
-        order = [FIXTURE_TABS["javafx"].index(parts[0])] + [siblings[part] for part in parts[1:]]
+        top_level = FIXTURE_TABS["javafx"]
+        order = ([top_level.index(parts[0]) if parts[0] in top_level else len(top_level)]
+                 + [siblings.get(part, len(siblings)) for part in parts[1:]] if parts else [])
+        source = FX_SCENE_SOURCE if row.get("scene_graph") is True else FX_SOURCE
         record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
                                observation={"bounds": control_bounds},
-                               properties={name: property_value(value, "supported", FX_SOURCE)
-                                           for name, value in fields.items()}), "javafx", FX_SOURCE)
-        if fields["visible"] and row["role"] != "tabitem":
+                               properties={name: property_value(value, "supported", source)
+                                           for name, value in fields.items()}), "javafx", source)
+        if parts and fields["visible"] and row["role"] != "tabitem":
             coverage.add(parts[0])
             coverage.add(row["tab"])
         results.append((record, control_bounds, len(parts)))

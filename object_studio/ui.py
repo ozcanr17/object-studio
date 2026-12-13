@@ -284,14 +284,22 @@ class CaptionBar(W.QWidget):
         super().__init__(window)
         self.offset = None
 
+    def can_drag_at(self, point):
+        widget = self.childAt(point)
+        while widget is not None and widget is not self:
+            if widget.property("noCaptionDrag"):
+                return False
+            widget = widget.parentWidget()
+        return True
+
     def mouseDoubleClickEvent(self, event):
         window = self.window()
-        if event.button() == C.Qt.LeftButton and isinstance(window, W.QMainWindow):
+        if event.button() == C.Qt.LeftButton and self.can_drag_at(event.pos()) and isinstance(window, W.QMainWindow):
             window.toggle_maximized()
             event.accept()
 
     def mousePressEvent(self, event):
-        if event.button() != C.Qt.LeftButton:
+        if event.button() != C.Qt.LeftButton or not self.can_drag_at(event.pos()):
             return
         window = self.window()
         if window.windowHandle().startSystemMove():
@@ -309,6 +317,25 @@ class CaptionBar(W.QWidget):
 
     def mouseReleaseEvent(self, event):
         self.offset = None
+
+
+class TargetCombo(W.QComboBox):
+    opening = C.pyqtSignal()
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.setEditable(True)
+        self.restore_timer = C.QTimer(self, interval=0, singleShot=True)
+        self.restore_timer.timeout.connect(self.restore_text)
+        self.lineEdit().editingFinished.connect(self.restore_timer.start)
+
+    def showPopup(self):
+        self.opening.emit()
+        super().showPopup()
+
+    def restore_text(self):
+        title = self.itemText(self.currentIndex()) if self.currentData() else ""
+        self.setEditText(title)
 
 
 class StudioDialog(W.QDialog):
@@ -597,7 +624,7 @@ class Studio(W.QMainWindow):
         self.alias_error_timer = C.QTimer(self, singleShot=True, interval=1400)
         self.alias_error_timer.timeout.connect(self.clear_alias_error)
         self.highlight = Highlight(self)
-        self.source = "Açık hedef yok"
+        self.source = "Pencere seçilmedi"
         self.preview = None
         self.export_files = None
         self.export_field_selection = None
@@ -707,6 +734,7 @@ class Studio(W.QMainWindow):
         heading.addLayout(self.header_inline)
         heading.addStretch()
         self.header_actions = W.QWidget()
+        self.header_actions.setProperty("noCaptionDrag", True)
         actions = W.QHBoxLayout(self.header_actions)
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(4)
@@ -799,24 +827,25 @@ class Studio(W.QMainWindow):
 
     def build_capture_toolbar(self):
         toolbar = W.QWidget()
+        toolbar.setProperty("noCaptionDrag", True)
         capture_bar = W.QHBoxLayout(toolbar)
         capture_bar.setContentsMargins(0, 0, 0, 0)
         capture_bar.setSpacing(8)
         target_label = label(tr_text("Hedef pencere"), "muted")
-        self.targets = W.QComboBox(objectName="captureTarget")
+        self.targets = TargetCombo(objectName="captureTarget")
         self.targets.setAccessibleName(tr_text("Hedef pencere"))
         self.targets.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.targets.setMinimumContentsLength(24)
         self.targets.setMaxVisibleItems(10)
-        self.targets.setEditable(True)
         self.targets.setInsertPolicy(W.QComboBox.NoInsert)
+        self.targets.lineEdit().setPlaceholderText(tr_text("Pencere seçilmedi"))
+        self.targets.opening.connect(self.refresh_targets)
         self.targets.completer().setCompletionMode(W.QCompleter.PopupCompletion)
         self.targets.completer().setFilterMode(C.Qt.MatchContains)
         self.targets.completer().setCaseSensitivity(C.Qt.CaseInsensitive)
         self.targets.completer().activated[C.QModelIndex].connect(self.select_target_completion)
         self.targets.lineEdit().returnPressed.connect(self.select_typed_target)
-        self.targets.lineEdit().editingFinished.connect(lambda: C.QTimer.singleShot(0, self.restore_target_text))
-        self.targets.setToolTip(tr_text("Listeyi açın veya kayıtlı örneğin pencere adını yazın."))
+        self.targets.setToolTip(tr_text("Listeyi açın veya pencere adını yazın."))
         self.targets.currentIndexChanged.connect(self.target_changed)
         self.target_labels = None
         target_label.setBuddy(self.targets)
@@ -1714,7 +1743,7 @@ class Studio(W.QMainWindow):
         model_only = session and self.session.uses_fixture_model
         remote_read = session and getattr(self.session, "reader_socket", None) and self.session.kind != "qt"
         self.status_activity.setCurrentIndex(int(self.job is not None or self.value_check is not None))
-        self.targets.setEnabled(bool(self.registered) and not busy and editing)
+        self.targets.setEnabled(not busy and editing)
         self.raise_target_button.setEnabled(session and not remote_read and not busy and editing)
         self.pick_button.setEnabled(session and not model_only and not remote_read and not busy and editing)
         self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
@@ -1734,6 +1763,7 @@ class Studio(W.QMainWindow):
         self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session and not remote_read
                                           and self.session.process.poll() is None
                                           and id(self.active_record) not in self.ambiguous_rows
+                                          and self.active_record["source"] != capture.FX_SCENE_SOURCE
                                           and self.active_record["fixture"] == self.session.kind))
         self.action_panel.setEnabled(editing and not busy)
         self.update_option_button()
@@ -1791,38 +1821,60 @@ class Studio(W.QMainWindow):
         self.source_label.setText(tr_text(SOURCES.get(self.source, self.source)))
 
     def refresh_targets(self):
-        if self.job or self.live or self.pick_armed or self.value_check is not None:
+        if (self.job or self.live or self.pick_armed or self.value_check is not None
+                or W.QApplication.activePopupWidget() is not None):
             return
         active_id = getattr(self.session, "id", None)
+        previous_id = self.targets.currentData()
+        editor = self.targets.lineEdit()
+        draft = editor.text() if editor.hasFocus() and editor.isModified() else None
         found = registered_targets()
         registered = {session.id: session for session in found}
         titles = Counter(session.display_title for session in found)
-        entries = tuple(
+        entries = [
             (session.id, "{} · {}".format(session.display_title, session.pid)
              if titles[session.display_title] > 1 else session.display_title or session.application_id,
              session.application_id)
-            for session in found)
+            for session in found]
+        if sys.platform.startswith("linux"):
+            from .platforms.x11_windows import windows
+            fixture_pids = {session.pid for session in found}
+            own_pid = C.QCoreApplication.applicationPid()
+            for window in sorted(windows(), key=lambda item: (item.title.casefold(), item.id)):
+                if window.pid == own_pid or window.pid in fixture_pids:
+                    continue
+                title = window.title or window.application or tr_text("Pencere {}").format(
+                    "PID {}".format(window.pid) if window.pid else hex(window.id))
+                if window.application and window.application.casefold() not in title.casefold():
+                    title += " · " + window.application
+                entries.append(("x11:{}".format(window.id), title,
+                                tr_text("Yalnızca pencere başlığı · Tarama desteklenmiyor")))
         if entries == self.target_labels:
             return
         self.target_labels = entries
         self.registered = registered
         blocked = self.targets.blockSignals(True)
         self.targets.clear()
-        if entries:
-            if len(entries) > 1 and active_id not in registered:
-                self.targets.addItem(tr_text("Hedef seçin"))
-            for target_id, title, application_id in entries:
-                self.targets.addItem(title, target_id)
-                self.targets.setItemData(self.targets.count() - 1, application_id, C.Qt.ToolTipRole)
-            self.targets.setCurrentIndex(max(0, self.targets.findData(active_id)))
-        else:
-            self.targets.addItem(tr_text("Açık hedef yok"))
+        self.targets.addItem(tr_text("Pencere seçilmedi"))
+        for target_id, title, tooltip in entries:
+            self.targets.addItem(title, target_id)
+            self.targets.setItemData(self.targets.count() - 1, tooltip, C.Qt.ToolTipRole)
+        self.targets.setCurrentIndex(max(0, self.targets.findData(active_id or previous_id)))
+        self.targets.restore_text()
+        if draft is not None:
+            editor.setText(draft)
+            editor.setModified(True)
         self.targets.blockSignals(blocked)
-        if self.session is None or active_id is not None:
+        if previous_id != self.targets.currentData() or (active_id is not None and active_id not in registered):
             self.target_changed()
 
     def target_changed(self):
-        self.set_target(self.registered.get(self.targets.currentData()))
+        target_id = self.targets.currentData()
+        self.set_target(self.registered.get(target_id))
+        if isinstance(target_id, str) and target_id.startswith("x11:"):
+            self.source = "Tarama desteklenmiyor"
+            self.controls()
+            self.notify(tr_text("Bu pencere için bir okuma sağlayıcısı yok. Canlı tarama için kayıtlı bir laboratuvar örneği seçin."))
 
     def select_target_completion(self, index):
         target = self.targets.findData(index.data(C.Qt.UserRole))
@@ -1836,13 +1888,10 @@ class Studio(W.QMainWindow):
         if query and len(matches) == 1:
             self.targets.setCurrentIndex(matches[0])
 
-    def restore_target_text(self):
-        self.targets.setEditText(self.targets.itemText(self.targets.currentIndex()))
-
     def set_target(self, session):
         target_id = getattr(session, "id", None)
         if session is None:
-            self.source = "Hedef seçin" if self.registered else "Açık hedef yok"
+            self.source = "Pencere seçilmedi"
         if session is self.session or (target_id is not None and target_id == getattr(self.session, "id", None)):
             self.controls()
             return

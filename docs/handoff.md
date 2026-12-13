@@ -22,6 +22,11 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### Dinamik hedef listesi ve JavaFX Canlı Tarama
+
+- Linux X11 hedef kutusu pencere yöneticisinin başlıklarını listeler. Kayıtlı laboratuvar hedefleri kendi güvenli yerel kayıtlarıyla doğrulanır. Başka bir pencere seçilirse sağlayıcı uyarısı gösterilir. Root oturumunda ayrı bir sentetik pencereyle arama, pencere açılıp kapanırken yenileme, sağlayıcı uyarısı ve sürükleme alanı doğrulandı. Örneği farklı `TMPDIR` ile başlatma da sınandı. [CentOS Java 11](../.evidence/fx-scene-live/centos-inspector-java11.log) · [CentOS Java 25](../.evidence/fx-scene-live/centos-inspector-java25.log)
+- JavaFX örneği doğrudan sahne ağacında bulunan standart denetimleri mevcut özel veri kanalıyla bildirir. Pencere başlığı altındaki etiketler, `Advanced › Defaults` içindeki `Deployment inventory` ve `Temperature` içindeki `Temperature progress` doğru kapsamda göründü. Canlı Tarama ilerleme değerini `0.625` → `0.75` güncelledi. Kaynak `JavaFX scene graph` olarak saklanır. Keşfedilen ek kayıtlar okuma odaklıdır. Bu akış Java 11 ve Java 25 ile AT-SPI devre dışıyken, ayrıca Windows Java 11 masaüstünde geçti. [Inspector ekranı](../.evidence/fx-scene-live/centos-inspector-java11/javafx-scene-discovery.png) · [Windows](../.evidence/fx-scene-live/windows.log)
+
 ### JavaFX sahne ağacı, AT-SPI olmadan
 
 - CentOS 8 X11 root oturumunda Temurin 11.0.33.1 + OpenJFX 11.0.2 ve Temurin 25.0.5.1 + OpenJFX 25.0.2 ile aynı Java 11 hedefli denetim çalıştırıldı. AT-SPI köprüsü süreç ortamında kapatıldı ve veri yolu var olmayan bir sokete yönlendirildi. Denetim yalnız kendi açtığı sentetik JavaFX sahnesini okudu. [Java 11](../.evidence/fx-scene-probe/centos-java11.log) · [Java 25](../.evidence/fx-scene-probe/centos-java25.log)

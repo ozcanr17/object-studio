@@ -20,7 +20,7 @@ from object_studio.export import Preview
 from object_studio.export_fields import CORE_FIELDS
 from object_studio.field_picker import FieldPicker
 from object_studio.objects import LARGE_LITERAL, LINE_WIDTH, load_objects, objects_file
-from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, Studio
+from object_studio.ui import ALIAS_COLUMN, COLUMNS, DARK, CaptionBar, Studio
 
 
 def wait_until(predicate, timeout=12000):
@@ -130,7 +130,8 @@ def show_studio(studio):
     desktop.SetWindowPos(handle, -1, 0, 0, 0, 0, 0x13)
     try:
         QTest.qWait(80)
-        header = studio.header
+        header = studio.findChild(CaptionBar)
+        assert header is not None
         y = header.height() // 2
         location = next((C.QPoint(x, y) for x in range(header.width() - 16, 0, -4)
                          if header.childAt(x, y) is None), None)

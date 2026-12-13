@@ -11,7 +11,6 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
 
@@ -34,14 +33,13 @@ public final class FxSceneProbe extends Application {
     private static void inspect(Stage stage) {
         System.out.printf("Java %s · JavaFX %s%n", System.getProperty("java.version"),
                 System.getProperty("javafx.runtime.version"));
-        Map<String, List<Node>> scene = new LinkedHashMap<>();
-        visit(stage.getScene().getRoot(), "Window", scene);
-        scene.forEach((scope, nodes) -> System.out.println(scope + " · " + nodes.size() + " controls"));
-        Label heading = unique(scene.get("Window"), Label.class, label -> label.getText().equals("Studio Inventory Lab"));
+        Map<String, List<Control>> scene = new LinkedHashMap<>();
+        FxPlayground.sceneControls(stage.getScene().getRoot(), "", scene);
+        scene.forEach((scope, nodes) -> System.out.println((scope.isEmpty() ? "Window" : scope) + " · " + nodes.size() + " controls"));
+        Label heading = unique(scene.get(""), Label.class, label -> label.getText().equals("Studio Inventory Lab"));
         expect("Studio Inventory Lab", heading.getText());
 
-        String root = "Window / ";
-        List<Node> general = scene.get(root + "General");
+        List<Control> general = scene.get("General");
         TextField name = textField(general, "Name");
         expect("Sample", name.getText());
         expect("Sample", name.queryAccessibleAttribute(AccessibleAttribute.TEXT));
@@ -52,14 +50,14 @@ public final class FxSceneProbe extends Application {
         expect("Changed during probe", name.queryAccessibleAttribute(AccessibleAttribute.TEXT));
         System.out.println("PASS live textbox (getText and accessible TEXT), caption, checkbox, date and spinner");
 
-        List<Node> validation = scene.get(root + "Validation");
+        List<Control> validation = scene.get("Validation");
         expect("12", textField(validation, "Numeric Value").getText());
         expect(true, textField(validation, "Numeric Value").getTooltip().getText().contains("10–100"));
         expect(false, textField(validation, "Reference").isEditable());
         expect(true, textField(validation, "Disabled Field").isDisabled());
         System.out.println("PASS tooltip, read-only and disabled state");
 
-        List<Node> lists = scene.get(root + "Lists");
+        List<Control> lists = scene.get("Lists");
         ComboBox<?> combo = unique(lists, ComboBox.class, control -> control.getItems().size() > 3);
         ListView<?> list = unique(lists, ListView.class, control -> true);
         expect(40, combo.getItems().size());
@@ -82,8 +80,8 @@ public final class FxSceneProbe extends Application {
         expect(Arrays.asList("ID", "Name", "Category", "Quantity"), headers(table));
         System.out.println("PASS 40 combo options, 40 list items and live selection, 200 cells and hidden column");
 
-        expect("Profiles", textField(scene.get(root + "Advanced / Profiles"), "Mode").getText());
-        List<Node> defaults = scene.get(root + "Advanced / Defaults");
+        expect("Profiles", textField(scene.get("Advanced › Profiles"), "Mode").getText());
+        List<Control> defaults = scene.get("Advanced › Defaults");
         expect("Defaults", textField(defaults, "Mode").getText());
         TreeView<?> tree = unique(defaults, TreeView.class, control -> true);
         List<String> paths = new ArrayList<>();
@@ -92,7 +90,7 @@ public final class FxSceneProbe extends Application {
                 "Node A / Computer 02", "Node A / Computer 02 / Inventory App"), paths);
         System.out.println("PASS inactive nested tabs and distinct paths for same-named tree leaves");
 
-        List<Node> temperature = scene.get(root + "Temperature");
+        List<Control> temperature = scene.get("Temperature");
         ProgressBar gauge = unique(temperature, ProgressBar.class, control -> true);
         Slider slider = unique(temperature, Slider.class, control -> true);
         expect(0.625, gauge.getProgress());
@@ -101,28 +99,12 @@ public final class FxSceneProbe extends Application {
         System.out.println("PASS unregistered heading and gauge discovered; gauge updated from 0.625 to 0.75");
     }
 
-    private static void visit(Node node, String scope, Map<String, List<Node>> scene) {
-        // Traverse application content instead of implementation nodes created by control skins.
-        if (node instanceof Control) scene.computeIfAbsent(scope, key -> new ArrayList<>()).add(node);
-        if (node instanceof TabPane) {
-            for (Tab tab : ((TabPane) node).getTabs()) visit(tab.getContent(), scope + " / " + tab.getText(), scene);
-        } else if (node instanceof SplitPane) {
-            for (Node child : ((SplitPane) node).getItems()) visit(child, scope, scene);
-        } else if (node instanceof TitledPane) {
-            visit(((TitledPane) node).getContent(), scope, scene);
-        } else if (node instanceof ScrollPane) {
-            visit(((ScrollPane) node).getContent(), scope, scene);
-        } else if (node instanceof Parent && !(node instanceof Control)) {
-            for (Node child : ((Parent) node).getChildrenUnmodifiable()) visit(child, scope, scene);
-        }
-    }
-
-    private static TextField textField(List<Node> nodes, String caption) {
+    private static TextField textField(List<Control> nodes, String caption) {
         return TextField.class.cast(unique(nodes, Label.class,
                 label -> label.getText().equals(caption) && label.getLabelFor() instanceof TextField).getLabelFor());
     }
 
-    private static <T extends Node> T unique(List<Node> nodes, Class<T> type, Predicate<T> match) {
+    private static <T extends Node> T unique(List<Control> nodes, Class<T> type, Predicate<T> match) {
         T result = null;
         for (Node node : Objects.requireNonNull(nodes, "Missing scene scope")) {
             if (!type.isInstance(node) || !match.test(type.cast(node))) continue;
