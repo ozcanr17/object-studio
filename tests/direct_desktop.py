@@ -113,6 +113,43 @@ def check_collections(session, title):
         show_tab("General")
 
 
+def check_report(studio, directory, kind):
+    report = studio.scan_report
+    entries = report.entries()
+    assert report.passes >= 2 and report.seconds > 0 and studio.report_button.isEnabled()
+    assert len(entries) == len(studio.catalog.records)
+    name = next(i for i, entry in enumerate(entries) if entry.name == "Name" and entry.role == "textbox")
+    checked = []
+
+    def inspect_dialog():
+        dialog = W.QApplication.activeModalWidget()
+        try:
+            assert dialog is not None
+            table = dialog.findChild(W.QTableWidget)
+            filters = dialog.findChild(W.QListWidget)
+            filters.setCurrentRow(1)
+            checked.append(sum(not table.isRowHidden(i) for i in range(len(entries))))
+            filters.setCurrentRow(0)
+            table.setCurrentCell(name, 0)
+            if directory:
+                directory.mkdir(exist_ok=True, parents=True)
+                checked.append(dialog.grab().save(str(directory / ("report-" + kind + ".png"))))
+            go = next(b for b in dialog.findChildren(W.QPushButton) if b.objectName() == "primary")
+            assert go.isEnabled(), "report entry did not resolve to one catalog record"
+            go.click()
+        except Exception as error:
+            checked.append(str(error))
+            if dialog:
+                dialog.reject()
+
+    C.QTimer.singleShot(150, inspect_dialog)
+    studio.report_button.click()
+    assert checked == [report.counts()["unique"]] + ([True] if directory else []), checked
+    assert studio.active_record["label"] == "Name" and studio.inspector.currentWidget() is studio.properties
+    assert studio.detail_status.toolTip()
+    print("PASS report", kind, len(entries), dict(report.counts()), report.passes, round(report.seconds, 3), flush=True)
+
+
 def check(session, app, directory, actions=False):
     title = session.titles[0]
     wait_for(lambda: capture.session_windows(session).get(title))
@@ -164,10 +201,11 @@ def check(session, app, directory, actions=False):
                 pointer_click(point, session)
                 wait_for(lambda: not studio.pick_armed and studio.session and studio.session.id == session.id)
                 if live:
-                    wait_for(lambda: studio.live_seen)
+                    wait_for(lambda: studio.live_seen and studio.scan_report.passes >= 2)
                     assert any(row["role"] == "textbox" and row["label"] == "Name" for row in studio.catalog.records)
                     studio.stop_live()
                     wait_for(lambda: studio.job is None)
+                    check_report(studio, directory, session.kind)
                 else:
                     wait_for(lambda: studio.job is None)
                     assert studio.active_record and studio.active_record["label"] == "Name", studio.statusBar().currentMessage()

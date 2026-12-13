@@ -58,11 +58,13 @@ CentOS’ta JavaFX nesnelerini taramak için [AccessibleFxLab komutunu](linux_se
 | Hedef | Windows x64 (26300) | CentOS 8.0.1905 x64 (X11) |
 |---|---|---|
 | Qt | UI Automation · 17 kayıt | AT-SPI · 39 kayıt |
-| Swing | Java Access Bridge · 40 kayıt | AT-SPI · 40 kayıt |
+| Swing | Java Access Bridge · 41 kayıt | AT-SPI · 41 kayıt |
 | AWT | Java Access Bridge · 6 kayıt | AT-SPI · 6 kayıt |
 | JavaFX | Standart JavaFX, UI Automation · 25 kayıt | AccessibleFxLab, AT-SPI · 9 kayıt. Standart JavaFX yalnız pencere |
 
 Java denemelerinde Temurin 11.0.33.1 ve JavaFX denemelerinde OpenJFX 11.0.2 kullanıldı. Doğrudan başlattığınız hedefin PID’siyle `python -m tests.direct_desktop javafx <PID>` komutunu çalıştırarak başarılı yolu tekrarlayabilirsiniz. Qt, Swing ve AWT için `javafx` yerine `qt`, `swing` veya `awt` yazın. Test gerçek fare girdisi gönderdiği için deneme boyunca ilgili masaüstünü boş bırakın.
+
+0.1.2 geliştirme testinde her hedefte en az iki tur okuma, rapordaki tekil seçici filtresi ve rapordan `Name` nesnesinin özelliklerine geçiş de doğrulandı. Raporun toplamına pencere de dahildir. `--evidence <klasör>` seçeneğiyle rapor ve Inspector görüntülerini kaydedebilirsiniz.
 
 ## Nesne işlemleri ve hata geri bildirimi
 

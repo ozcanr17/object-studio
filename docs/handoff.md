@@ -2,11 +2,23 @@
 
 Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
 
-## v0.1.1 için devam noktası
+## 0.1.2 geliştirme durumu
 
-Windows Python 3.11 ve CentOS Python 3.6.8 üzerinde 65 birim testi geçti. Qt masaüstünde Windows 17, CentOS 39 nesne sundu. İki tarafta canlı tarama, tıklayarak seçim, yazma, işaretleme ve sayı kontrolü geçti. Qt liste seçimi yalnız Windows’ta doğrulandı. Windows JavaFX işlemleri geçti. İlk iki koşumda üstteki başka bir pencere fare hedefini örttü. Yalnız test penceresi üste alınınca Canlı Tarama ve Tıklayarak Seç geçti (25 nesne). Aynı adlı etiket ve denetim bazı JavaFX kayıtlarında hâlâ ayrı görünebilir. Bunları salt isim benzerliğiyle birleştirmeyin.
+Son yayımlanan sürüm v0.1.1. Bu değişiklikler kaynak ağacında. [Kullanım kılavuzu](user_guide.md) ve F1 sayfası raporu açıklar.
 
-Etiketi eksik alanlarda açık ilişki önce değerlendirilir. Çelişen bağlantılarla ad atanmaz. Aynı panel ve sekmede uygun tek sol veya üst etiket yerleşim önerisi olabilir. Kaynağı `caption_method` alanından kontrol edin. Ardından [karşılaştırma tablosu](inspector_comparison.md) ile tekil, eksik ve çelişkili örnek üretin. [Yerel model rehberi](offline_ai_handoff.md) ve [inceleme becerisi](../.agents/skills/fixture-review/SKILL.md) ile devam edin. Sonraki test önceliği JavaFX’in alt etiketleri ve Linux’ta kısmi liste desteğidir. Sistem kendiliğinden kural öğrenmez.
+- `capture.py` tekilliği hem pencere hem sekme yolu ve panel kapsamında ölçer. `catalog.py` bağlı etiketleri, çelişmeyen yerleşim ipuçlarını ve anlamlı teknik kimlikleri değerlendirir. Geçici JavaFX numaraları, PID ve konum adlandırma dayanağı olamaz. Özel Python adı korunur.
+- `recognition.py` güveni kaynak kanıtından hesaplar. Kullanıcının ad vermesi seçiciyi tekil hâle getirmez. `ui.py` son gözlemleri raporlar, aynı turdaki çakışmaları korur ve belirsiz satırdan gezinmeyi engeller. Rapor bellektedir. Filtreler örtüşebilir. Güven düzeyi işlem yetkisi sağlamaz.
+- Windows Python 3.11 ve CentOS 8.0.1905 X11 Python 3.6.8 üzerinde `python -m unittest discover -s tests -q` ile 77 testin tümü geçti. Windows’ta İngilizce görünüm, ad önerisi ve belirsiz satırdan geçişin engellenmesi ayrıca denendi.
+- [Masaüstü testi](direct_desktop.md) iki platformda dört hedefin her birinde iki canlı okuma turu, filtre sayısı, rapordan özelliklere dönüş ve Tıklayarak Seç ile geçti. Aşağıdaki sayılar pencereyi içerir. Süreler iki turun toplam okuma süresidir, kullanıcı bekleme süresini içermez.
+
+| Laboratuvar | Windows kayıt / süre | CentOS kayıt / süre |
+|---|---|---|
+| Qt | 18 / 0,656 sn | 40 / 2,095 sn |
+| Swing | 42 / 0,531 sn | 42 / 1,626 sn |
+| AWT | 7 / 0,187 sn | 7 / 0,051 sn |
+| JavaFX | 26 / 1,734 sn | 10 / 0,051 sn |
+
+Yerel görüntüler `.evidence/reports012/{windows,centos}/` altında. CentOS JavaFX testi erişilebilirlik destekli AccessibleFxLab ile geçti. Standart JavaFX’in önceki yalnız pencere sonucu geçerliliğini koruyor. Windows JavaFX’te iki düşük güvenli kayıt ve bir temel veri desteği eksiği raporlandı. Aynı metni taşıyan etiket ve denetimi salt ad benzerliğiyle birleştirmeyin. Sonraki adım [karşılaştırma tablosuyla](inspector_comparison.md) JavaFX etiket ilişkilerini ve Linux liste kapsamını değerlendirmek. [Yerel model rehberi](offline_ai_handoff.md) ve [inceleme becerisi](../.agents/skills/fixture-review/SKILL.md) mevcut.
 
 ## Amaç ve kapsam
 

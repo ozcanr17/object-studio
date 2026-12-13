@@ -26,6 +26,24 @@ ROLES = {
     "treeitem": "Ağaç öğesi", "split_button": "Bölünmüş düğme", "custom": "Özel nesne",
     "document": "Belge", "progressbar": "İlerleme çubuğu",
 }
+CONFIDENCE = {"high": "Yüksek", "medium": "Orta", "low": "Düşük",
+              "unknown": "Bilinmiyor", "ambiguous": "Belirsiz"}
+EVIDENCE = {
+    "collision": "Seçici birden fazla nesneyle eşleşti.",
+    "absent": "Son gözlemde nesneye erişilemedi.",
+    "identifier": "Kapsamda tekil teknik kimlik",
+    "linked": "Sağlayıcının bağladığı tekil etiket",
+    "layout": "Yerleşimden çıkarılan etiket",
+    "context": "Tür ve konumuyla tekil ad",
+    "no_snapshot": "Kayıtta eşleşme sayıları yok.",
+    "weak": "Ayırt edici bir ad veya tekil kimlik bulunamadı.",
+}
+
+
+def evidence_text(assessment):
+    return " · ".join(filter(None, (translate(EVIDENCE[assessment.reason]), assessment.evidence)))
+
+
 STATES = {
     "observed": "Gözlemlendi", "hidden": "Gizli", "unavailable": "Erişilemiyor",
     "unknown": "Bilinmiyor", "unsupported": "Desteklenmiyor", "ambiguous": "Belirsiz",
@@ -432,6 +450,20 @@ pencereye sonradan eklenemez. Yalnız pencere okunuyorsa
 uygulama iç denetimlerini yayımlamıyor olabilir. Desteklenen nesnelerde <b>Göster</b>
 ilgili nesneyi vurgular. Ayarlar’dan vurgu süresini değiştirebilirsiniz.</p>
 
+<h3>Tarama raporunu okuyun</h3>
+<p>Canlı taramayı durdurup alttaki <b>Tarama Raporu</b> düğmesine basın.
+Her turda gözlenen seçicilerin son kayıtları, pencere ve gizli nesneler dahil, burada yer alır.
+Alttaki canlı sayaç yalnızca görünürlüğü doğrulanan seçicileri sayar.
+Toplam okuma süresi tamamlanan turları kapsar. Turlar arasındaki bekleme bu süreye girmez.</p>
+<p>Soldan bir filtre seçin. Aynı nesne birden fazla filtreye girebilir.
+<b>Eksik veya genel etiket</b>, kaynağın ad vermediği ya da “Input 2” gibi bir ad verdiği
+nesneleri gösterir. Object Studio, ilişkili etiketi veya aynı sekme ve grupta tekil bir
+teknik kimliği Python adına katabilir. Ham adı <b>Özellikler → Kaynak etiketi</b> altında bulabilirsiniz.</p>
+<p><b>Tanıma güveni</b> o taramadaki kanıtı özetler. Tekil teknik kimlik veya sağlayıcının
+bağladığı tekil etiket yüksek, bağlamda tekil ad veya yerleşimden çıkarılan etiket orta güven sağlar.
+Ayırt edici kanıt zayıfsa düşük, eşleşme verisi yoksa bilinmiyor görünür.
+<b>Belirsiz</b> seçicide birden fazla nesne eşleşir. Tekil bir satırda <b>Nesneye Git</b>
+ile dayanağı inceleyin. Nesnenin tekrar bulunduğunu yeni taramada doğrulayın.</p>
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
 menüsünden bir tür seçerek sonucu daraltın. Türler Python adlarıyla uyumlu olarak
@@ -614,6 +646,21 @@ If capture fails, check the account and desktop. AT-SPI requires a shared access
 It cannot connect to an already running window.
 A window without children may not publish its controls. Use <b>Highlight</b> where supported.
 Change the highlight duration in Settings.</p>
+<h3>Read the scan report</h3>
+<p>Stop Live Capture and open <b>Scan report</b> at the bottom.
+The report keeps the latest observations for each locator, including windows and hidden objects.
+The live counter tracks only locators confirmed visible. Total read time includes completed
+passes and excludes idle time between them.</p>
+<p>Choose a filter on the left. An object can appear in several filters.
+<b>Missing or generic label</b> includes empty names and names such as “Input 2”.
+Object Studio can use a related label or a unique technical ID within the same tab and group
+to generate a Python name. Check the original in <b>Properties → Source label</b>.</p>
+<p><b>Match confidence</b> describes the evidence in this scan. A unique technical ID or
+unique provider-linked label gives high confidence. A distinctive name in context or a
+label inferred from layout gives medium confidence. Weak evidence gives low confidence.
+Missing counts give an unknown result. <b>Ambiguous</b> means multiple objects share a
+locator. Use <b>Go to Object</b> on a unique match to inspect the evidence.
+Repeat the scan to confirm that the object can be identified again.</p>
 <h3>3. Inspect and name a record</h3>
 <p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results
 by technical type, such as <code>textbox</code>, <code>combobox</code>, <code>comboboxlist</code>

@@ -7,12 +7,14 @@ from pathlib import Path
 import re
 import sys
 from threading import Event
+from time import monotonic
 
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
 from PyQt5.QtSvg import QSvgRenderer
 
 from . import capture
-from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, key, option_names, review_records,
+from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, generic_label, key,
+                      naming_label, object_order, option_names, review_records,
                       scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
@@ -24,7 +26,9 @@ from .fixture_registry import clicked_target
 from .i18n import set_language, translate as tr_text
 from .objects import (LARGE_LITERAL, catalog_document, check_script, load_objects, objects_file,
                       preview_catalog_save, project_name)
+from .recognition import ScanReport, assess
 from .typography import Typography
+from .ui_text import CONFIDENCE, evidence_text
 from .ui_text import CHANGES, FIELDS, REVIEW, ROLES, SOURCES, STATES, error_text, export_field_text, help_html, search_text
 
 
@@ -548,6 +552,7 @@ class ScanJob(C.QRunnable):
 
     def run(self):
         try:
+            started = monotonic()
             if self.action:
                 record, action, value = self.action
                 if action == "highlight":
@@ -583,6 +588,7 @@ class ScanJob(C.QRunnable):
                     snapshots.append((title, snapshot))
             if not snapshots:
                 raise RuntimeError(tr_text("Açık bir pencere bulunamadı."))
+            self.scan_seconds = monotonic() - started
             self.signals.done.emit(self, snapshots)
         except Exception as error:
             self.signals.failed.emit(self, str(error))
@@ -634,6 +640,7 @@ class Studio(W.QMainWindow):
         self.items = []
         self.open_tabs = {}
         self.live_seen = set()
+        self.scan_report = ScanReport()
         self.typography = Typography()
         self.font_family, self.font_style = self.typography.resolve(
             self.settings.value("font_family", "Noto Sans"), self.settings.value("font_style", "Regular"))
@@ -966,6 +973,9 @@ class Studio(W.QMainWindow):
         footer = W.QHBoxLayout()
         self.table_summary = label("", "muted")
         footer.addWidget(self.table_summary, 1)
+        self.report_button = button(tr_text("Tarama Raporu"), self.show_scan_report,
+                                    tr_text("Son taramadaki nesneleri ve tanıma dayanaklarını inceleyin."))
+        footer.addWidget(self.report_button)
         self.review_button = button("", lambda: self.show_review(self.findings),
                                     tr_text("Tüm katalogdaki uyarıları inceleyin."))
         footer.addWidget(self.review_button)
@@ -1003,6 +1013,7 @@ class Studio(W.QMainWindow):
             self.action_header.tools.append(tool)
         layout.addWidget(self.action_header)
         self.detail_status = label("", "muted")
+        self.detail_status.setWordWrap(True)
         layout.addWidget(self.detail_status)
         self.alias = W.QLineEdit(placeholderText=tr_text("Python adı"), objectName="alias")
         self.alias.setAccessibleName(tr_text("Python adı"))
@@ -1078,6 +1089,10 @@ class Studio(W.QMainWindow):
         self.summary_text = label(tr_text("Taranan nesnelerin verileri burada görünür."), "muted")
         self.summary_text.setWordWrap(True)
         summary_layout.addWidget(self.summary_text)
+        self.confidence_reason = label("", "muted")
+        self.confidence_reason.setWordWrap(True)
+        self.confidence_reason.setTextInteractionFlags(C.Qt.TextSelectableByMouse | C.Qt.TextSelectableByKeyboard)
+        summary_layout.addWidget(self.confidence_reason)
         summary_layout.addWidget(self.description)
         summary_layout.addStretch()
         self.inspector.addTab(self.summary_page, tr_text("Özet"))
@@ -1877,7 +1892,7 @@ class Studio(W.QMainWindow):
         self.suggest_name_button.setEnabled(self.alias.isEnabled())
         record = self.active_record
         self.suggest_name_button.setVisible(bool(record and (
-            (not record["label"].strip() and not record.get("display_label", "").strip()) or
+            ((not record["label"].strip() or generic_label(record["label"])) and not record.get("display_label")) or
             not valid_alias(record["alias"]))))
         self.description.setEnabled(editing and self.active_record is not None)
         self.rename_scope_button.setEnabled(editing and not busy)
@@ -1895,6 +1910,8 @@ class Studio(W.QMainWindow):
             tool.setEnabled(editing and not busy)
         self.export_button.setEnabled(editing and not busy and bool(self.catalog.records))
         self.review_button.setEnabled(editing and not busy)
+        self.report_button.setVisible(bool(self.scan_report.passes))
+        self.report_button.setEnabled(editing and not busy)
         self.export_review.setEnabled(editing and not busy)
         self.preview_button.setEnabled(editing and bool(self.catalog.records))
         self.field_mode.setEnabled(editing and not busy)
@@ -1962,6 +1979,7 @@ class Studio(W.QMainWindow):
             self.session.close()
         self.session = session
         if session is not None:
+            self.scan_report = ScanReport()
             self.source = "Tarama bekleniyor"
         self.active_title = session.titles[0] if session else None
         self.open_tabs.clear()
@@ -2020,6 +2038,10 @@ class Studio(W.QMainWindow):
         else:
             catalog = self.catalog
             changes = []
+            if not job.action:
+                if not self.live:
+                    self.scan_report = ScanReport()
+                self.scan_report.observe(snapshots, job.scan_seconds)
             for title, (rows, coverage, bounds, source) in snapshots:
                 records = [row for row, _, _ in rows]
                 catalog, delta = catalog.merge(records, self.session.kind, title.split(" · ")[0], coverage)
@@ -2080,6 +2102,7 @@ class Studio(W.QMainWindow):
             self.pick_point = None
             if not job.cancelled.is_set():
                 if self.live:
+                    self.scan_report.interrupted = True
                     self.stop_live()
                 details = error_text(message)
                 if job.action:
@@ -2196,6 +2219,7 @@ class Studio(W.QMainWindow):
         self.clear_export()
         self.live_log = []
         self.live_seen.clear()
+        self.scan_report = ScanReport()
         self.notify(tr_text("Canlı tarama başladı. Sekmeleri ve açılan pencereleri gezinebilirsiniz."), True)
         self.live_timer.start()
         self.live_tick()
@@ -2259,9 +2283,7 @@ class Studio(W.QMainWindow):
                           + (record["label"], record["window"], record["tab"], record["role"],
                              tr_text(ROLES.get(display_role(record), "")),
                              property_text(record["properties"].get("value", {"status": "unknown"}))))))]
-        self.items.sort(key=lambda record: (record["fixture"], record["window"] != "Settings Window",
-                                            record["window"], tuple(record.get("tab_order", ())), record["tab"],
-                                            tuple(record.get("layout_order", ()))))
+        self.items.sort(key=object_order)
         self.table.blockSignals(True)
         self.table.setUpdatesEnabled(False)
         self.table.setSortingEnabled(False)
@@ -2484,9 +2506,7 @@ class Studio(W.QMainWindow):
             return scope_title(record) + " · " + capture.SUFFIX[record["fixture"]]
         if record["role"] == "tabitem" and record["tab"]:
             return scope_title(record, record["tab"])
-        return ((record.get("display_label") if not record["label"].strip() else None)
-                or record["properties"].get("caption", {}).get("value")
-                or record["label"] or record["alias"] or tr_text("(etiketsiz)"))
+        return naming_label(record) or record["label"] or record["alias"] or tr_text("(etiketsiz)")
 
     def row_text(self, record, all_fixtures):
         state = "ambiguous" if id(record) in self.ambiguous_rows else record["availability"]
@@ -2514,6 +2534,117 @@ class Studio(W.QMainWindow):
             self.report(tr_text("Birden fazla satır aynı seçiciyi kullanıyor."))
         else:
             self.notify(tr_text("Bu nesneyi görmek için arama ve tür filtrelerini temizleyin."))
+
+    def show_scan_report(self):
+        report = self.scan_report
+        entries = report.entries()
+        counts = report.counts()
+        dialog = StudioDialog(self, tr_text("Tarama Raporu"))
+        dialog.setSizeGripEnabled(True)
+        screen = self.windowHandle().screen().availableGeometry()
+        dialog.resize(min(990, screen.width() - 40), min(620, screen.height() - 40))
+        targets = label("  ·  ".join(sorted(report.windows)), "heading")
+        targets.setWordWrap(True)
+        dialog.content.addWidget(targets)
+        stats = tr_text("{} nesne   ·   {} tur   ·   Toplam okuma {:.2f} sn   ·   Ortalama {:.0f} ms").format(
+            len(entries), report.passes, report.seconds, report.seconds * 1000 / max(1, report.passes))
+        if report.interrupted:
+            stats = tr_text("Tarama kesildi") + "   ·   " + stats
+        dialog.content.addWidget(label(stats, "muted"))
+        providers = label("  ·  ".join(tr_text(SOURCES.get(s, s)) for s in sorted(report.sources)), "muted")
+        providers.setWordWrap(True)
+        dialog.content.addWidget(providers)
+        body = W.QHBoxLayout()
+        filters = W.QListWidget()
+        filters.setAccessibleName(tr_text("Rapor filtresi"))
+        filters.setStyleSheet("QListWidget::item { padding: 6px 8px; }")
+        categories = [("", "Tüm nesneler"), ("unique", "Tekil seçici"), ("ambiguous", "Belirsiz seçici"),
+                      ("missing", "Eksik veya genel etiket"), ("readonly", "Salt okunur"), ("hidden", "Gizli"),
+                      ("partial", "Eksik liste veya tablo"), ("unsupported", "Temel veri desteklenmiyor")]
+        categories.extend((level, "Güven · " + CONFIDENCE[level]) for level in ("high", "medium", "low", "unknown"))
+        for code, title in categories:
+            count = counts[code] if code else len(entries)
+            item = W.QListWidgetItem("{}   ·   {}".format(tr_text(title), count), filters)
+            item.setData(C.Qt.UserRole, code)
+            item.setToolTip(item.text())
+            if code and not count:
+                item.setFlags(item.flags() & ~C.Qt.ItemIsEnabled)
+        filters.setFixedWidth(min(300, filters.sizeHintForColumn(0) + 24))
+        body.addWidget(filters)
+        table = W.QTableWidget(len(entries), 4)
+        table.setAccessibleName(tr_text("Tarama Raporu"))
+        table.setHorizontalHeaderLabels([tr_text(s) for s in ("Nesne", "Tür", "Tanıma güveni", "Konum")])
+        table.verticalHeader().hide()
+        table.verticalHeader().setDefaultSectionSize(max(31, table.fontMetrics().height() + 12))
+        table.setSelectionMode(W.QAbstractItemView.SingleSelection)
+        table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
+        table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
+        table.setShowGrid(False)
+        table.setAlternatingRowColors(True)
+        header = table.horizontalHeader()
+        header.setDefaultAlignment(C.Qt.AlignLeft | C.Qt.AlignVCenter)
+        header.setSectionResizeMode(W.QHeaderView.Stretch)
+        for column in (1, 2):
+            header.setSectionResizeMode(column, W.QHeaderView.ResizeToContents)
+        for row, entry in enumerate(entries):
+            grade = entry.assessment.level
+            values = (entry.name or tr_text("(etiketsiz)"), technical_type(entry.role),
+                      tr_text(CONFIDENCE[grade]), entry.path)
+            for column, value in enumerate(values):
+                item = W.QTableWidgetItem(value)
+                item.setToolTip(evidence_text(entry.assessment) if column == 2 else value)
+                if column == 2:
+                    color = {"high": "accent", "low": "warning", "ambiguous": "error"}.get(grade, "muted")
+                    item.setForeground(G.QColor(DARK[color]))
+                table.setItem(row, column, item)
+        body.addWidget(table, 1)
+        dialog.content.addLayout(body, 1)
+        reason = label("", "muted")
+        reason.setWordWrap(True)
+        reason.setTextInteractionFlags(C.Qt.TextSelectableByMouse)
+        dialog.content.addWidget(reason)
+        footer = W.QHBoxLayout()
+        note = label(tr_text("Her seçicinin son gözlemi gösterilir. Filtreler örtüşebilir."), "muted")
+        note.setWordWrap(True)
+        footer.addWidget(note, 1)
+        footer.addWidget(button(tr_text("Kapat"), dialog.reject))
+        go = button(tr_text("Nesneye Git"), dialog.accept, primary=True)
+        footer.addWidget(go)
+        dialog.content.addLayout(footer)
+
+        def update_reason():
+            entry = entries[table.currentRow()] if table.currentRow() >= 0 else None
+            reason.setText(evidence_text(entry.assessment) if entry else tr_text("Eşleşen nesne yok"))
+            go.setEnabled(bool(entry and "unique" in entry.flags))
+
+        def filter_report():
+            code = filters.currentItem().data(C.Qt.UserRole)
+            first = None
+            for row, entry in enumerate(entries):
+                show = not code or code in entry.flags
+                table.setRowHidden(row, not show)
+                if show and first is None:
+                    first = row
+            if first is not None:
+                table.setCurrentCell(first, 0)
+                table.scrollToItem(table.item(first, 0))
+            update_reason()
+
+        filters.currentRowChanged.connect(filter_report)
+        table.currentCellChanged.connect(update_reason)
+        table.cellDoubleClicked.connect(lambda: go.click())
+        filters.setCurrentRow(0)
+        table.setFocus()
+        if dialog.exec_() and go.isEnabled():
+            entry = entries[table.currentRow()]
+            self.search.clear()
+            self.role.setCurrentIndex(0)
+            self.select_key(entry.identity)
+            if self.active_record and key(self.active_record) == entry.identity:
+                if self.details.isHidden():
+                    self.toggle_details()
+                self.inspector.setCurrentWidget(self.properties)
+        dialog.deleteLater()
 
     def show_review(self, findings):
         if not findings:
@@ -2664,17 +2795,28 @@ class Studio(W.QMainWindow):
         self.breadcrumb.setText(" › ".join(filter(None, (scope_title(record), display_tab(record), record["panel"])))
                                 if record else "")
         self.breadcrumb.setVisible(bool(self.breadcrumb.text()))
-        self.detail_status.setText("{}  ·  {}".format(role_text(record),
-                                                       self.row_text(record, False)[-1]) if record else "")
+        if record:
+            rating = assess(record, id(record) in self.ambiguous_rows)
+            confidence = tr_text(CONFIDENCE[rating.level])
+            self.detail_status.setText("  ·  ".join((role_text(record), self.row_text(record, False)[-1],
+                                                      tr_text("Tanıma güveni") + " · " + confidence)))
+            self.detail_status.setToolTip(evidence_text(rating))
+            self.confidence_reason.setText(evidence_text(rating))
+        else:
+            self.detail_status.clear()
+            self.confidence_reason.clear()
+        self.confidence_reason.setVisible(bool(record))
         self.detail_status.setVisible(record is not None)
         self.summary_text.setText(self.read_feedback(record, summary=True) if record else
                                   tr_text("Taranan nesnelerin verileri burada görünür."))
         if record:
             props = record["properties"]
             fields = [(tr_text("Kaynak etiketi"), record["label"].strip() or "—"), (tr_text("Kaynak"), tr_text(SOURCES.get(record["source"], record["source"]))),
+                      (tr_text("Tanıma güveni"), confidence),
+                      (tr_text("Dayanak"), evidence_text(rating)),
                       (tr_text("Durum"), self.row_text(record, False)[-1]),
                       (tr_text("Seçici eşleşmesi"), tr_text("Belirsiz") if id(record) in self.ambiguous_rows else tr_text("Gözlemlenen kapsamda tekil"))]
-            if not record["label"].strip() and record.get("display_label"):
+            if record.get("display_label"):
                 fields.append((tr_text("Katalog etiketi"), record["display_label"]))
             if "caption" in props:
                 fields.append((tr_text("İlişkili etiket"), property_text(props["caption"])))
@@ -3574,7 +3716,7 @@ class Studio(W.QMainWindow):
         if not record or not self.suggest_name_button.isVisible() or not self.suggest_name_button.isEnabled():
             return
         label, alias = suggest_missing_names(record, self.catalog.records, role_text(record))
-        if not record["label"].strip() and not record.get("display_label", "").strip():
+        if (not record["label"].strip() or generic_label(record["label"])) and not record.get("display_label"):
             record["display_label"] = label
         if not valid_alias(record["alias"]):
             self.alias_drafts.pop(self.alias_draft_key(), None)
@@ -3611,6 +3753,7 @@ class Studio(W.QMainWindow):
                 target = Path(path).resolve()
                 original = target.read_bytes()
                 self.catalog = Catalog.from_document(catalog_document(target, original))
+                self.scan_report = ScanReport()
                 self.template_choices.clear()
                 self.template_focus = None
                 self.opened_catalog = target, original

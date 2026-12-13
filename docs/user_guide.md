@@ -25,6 +25,17 @@ Python adını kopyalama, kaydetme ve geri alma simgeleri ad alanının yanında
 
 Tablo başlıkları yerel sıralama yapar. **Satır / Sütun → Git** sıralama sonrasında da özgün koordinatı kullanır. Seçili hücre, CSV veya JSON panoya kopyalanabilir.
 
+## Bir nesnenin nasıl tanındığını inceleyin
+
+1. **Canlı Tarama** ile hedefi seçin. İlgili sekmeleri açın ve en az bir okuma tamamlanınca **Taramayı Durdur** düğmesine basın. Alt çubuktan **Tarama Raporu**’nu açın.
+2. Önce **Belirsiz seçici**, ardından **Eksik veya genel etiket** ve **Güven · Düşük** filtrelerini inceleyin. Bir nesne birden çok filtreye girebilir. Rapor, gözlenen pencereyi ve gizli kayıtları da içerir. Bu yüzden toplam, canlı görünür nesne sayısından farklı olabilir. Henüz ziyaret edilmemiş ve sağlayıcının sunmadığı nesneler sayılamaz.
+3. Satırı seçince eşleşmenin dayanağı altta görünür. **Nesneye Git** tekil kaydın **Özellikler** sekmesini açar. Aynı seçiciyle birden çok nesne bulunduğunda bu düğme devre dışıdır. Farklı Python adları vererek çakışmayı çözemezsiniz.
+4. **Tanıma güveni** ve **Dayanak** alanlarına bakın. Yüksek güven, kapsamda tekil anlamlı bir kimlik veya açık etiket bağı olduğunu gösterir. Orta güvende yerleşimi veya aynı türdeki tekil adı kontrol edin. Düşük güvende ayırt edici veri yetersizdir. Bilinmiyor durumunda güncel bir gözlem veya eşleşme sayısı eksiktir. Bu sınıflar başarı yüzdesi vermez.
+
+Örneğin iki iç sekmede de `Mode` varsa Python adı sekme yolunu da içerir. Kaynakta yalnızca `Input_2` gibi bir ad varsa uygulama aynı gruptaki uygun etiketi ve tekil teknik kimliği değerlendirir. **Ad Öner** ile oluşturduğunuz katalog adı veya F2 ile verdiğiniz özel ad, kaynak etiketini ve güven düzeyini değiştirmez.
+
+Rapor oturum belleğinde tutulur. Aynı seçicinin son gözlemi gösterilir. Toplam süre tamamlanan okuma turlarını, ortalama ise tur başına okuma süresini ölçer.
+
 ## Bir değişikliği doğrulayın
 
 Bir nesnede **Kontrol**’e basın. Okunacak alanı, beklenen değeri ve bekleme süresini seçin. Varsayılan süre 2 saniyedir. **Doğrulanan son değer** alanı örneğin Apply ile uyguladığı değeri kontrol eder. Eşleşmede okunan değer, süre dolduğunda beklenen ve son okunan değer gösterilir. Beklerken hedef örnekte değişiklik yapabilir veya Inspector’da kayıtlar arasında gezinebilirsiniz. **İptal Et** veya yeni bir nesne işlemi beklemeyi durdurur.
