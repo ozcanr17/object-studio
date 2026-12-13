@@ -378,7 +378,7 @@ def main():
         click(studio.caption_controls["maximize"])
         QTest.qWait(80)
         assert not studio.isMaximized() and studio.size() == expected
-        for widget in (studio.targets, studio.live_button, studio.search, studio.list_view, studio.export_button):
+        for widget in (studio.pick_button, studio.live_button, studio.search, studio.list_view, studio.export_button):
             top = widget.mapTo(studio, C.QPoint(0, 0))
             assert studio.rect().contains(C.QRect(top, widget.size())), widget.objectName()
         assert studio.details.isVisible() and studio.list_view.currentWidget() is studio.empty
@@ -493,7 +493,8 @@ def main():
             show_studio(studio)
             started = perf_counter()
             QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
-            assert studio.live and not studio.pick_armed
+            assert studio.pick_armed and not studio.live
+            native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.live and len(studio.catalog.records) > 1)
             show_studio(studio)
             QTest.keyClick(studio, C.Qt.Key_2, C.Qt.ControlModifier)
@@ -707,7 +708,7 @@ def main():
             show_studio(studio)
             panel_rect = studio.columns.geometry()
             click(studio.live_button)
-            assert studio.live and not studio.pick_armed
+            assert studio.pick_armed and not studio.live
             assert studio.columns.geometry() == panel_rect
             native_click(qt, title, ("Lists", "TabItem"))
             wait_until(lambda: studio.live)

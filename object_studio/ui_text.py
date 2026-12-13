@@ -363,10 +363,9 @@ bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini sakl
 
 <h3>1. İlk nesnenizi bulun</h3>
 <p>Qt örneğini proje dizininden başlatın. Windows’ta <code>open-qt.bat</code>, Linux’ta
-<code>bash open-qt.sh</code> komutunu kullanın. Açılan örneği <b>Hedef pencere</b> listesinden
-seçin. Pencere adının bir bölümünü yazarak arayabilirsiniz. Linux X11’de liste, açılan ve
-kapanan pencerelerle güncellenir. Kayıtlı örnek dışındaki pencerelerde sağlayıcı uyarısı
-gösterilir. Yanındaki ok düğmesi desteklenen örneği öne getirir.</p>
+<code>bash open-qt.sh</code> komutunu kullanın. Inspector ile örneği aynı kullanıcı, masaüstü ve proje klasöründe açın.
+Üst çubuktan işlemi seçip örnek pencerenin görünen kısmına tıklayın.
+Sağda ana pencere adı görünür. Beklerken Esc ile iptal edebilirsiniz.</p>
 <p><b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
 eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
@@ -376,13 +375,13 @@ Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
 
 <h3>2. Bir pencereyi keşfedin</h3>
-<p><b>Canlı Tarama</b>’yı (Ctrl+2) başlatın ve <b>Lists</b>, <b>Advanced</b> gibi
+<p><b>Canlı Tarama</b>’ya (Ctrl+2), ardından örnek pencereye tıklayın. <b>Lists</b>, <b>Advanced</b> gibi
 sekme ve iç sekmeleri açın. Tarama, örneğin açık ikincil pencerelerini de izler.
 Qt’de <b>General</b> sekmesindeki <b>Open Secondary Window</b> ile bunu deneyin.
 Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İşiniz bitince
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
 <p>JavaFX örneğini Windows’ta <code>open-javafx.bat</code>, Linux’ta <code>bash open-javafx.sh</code>
-ile başlatın. <b>Hedef pencere</b> listesinden seçin ve <b>Canlı Tarama</b>’yı başlatın.
+ile başlatın. <b>Canlı Tarama</b>’ya, ardından JavaFX penceresinin içine tıklayın.
 Örnek, kayıtlı nesnelerin yanı sıra sahne ağacında bulduğu standart denetimleri de bildirir.
 Örneğin <b>Temperature</b> sekmesindeki <b>Temperature progress</b> değerini <b>Oku</b> ile yenileyebilirsiniz.
 <b>Göster</b> desteklenen kayıtlı nesnelerde ilgili sekmeyi açıp sarı çerçeve çizer.</p>
@@ -499,21 +498,21 @@ object's data, available actions and locator. Change the interface language from
 gear icon in the title bar.</p>
 <h3>1. Find your first object</h3>
 <p>Start the Qt sample from the project directory with <code>open-qt.bat</code> on Windows
-or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target window</b> list or type part of
-its name. On Linux X11, the list updates as windows open or close. Windows outside the
-registered fixtures display a provider warning. The adjacent arrow brings a supported sample forward.</p>
+or <code>bash open-qt.sh</code> on Linux. Use the same account, desktop and project folder for both programs.
+Choose an action, then click the visible part of the sample. The toolbar shows the main window name.
+Press Esc to cancel selection.</p>
 <p>Choose <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
 The catalog adds it or selects its existing record. In an open Qt sample,
 <b>Highlight</b> opens the corresponding tab and outlines the verified match.
 Select the window in the tree and click <b>Highlight</b> to outline the entire window.
 You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
-<p>Start <b>Live Capture</b> (Ctrl+2) and browse <b>Lists</b>, <b>Advanced</b>
+<p>Choose <b>Live Capture</b> (Ctrl+2), click the sample window and browse <b>Lists</b>, <b>Advanced</b>
 and their nested tabs. Capture also watches the sample’s open secondary windows.
 To try this in Qt, use <b>Open Secondary Window</b> on <b>General</b>. The footer counts distinct objects
 observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
 <p>Start JavaFX with <code>open-javafx.bat</code> on Windows or <code>bash open-javafx.sh</code>
-on Linux. Select it from <b>Target window</b> and choose <b>Live Capture</b>.
+on Linux. Choose <b>Live Capture</b>, then click inside the JavaFX window.
 The sample also reports standard controls discovered in its scene graph. For example, use
 <b>Read</b> to refresh <b>Temperature progress</b> on the <b>Temperature</b> tab.
 <b>Highlight</b> opens the relevant tab and outlines supported registered objects.</p>

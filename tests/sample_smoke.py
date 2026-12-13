@@ -85,7 +85,7 @@ def check(studio, kind, evidence):
         assert "Eşleşen değer · " + matched in studio.action_feedback.text(), studio.action_feedback.text()
 
     if kind == "javafx":
-        studio.toggle_live()
+        studio.begin_live()
         wait_for(lambda: any(row["label"] == "Studio Inventory Lab" and row["tab"] == ""
                              and row["source"] == capture.FX_SCENE_SOURCE for row in studio.catalog.records))
         capture.open_fixture_tab(session, "Settings Window", "Advanced › Defaults", cancelled)
@@ -335,7 +335,7 @@ def check(studio, kind, evidence):
     if kind == "javafx":
         assert display_role(get("Category", "combobox")) == "combobox"
     if kind == "javafx" or sys.platform.startswith("linux"):
-        studio.toggle_live()
+        studio.begin_live()
         wait_for(lambda: studio.live_seen)
         seen = len(studio.live_seen)
         assert studio.table_summary.text().startswith("Canlı · {} ".format(seen))
@@ -604,40 +604,68 @@ def main():
 
 
 def check_unregistered_target(studio):
-    assert studio.targets.isEnabled() and studio.session is None
-    W.QApplication.setActiveWindow(studio)
-    editor = studio.targets.lineEdit()
-    editor.setFocus()
-    QTest.keyClicks(editor, "Synthetic")
-    assert editor.text() == "Synthetic"
-    # This independent test window publishes X11 title metadata only.
-    process = subprocess.Popen([sys.executable, "-c", "from PyQt5.QtCore import Qt\n"
-                                "from PyQt5.QtWidgets import QApplication, QWidget\n"
-                                "app = QApplication([]); widget = QWidget()\n"
-                                "widget.setAttribute(Qt.WA_ShowWithoutActivating)\n"
-                                "widget.setWindowFlag(Qt.WindowDoesNotAcceptFocus)\n"
-                                "widget.setWindowTitle('Synthetic window without reader'); widget.show()\n"
-                                "app.exec_()"], stdout=subprocess.DEVNULL)
-    try:
-        def found():
-            return next((index for index in range(1, studio.targets.count())
-                         if studio.targets.itemText(index).startswith("Synthetic window without reader")), None)
+    assert studio.session is None and studio.live_button.isEnabled() and studio.pick_button.isEnabled()
+    assert not studio.target_name.text()
+    studio.live_button.click()
+    assert studio.pick_armed and not studio.live
+    QTest.keyClick(studio, C.Qt.Key_Escape)
+    assert not studio.pick_armed and W.QWidget.mouseGrabber() is None
+    studio.pick_button.click()
+    studio.finish_pick((studio.x() + 30, studio.y() + 30))
+    assert studio.session is None and studio.live_button.isEnabled()
+    assert "open-javafx" in studio.statusBar().currentMessage()
+    print("PASS cancel and unsupported window without disabling capture", flush=True)
 
-        wait_for(found)
-        assert editor.text() == "Synthetic", (editor.text(), editor.hasFocus(), editor.isModified())
-        editor.setText("Synthetic window without reader")
-        QTest.keyClick(editor, C.Qt.Key_Return)
-        assert str(studio.targets.currentData()).startswith("x11:")
-        assert not studio.live_button.isEnabled() and studio.session is None
-        assert "bir okuma sağlayıcısı yok" in studio.statusBar().currentMessage()
-    finally:
-        process.terminate()
-        process.wait(timeout=4)
-    wait_for(lambda: found() is None and studio.targets.currentData() is None)
-    point = studio.targets.mapTo(studio.header, studio.targets.rect().center())
-    assert not studio.header.can_drag_at(point)
-    assert studio.header.can_drag_at(studio.header_brand.geometry().center())
-    print("PASS Linux target list: typing before launch, X11-only warning, disappearance and caption drag boundary", flush=True)
+
+def click_name(studio, session, live):
+    title = session.titles[0]
+    wait_for(lambda: capture.session_windows(session).get(title))
+    if os.name == "nt":
+        capture.adapter().show_window(session, title)
+    QTest.qWait(350)
+    rows = capture.scan(session, title, Event())[0]
+    rect, = [rect for row, rect, _ in rows if row["label"] == "Name" and row["tab"] == "General"
+             and row["role"] == "textbox" and rect]
+    x, y = int(rect[0] + rect[2] / 2), int(rect[1] + rect[3] / 2)
+    button = studio.live_button if live else studio.pick_button
+    if sys.platform.startswith("linux"):
+        from object_studio.platforms.x11_windows import window_at
+        # Mirror a partially overlapping desktop. Keep the target point exposed
+        # when pressing the toolbar raises Studio above the sample.
+        studio.resize(960, 620)
+        x = int(rect[0] + rect[2] - 30)
+        studio.move(0, 30)
+        studio.raise_()
+        studio.activateWindow()
+        QTest.qWait(250)
+        center = button.mapToGlobal(button.rect().center())
+        assert window_at((center.x(), center.y())).pid == os.getpid()
+        subprocess.check_call(["xdotool", "mousemove", str(center.x()), str(center.y()), "click", "1"])
+        wait_for(lambda: studio.pick_armed)
+    else:
+        QTest.mouseClick(button, C.Qt.LeftButton)
+    assert studio.pick_armed and studio.pick_live == live, studio.statusBar().currentMessage()
+    if os.name == "nt":
+        platform = capture.adapter()
+        platform.user32.SetCursorPos(x, y)
+        assert platform.clicked_window((x, y))[0] == session.pid
+        platform.user32.mouse_event(2, 0, 0, 0, 0)
+        QTest.qWait(85)
+        platform.user32.mouse_event(4, 0, 0, 0, 0)
+    else:
+        assert window_at((x, y)).pid == session.pid, window_at((x, y))
+        subprocess.check_call(["xdotool", "mousemove", str(x), str(y), "click", "1"])
+    wait_for(lambda: not studio.pick_armed)
+    assert studio.session and studio.session.pid == session.pid, studio.statusBar().currentMessage()
+    assert studio.target_name.text() == title
+    assert studio.live == live
+    if live:
+        wait_for(lambda: studio.live_seen)
+        studio.live_button.click()
+        wait_for(lambda: studio.job is None)
+    else:
+        wait_for(lambda: studio.job is None)
+        assert studio.active_record and studio.active_record["label"] == "Name", studio.statusBar().currentMessage()
 
 
 def check_standalone(studio, kind, evidence, launcher_temp):
@@ -650,11 +678,17 @@ def check_standalone(studio, kind, evidence, launcher_temp):
     try:
         session = wait_for(lambda: next((target for target in registered_targets()
                                          if target.id not in previous and target.kind == kind), None))
-        target_index = wait_for(lambda: studio.targets.findData(session.id) + 1) - 1
-        assert target_index >= 0, (kind, session.id)
-        studio.targets.setCurrentIndex(target_index)
-        assert studio.targets.mapTo(studio, C.QPoint()).x() < studio.live_button.mapTo(studio, C.QPoint()).x()
         assert studio.live_button.mapTo(studio, C.QPoint()).x() < studio.pick_button.mapTo(studio, C.QPoint()).x()
+        click_name(studio, session, True)
+        studio.set_target(None)
+        click_name(studio, session, False)
+        studio.resize(1280, 720)
+        studio.move(0, 30)
+        QTest.qWait(150)
+        assert studio.detail_title.geometry().right() < studio.action_tools["read"].geometry().left()
+        print("PASS {}: native Live and Pick clicks without previous target".format(kind), flush=True)
+        if evidence:
+            studio.grab().save(str(evidence / (kind + "-click-target.png")))
         check(studio, kind, evidence)
         studio.set_target(None)
         assert process.poll() is None, "Detaching Inspector closed the standalone fixture"

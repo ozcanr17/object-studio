@@ -99,6 +99,11 @@ def escape_pressed():
     return bool(user32.GetAsyncKeyState(0x1B) & 0x8001)
 
 
+def clicked_window(position):
+    handle = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(*position)), 2)
+    return owner(handle), handle
+
+
 def pick_scope(session, position=None):
     allowed = {handle: title for title, handle in windows(session).items() if handle}
     foreground = user32.GetForegroundWindow()

@@ -1,11 +1,16 @@
-"""Read X11 top-level window names without opening an accessibility provider."""
+"""Resolve one native click through X11 window-manager frames, without AT-SPI."""
 from collections import namedtuple
 import ctypes as C
 from ctypes.util import find_library
 from functools import lru_cache
 
 
-Window = namedtuple("Window", "id pid title application")
+Window = namedtuple("Window", "id pid title")
+
+
+class Translation(C.Structure):
+    _fields_ = [("response", C.c_uint8), ("same_screen", C.c_uint8), ("sequence", C.c_uint16),
+                ("length", C.c_uint32), ("child", C.c_uint32)]
 
 
 class Reply(C.Structure):
@@ -32,6 +37,8 @@ def libraries():
         (xcb, "xcb_screen_next", None, (C.POINTER(Iterator),)),
         (xcb, "xcb_intern_atom", uint, (ptr, C.c_uint8, C.c_uint16, C.c_char_p)),
         (xcb, "xcb_intern_atom_reply", C.POINTER(C.c_uint32), (ptr, uint, ptr)),
+        (xcb, "xcb_translate_coordinates", uint, (ptr, uint, uint, C.c_int16, C.c_int16)),
+        (xcb, "xcb_translate_coordinates_reply", C.POINTER(Translation), (ptr, uint, ptr)),
         (xcb, "xcb_get_property", uint, (ptr, C.c_uint8, uint, uint, uint, uint, uint)),
         (xcb, "xcb_get_property_reply", C.POINTER(Reply), (ptr, uint, ptr)),
         (xcb, "xcb_get_property_value", ptr, (C.POINTER(Reply),)),
@@ -43,22 +50,22 @@ def libraries():
     return xcb, libc
 
 
-def windows():
+def window_at(point):
     try:
         xcb, libc = libraries()
     except OSError:
-        return []
+        return None
     screen = C.c_int()
     connection = xcb.xcb_connect(None, C.byref(screen))
     try:
         if xcb.xcb_connection_has_error(connection):
-            return []
+            return None
         root = xcb.xcb_setup_roots_iterator(xcb.xcb_get_setup(connection))
         for _ in range(screen.value):
             xcb.xcb_screen_next(C.byref(root))
         if not root.remaining:
-            return []
-        names = (b"_NET_CLIENT_LIST", b"_NET_WM_PID", b"_NET_WM_NAME", b"WM_NAME", b"WM_CLASS")
+            return None
+        names = (b"_NET_WM_PID", b"_NET_WM_NAME", b"WM_NAME")
         cookies = {name: xcb.xcb_intern_atom(connection, True, len(name), name) for name in names}
         atoms = {}
         for name, cookie in cookies.items():
@@ -85,19 +92,21 @@ def windows():
             finally:
                 libc.free(reply)
 
-        clients = value(request(root.data[0], b"_NET_CLIENT_LIST"))
-        if not isinstance(clients, list):
-            return []
-        pending = [(window, [request(window, name) for name in names[1:]]) for window in clients]
-        result = []
-        for window, properties in pending:
-            pids, title, legacy, application = map(value, properties)
-            if all(field is None for field in (pids, title, legacy, application)):
-                continue  # The window may have closed since the client list was read.
-            pid = pids[0] if isinstance(pids, list) and pids else None
-            title = next((" ".join(name.split()) for name in (title, legacy) if isinstance(name, str) and name.strip()), "")
-            application = (application or "").strip("\0").split("\0")[-1] if isinstance(application, str) else ""
-            result.append(Window(window, pid, title, application))
-        return result
+        # Starting at the root prevents selecting an obscured fixture by bounds alone.
+        window = root.data[0]
+        for _ in range(16):
+            cookie = xcb.xcb_translate_coordinates(connection, root.data[0], window, *point)
+            reply = xcb.xcb_translate_coordinates_reply(connection, cookie, None)
+            if not reply:
+                return None
+            window = reply.contents.child if reply.contents.same_screen else 0
+            libc.free(reply)
+            if not window:
+                return None
+            pids = value(request(window, b"_NET_WM_PID"))
+            if isinstance(pids, list) and len(pids) == 1:
+                title = value(request(window, b"_NET_WM_NAME")) or value(request(window, b"WM_NAME"))
+                return Window(window, pids[0], title if isinstance(title, str) else "")
+        return None
     finally:
         xcb.xcb_disconnect(connection)

@@ -1171,7 +1171,9 @@ def fixture_window_record(session, title, source, bounds, version=None, native=N
                          observation=observation), session.kind, source)
 
 
-def session_windows(session):
+def session_windows(session, cancelled=None):
+    if getattr(session, "reader_socket", None):
+        return session.atspi_request("windows", cancelled=cancelled)
     if getattr(session, "uses_fixture_model", False):
         session.check()
         return {title: title for title in session.titles}

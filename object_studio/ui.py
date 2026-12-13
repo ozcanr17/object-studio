@@ -19,7 +19,7 @@ from .colors import color_family
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
-from .fixture_registry import registered_targets
+from .fixture_registry import clicked_target
 from .i18n import set_language, translate as tr_text
 from .objects import LARGE_LITERAL, catalog_document, load_objects, objects_file, preview_catalog_save, project_name
 from .typography import Typography
@@ -76,8 +76,7 @@ def stylesheet(theme):
         QLineEdit, QComboBox {{ padding:3px 8px; min-height:{control_height}px; }}
         QComboBox {{ padding-right:28px; }}
         /* List-box mode respects the visible row limit and uses a scrollbar. */
-        QComboBox#inspectorChoice, QComboBox#exportObjectJump, QComboBox#objectTypeFilter,
-        QComboBox#captureTarget {{ combobox-popup:0; }}
+        QComboBox#inspectorChoice, QComboBox#exportObjectJump, QComboBox#objectTypeFilter {{ combobox-popup:0; }}
         QComboBox::drop-down {{ subcontrol-origin:padding; subcontrol-position:top right;
                                width:26px; border:none; background:transparent; }}
         QComboBox::down-arrow {{ image:url("{chevron}"); width:12px; height:12px; }}
@@ -92,7 +91,6 @@ def stylesheet(theme):
         QToolButton#inspectorAction {{ border:1px solid {border}; border-radius:5px; padding:2px 5px;
                                        min-height:{button_height}px; }}
         QComboBox QAbstractItemView, QMenu {{ background:{surface}; border:1px solid {border}; selection-background-color:{hover}; }}
-        QComboBox#captureTarget QLineEdit {{ background:transparent; border:0; padding:0; }}
         QMenu::item {{ padding:6px 18px; }}
         QPushButton {{ background:{surface}; border:1px solid {border}; border-radius:5px;
                        padding:2px 7px; min-height:{button_height}px; font-weight:600; }}
@@ -317,25 +315,6 @@ class CaptionBar(W.QWidget):
 
     def mouseReleaseEvent(self, event):
         self.offset = None
-
-
-class TargetCombo(W.QComboBox):
-    opening = C.pyqtSignal()
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.setEditable(True)
-        self.restore_timer = C.QTimer(self, interval=0, singleShot=True)
-        self.restore_timer.timeout.connect(self.restore_text)
-        self.lineEdit().editingFinished.connect(self.restore_timer.start)
-
-    def showPopup(self):
-        self.opening.emit()
-        super().showPopup()
-
-    def restore_text(self):
-        title = self.itemText(self.currentIndex()) if self.currentData() else ""
-        self.setEditText(title)
 
 
 class StudioDialog(W.QDialog):
@@ -563,18 +542,13 @@ class ScanJob(C.QRunnable):
                 elif action == "navigate":
                     capture.open_fixture_tab(self.session, record["window"], value, self.cancelled)
                     result = None
-                elif action == "focus":
-                    if not capture.focus_fixture(self.session, self.title, self.cancelled):
-                        raise RuntimeError(tr_text("Hedef pencere öne getirilemedi."))
-                    self.signals.done.emit(self, [])
-                    return
                 else:
                     result = capture.perform_action(self.session, record, action, value, self.cancelled)
                 if action in ("read", "highlight"):
                     self.signals.done.emit(self, [(self.title, result)])
                     return
                 self.applied = True
-            titles = [self.title] if self.title else list(capture.session_windows(self.session))
+            titles = [self.title] if self.title else list(capture.session_windows(self.session, self.cancelled))
             if self.live_scope is not None:
                 titles = [title for title in self.live_scope if title in titles]
             snapshots = []
@@ -582,7 +556,7 @@ class ScanJob(C.QRunnable):
                 try:
                     snapshot = capture.scan(self.session, title, self.cancelled)
                 except (RuntimeError, OSError):
-                    if self.live_scope is None or self.cancelled.is_set() or title in capture.session_windows(self.session):
+                    if self.live_scope is None or self.cancelled.is_set() or title in capture.session_windows(self.session, self.cancelled):
                         raise
                 else:
                     snapshots.append((title, snapshot))
@@ -607,7 +581,7 @@ class Studio(W.QMainWindow):
         self.reference_name = ""
         self.comparison = None
         self.session = None
-        self.registered = {}
+        self.pick_live = False
         self.active_title = None
         self.job = None
         self.value_check = None
@@ -661,10 +635,10 @@ class Studio(W.QMainWindow):
 
         self.live_timer = C.QTimer(self, interval=1100)
         self.live_timer.timeout.connect(self.live_tick)
-        self.pick_timer = C.QTimer(self, interval=35)
+        self.pick_timer = C.QTimer(self, interval=15, timerType=C.Qt.PreciseTimer)
         self.pick_timer.timeout.connect(self.pick_tick)
         self.target_timer = C.QTimer(self, interval=1200)
-        self.target_timer.timeout.connect(self.refresh_targets)
+        self.target_timer.timeout.connect(self.check_target)
         for keys, action in [("Ctrl+1", self.arm_pick),
                              ("Ctrl+2", self.toggle_live), ("Esc", self.cancel),
                              ("Ctrl+F", self.focus_search), ("Ctrl+E", self.prepare_selected),
@@ -674,13 +648,10 @@ class Studio(W.QMainWindow):
         if state:
             self.table.horizontalHeader().restoreState(state)
         self.apply_theme()
-        self.refresh_targets()
         self.target_timer.start()
         self.rebuild()
         W.QApplication.instance().installEventFilter(self)
-        if self.session is None:
-            message = "Hedef seçin" if self.registered else "Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin."
-            self.notify(tr_text(message))
+        self.notify(tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından örnek pencereye tıklayın."))
 
     def build_workspace(self):
         shell = W.QWidget(objectName="shell")
@@ -831,36 +802,18 @@ class Studio(W.QMainWindow):
         capture_bar = W.QHBoxLayout(toolbar)
         capture_bar.setContentsMargins(0, 0, 0, 0)
         capture_bar.setSpacing(8)
-        target_label = label(tr_text("Hedef pencere"), "muted")
-        self.targets = TargetCombo(objectName="captureTarget")
-        self.targets.setAccessibleName(tr_text("Hedef pencere"))
-        self.targets.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.targets.setMinimumContentsLength(24)
-        self.targets.setMaxVisibleItems(10)
-        self.targets.setInsertPolicy(W.QComboBox.NoInsert)
-        self.targets.lineEdit().setPlaceholderText(tr_text("Pencere seçilmedi"))
-        self.targets.opening.connect(self.refresh_targets)
-        self.targets.completer().setCompletionMode(W.QCompleter.PopupCompletion)
-        self.targets.completer().setFilterMode(C.Qt.MatchContains)
-        self.targets.completer().setCaseSensitivity(C.Qt.CaseInsensitive)
-        self.targets.completer().activated[C.QModelIndex].connect(self.select_target_completion)
-        self.targets.lineEdit().returnPressed.connect(self.select_typed_target)
-        self.targets.setToolTip(tr_text("Listeyi açın veya pencere adını yazın."))
-        self.targets.currentIndexChanged.connect(self.target_changed)
-        self.target_labels = None
-        target_label.setBuddy(self.targets)
-        self.raise_target_button = self.alias_icon(tr_text("Hedefi Öne Getir"), self.raise_target)
-        for widget in (target_label, self.targets, self.raise_target_button):
-            capture_bar.addWidget(widget)
-
-        capture_bar.addSpacing(2)
         self.live_button = button(tr_text("Canlı Tarama"), self.toggle_live,
-                                  tr_text("Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2"), True)
+                                  tr_text("Canlı taramayı başlatmak için örnek pencereye tıklayın. Ctrl+2"), True)
         capture_bar.addWidget(self.live_button)
 
         self.pick_button = button(tr_text("Tıklayarak Seç"), self.arm_pick,
                                   tr_text("Açık örnekte tıkladığınız nesneyi kataloğa ekleyin veya seçin. Ctrl+1"))
         capture_bar.addWidget(self.pick_button)
+        capture_bar.addSpacing(6)
+        self.target_name = label("", "muted")
+        self.target_name.setAccessibleName(tr_text("Hedef pencere"))
+        self.target_name.setMinimumWidth(0)
+        capture_bar.addWidget(self.target_name)
         return toolbar
 
     def build_components(self):
@@ -1438,7 +1391,6 @@ class Studio(W.QMainWindow):
         self.expand_button.setIcon(tinted_icon(ASSETS / "chrome" / "expand.svg", theme["text"]))
         self.settings_button.setIcon(material_icon("settings", theme["text"]))
         self.open_button.setIcon(tinted_icon(ASSETS / "chrome" / "folder.svg", theme["text"]))
-        self.raise_target_button.setIcon(material_icon("navigate", theme["text"]))
         live_width = max(self.live_button.fontMetrics().horizontalAdvance(tr_text(name))
                          for name in ("Canlı Tarama", "Taramayı Durdur", "Seçimi İptal Et"))
         self.live_button.setMinimumWidth(live_width + 16)
@@ -1678,7 +1630,6 @@ class Studio(W.QMainWindow):
             self.inspector.setCurrentIndex(inspector_tab)
         self.pages.setCurrentIndex(page)
         self.apply_theme()
-        self.refresh_targets()
         self.controls()
         self.notify(tr_text("Dil değiştirildi."))
 
@@ -1740,15 +1691,17 @@ class Studio(W.QMainWindow):
         busy = self.job is not None or self.pick_armed
         session = self.session is not None
         editing = not self.live
-        model_only = session and self.session.uses_fixture_model
         remote_read = session and getattr(self.session, "reader_socket", None) and self.session.kind != "qt"
         self.status_activity.setCurrentIndex(int(self.job is not None or self.value_check is not None))
-        self.targets.setEnabled(not busy and editing)
-        self.raise_target_button.setEnabled(session and not remote_read and not busy and editing)
-        self.pick_button.setEnabled(session and not model_only and not remote_read and not busy and editing)
-        self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
+        self.pick_button.setEnabled(editing and not busy)
+        self.live_button.setEnabled(not busy or self.live or self.pick_armed)
         self.live_button.setText(tr_text("Taramayı Durdur") if self.live else
                                  tr_text("Seçimi İptal Et") if self.pick_armed else tr_text("Canlı Tarama"))
+        prompt = tr_text("Pencereye tıklayın · Esc") if self.pick_armed else self.session.titles[0] if session else ""
+        if prompt != self.target_name.text():
+            self.target_name.setText(prompt)
+            self.arrange_capture_toolbar()
+        self.target_name.setToolTip("PID {}".format(self.session.pid) if session and not self.pick_armed else "")
         self.alias.setEnabled(editing and not busy and self.active_record is not None)
         self.suggest_name_button.setEnabled(self.alias.isEnabled())
         record = self.active_record
@@ -1820,73 +1773,11 @@ class Studio(W.QMainWindow):
         self.tab_summary.setText(tr_text("Açık sekme · ") + active if active else "")
         self.source_label.setText(tr_text(SOURCES.get(self.source, self.source)))
 
-    def refresh_targets(self):
-        if (self.job or self.live or self.pick_armed or self.value_check is not None
-                or W.QApplication.activePopupWidget() is not None):
-            return
-        active_id = getattr(self.session, "id", None)
-        previous_id = self.targets.currentData()
-        editor = self.targets.lineEdit()
-        draft = editor.text() if editor.hasFocus() and editor.isModified() else None
-        found = registered_targets()
-        registered = {session.id: session for session in found}
-        titles = Counter(session.display_title for session in found)
-        entries = [
-            (session.id, "{} · {}".format(session.display_title, session.pid)
-             if titles[session.display_title] > 1 else session.display_title or session.application_id,
-             session.application_id)
-            for session in found]
-        if sys.platform.startswith("linux"):
-            from .platforms.x11_windows import windows
-            fixture_pids = {session.pid for session in found}
-            own_pid = C.QCoreApplication.applicationPid()
-            for window in sorted(windows(), key=lambda item: (item.title.casefold(), item.id)):
-                if window.pid == own_pid or window.pid in fixture_pids:
-                    continue
-                title = window.title or window.application or tr_text("Pencere {}").format(
-                    "PID {}".format(window.pid) if window.pid else hex(window.id))
-                if window.application and window.application.casefold() not in title.casefold():
-                    title += " · " + window.application
-                entries.append(("x11:{}".format(window.id), title,
-                                tr_text("Yalnızca pencere başlığı · Tarama desteklenmiyor")))
-        if entries == self.target_labels:
-            return
-        self.target_labels = entries
-        self.registered = registered
-        blocked = self.targets.blockSignals(True)
-        self.targets.clear()
-        self.targets.addItem(tr_text("Pencere seçilmedi"))
-        for target_id, title, tooltip in entries:
-            self.targets.addItem(title, target_id)
-            self.targets.setItemData(self.targets.count() - 1, tooltip, C.Qt.ToolTipRole)
-        self.targets.setCurrentIndex(max(0, self.targets.findData(active_id or previous_id)))
-        self.targets.restore_text()
-        if draft is not None:
-            editor.setText(draft)
-            editor.setModified(True)
-        self.targets.blockSignals(blocked)
-        if previous_id != self.targets.currentData() or (active_id is not None and active_id not in registered):
-            self.target_changed()
-
-    def target_changed(self):
-        target_id = self.targets.currentData()
-        self.set_target(self.registered.get(target_id))
-        if isinstance(target_id, str) and target_id.startswith("x11:"):
-            self.source = "Tarama desteklenmiyor"
-            self.controls()
-            self.notify(tr_text("Bu pencere için bir okuma sağlayıcısı yok. Canlı tarama için kayıtlı bir laboratuvar örneği seçin."))
-
-    def select_target_completion(self, index):
-        target = self.targets.findData(index.data(C.Qt.UserRole))
-        if target >= 0:
-            self.targets.setCurrentIndex(target)
-
-    def select_typed_target(self):
-        query = self.targets.currentText().strip().casefold()
-        matches = [index for index in range(self.targets.count()) if self.targets.itemData(index)
-                   and query in self.targets.itemText(index).casefold()]
-        if query and len(matches) == 1:
-            self.targets.setCurrentIndex(matches[0])
+    def check_target(self):
+        if (self.session and not (self.job or self.pick_armed or self.live or self.value_check)
+                and self.session.process.poll() is not None):
+            self.set_target(None)
+            self.notify(tr_text("Pencere kapandı. Yeni bir tarama başlatabilirsiniz."))
 
     def set_target(self, session):
         target_id = getattr(session, "id", None)
@@ -1905,17 +1796,6 @@ class Studio(W.QMainWindow):
         self.open_tabs.clear()
         self.rebuild()
 
-    def raise_target(self):
-        if not self.session or self.job or self.live or self.pick_armed:
-            return
-        self.cancel_value_check(announce=False)
-        title = self.session.titles[0]
-        self.job = ScanJob(self.session, title, ({}, "focus", None))
-        self.job.signals.done.connect(self.scan_done)
-        self.job.signals.failed.connect(self.scan_failed)
-        self.controls()
-        C.QThreadPool.globalInstance().start(self.job)
-
     def run_scan(self, title=None, live_scope=None):
         self.cancel_value_check(announce=False)
         self.job = ScanJob(self.session, title, live_scope=live_scope)
@@ -1931,10 +1811,6 @@ class Studio(W.QMainWindow):
             return
         self.job = None
         if job.cancelled.is_set():
-            self.controls()
-            return
-        if job.action and job.action[1] == "focus":
-            self.notify(tr_text("Öne getirildi · {}").format(job.title))
             self.controls()
             return
         for title, (_, coverage, _, _) in snapshots:
@@ -2043,63 +1919,86 @@ class Studio(W.QMainWindow):
                 self.report(message)
             self.controls()
 
-    def arm_pick(self):
-        if not self.pick_button.isEnabled():
+    def arm_pick(self, live=False):
+        if self.job or self.live or self.pick_armed:
             return
         self.cancel_value_check(announce=False)
         try:
-            platform = capture.adapter()
-            _, self.pick_foreground = capture.pick_scope(self.session)
-            self.pick_pressed = platform.point()[1]
-            self.pick_has_fixture = False
+            self.pick_live = live
             self.pick_armed = True
             self.pages.setCurrentWidget(self.components_page)
-            self.notify(tr_text("Örnek penceredeki nesneye tıklayın. İptal etmek için Esc’ye basın."))
-            self.pick_timer.start()
             self.controls()
+            self.notify(tr_text("Örnek pencereye tıklayın. İptal etmek için Esc’ye basın.") if live else
+                        tr_text("Örnek penceredeki nesneye tıklayın. İptal etmek için Esc’ye basın."))
+            if sys.platform.startswith("linux"):
+                # Receive even a very brief click, without invoking the control underneath.
+                if W.QApplication.platformName() != "xcb":
+                    raise RuntimeError(tr_text("Pencere seçimi için X11 oturumu gerekiyor."))
+                self.grabMouse(C.Qt.CrossCursor)
+                if W.QWidget.mouseGrabber() is not self:
+                    raise RuntimeError(tr_text("Fare seçimi başlatılamadı. Açık menüleri kapatıp tekrar deneyin."))
+            else:
+                self.pick_pressed = capture.adapter().point()[1]
+                self.pick_has_fixture = False
+                self.pick_timer.start()
         except Exception as error:
             self.cancel()
             self.report(str(error))
 
     def pick_tick(self):
+        # Windows can change foreground windows during selection.
         try:
             platform = capture.adapter()
             point, pressed = platform.point()
-            title, foreground = capture.pick_scope(self.session)
-            if title:
-                if platform.escape_pressed():
-                    self.cancel()
-                    return
-                self.pick_has_fixture = True
-            elif self.pick_has_fixture or (not pressed and foreground != self.pick_foreground):
+            if platform.escape_pressed():
                 self.cancel()
-                return
-            if pressed and not self.pick_pressed:
-                title, _ = capture.pick_scope(self.session, point)
-                self.pick_timer.stop()
-                self.pick_armed = False
-                if not title:
-                    self.notify(tr_text("Seçim iptal edildi. Tıklama örnek pencerenin dışındaydı."), True)
-                else:
-                    self.active_title = title
-                    self.pick_point = point
-                    self.run_scan(title)
-                self.controls()
+            elif pressed and not self.pick_pressed:
+                self.finish_pick(point)
+            elif self.session and self.session.process.poll() is None:
+                if capture.pick_scope(self.session)[0]:
+                    self.pick_has_fixture = True
+                elif self.pick_has_fixture and self.isActiveWindow():
+                    self.cancel()
             self.pick_pressed = pressed
         except Exception as error:
             self.cancel()
             self.report(str(error))
 
+    def disarm_pick(self):
+        self.pick_timer.stop()
+        if W.QWidget.mouseGrabber() is self:
+            self.releaseMouse()
+        self.pick_armed = False
+
+    def finish_pick(self, point):
+        try:
+            match = clicked_target(point, self.session)
+            self.disarm_pick()
+            if not match:
+                self.set_target(None)
+                self.report(tr_text("Örnek oturumu bulunamadı. Aynı kullanıcı ve klasörden open-javafx veya open-qt ile yeniden açın."))
+                return
+            session, title = match
+            self.set_target(session)
+            self.active_title = title
+            if self.pick_live:
+                self.search.clear()
+                self.role.setCurrentIndex(0)
+                self.begin_live()
+            else:
+                self.pick_point = point
+                self.run_scan(title)
+        except Exception as error:
+            self.disarm_pick()
+            self.report(str(error))
+        finally:
+            self.controls()
+
     def toggle_live(self):
-        if self.pick_armed:
+        if self.pick_armed or self.live:
             self.cancel()
-        elif self.live:
-            self.stop_live()
-        elif self.session and not self.job:
-            selected_title = (self.active_record["window"] + " · " + capture.SUFFIX[self.session.kind]
-                              if self.active_record and self.active_record["fixture"] == self.session.kind else None)
-            self.active_title = selected_title if selected_title in self.session.titles else self.session.titles[0]
-            self.begin_live()
+        else:
+            self.arm_pick(live=True)
 
     def begin_live(self):
         self.cancel_value_check(announce=False)
@@ -2140,8 +2039,7 @@ class Studio(W.QMainWindow):
             if self.job:
                 self.job.cancelled.set()
             self.pick_point = None
-            self.pick_timer.stop()
-            self.pick_armed = False
+            self.disarm_pick()
             self.notify(tr_text("Tarama iptal edildi."), True)
             self.controls()
 
@@ -2212,7 +2110,7 @@ class Studio(W.QMainWindow):
             elif self.catalog.records:
                 title, message = tr_text("Bu örnek için kayıt yok"), tr_text("Tüm örnekleri göster seçeneğiyle katalogdaki diğer nesnelere bakın.")
             else:
-                title, message = tr_text("Nesne listesi boş"), tr_text("Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin.")
+                title, message = tr_text("Nesne listesi boş"), tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından örnek pencereye tıklayın.")
             self.empty_title.setText(title)
             self.empty_message.setText(message)
         for control in (self.collapse_button, self.expand_button):
@@ -3230,6 +3128,20 @@ class Studio(W.QMainWindow):
             self.alias.selectAll()
 
     def eventFilter(self, watched, event):
+        if self.pick_armed and sys.platform.startswith("linux"):
+            if event.type() == C.QEvent.MouseButtonPress:
+                over_cancel = self.live_button.rect().contains(self.live_button.mapFromGlobal(event.globalPos()))
+                if event.button() == C.Qt.LeftButton and not over_cancel:
+                    try:
+                        self.finish_pick(capture.adapter().point()[0])
+                    except Exception as error:
+                        self.cancel()
+                        self.report(str(error))
+                else:
+                    self.cancel()
+                return True
+            if event.type() == C.QEvent.ApplicationDeactivate:
+                self.cancel()
         if (watched is getattr(self, "alias", None)
                 and event.type() in (C.QEvent.KeyPress, C.QEvent.ShortcutOverride)
                 and event.key() == C.Qt.Key_Escape and self.alias_draft_key() in self.alias_drafts):
@@ -3692,7 +3604,7 @@ class Studio(W.QMainWindow):
         self.cancel_value_check(announce=False)
         W.QApplication.instance().removeEventFilter(self)
         self.highlight.hide()
-        self.pick_timer.stop()
+        self.disarm_pick()
         self.live_timer.stop()
         self.target_timer.stop()
         if self.job:

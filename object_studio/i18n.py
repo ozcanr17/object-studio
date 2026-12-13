@@ -2,22 +2,21 @@
 
 ENGLISH = {
     "Doğrudan erişilebilir alt nesne sayısı": "Direct accessible children",
+    "Sentetik · JavaFX sahne ağacı": "Synthetic · JavaFX scene graph",
     "Hedef pencere": "Target window",
     "Pencere seçilmedi": "No window selected",
-    "Pencere {}": "Window {}",
-    "Listeyi açın veya pencere adını yazın.": "Open the list or type a window name.",
-    "Tarama desteklenmiyor": "Capture unavailable",
-    "Yalnızca pencere başlığı · Tarama desteklenmiyor": "Window title only · Capture unavailable",
-    "Bu pencere için bir okuma sağlayıcısı yok. Canlı tarama için kayıtlı bir laboratuvar örneği seçin.":
-        "This window has no reader. Select a registered lab sample for Live Capture.",
-    "Sentetik · JavaFX sahne ağacı": "Synthetic · JavaFX scene graph",
-    "Hedef seçin": "Select a target",
-    "Hedefi Öne Getir": "Bring Target Forward",
-    "Hedef pencere öne getirilemedi.": "The target window could not be brought forward.",
-    "Öne getirildi · {}": "Brought forward · {}",
-    "Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin.": "Start a sample with its launcher or open a saved catalog.",
-    "Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2":
-        "Observe the selected sample as you browse its tabs and windows. Ctrl+2",
+    "Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından örnek pencereye tıklayın.":
+        "Choose Live Capture or Pick Element, then click the sample window.",
+    "Canlı taramayı başlatmak için örnek pencereye tıklayın. Ctrl+2":
+        "Click the sample window to start live capture. Ctrl+2",
+    "Pencereye tıklayın · Esc": "Click a window · Esc",
+    "Örnek pencereye tıklayın. İptal etmek için Esc’ye basın.": "Click a sample window. Press Esc to cancel.",
+    "Pencere kapandı. Yeni bir tarama başlatabilirsiniz.": "Window closed. You can start another capture.",
+    "Pencere seçimi için X11 oturumu gerekiyor.": "Window selection requires an X11 session.",
+    "Fare seçimi başlatılamadı. Açık menüleri kapatıp tekrar deneyin.":
+        "Could not start picking. Close any open menus and try again.",
+    "Örnek oturumu bulunamadı. Aynı kullanıcı ve klasörden open-javafx veya open-qt ile yeniden açın.":
+        "No sample session found. Restart open-javafx or open-qt from the same folder and account.",
     "Örnek işlem kimliği (PID)": "Sample Process ID (PID)",
     "Pencere işlem kimliği": "Window Process ID",
     "Yerel pencere kimliği": "Native window ID",

@@ -18,6 +18,7 @@ from . import capture
 
 
 PREFIX = "object-studio-target-"
+PROTOCOL = "object-studio-lab/1"
 KINDS = ("qt", "javafx") + (("awt", "swing") if sys.platform.startswith("linux") else ())
 MAX_REPLY = 32 * 1024 * 1024
 
@@ -94,7 +95,9 @@ class RegisteredFixture:
             channel.connect(str(self.reader_socket))
             channel.sendall(json.dumps([method, arguments]).encode("ascii"))
             channel.shutdown(socket.SHUT_WR)
-            deadline = time.monotonic() + (8 if method == "snapshot" else 1)
+            # The private reader serializes calls. A window query can be queued
+            # behind the last snapshot when switching from Live to Pick.
+            deadline = time.monotonic() + 8
             while time.monotonic() < deadline:
                 if cancelled is not None and cancelled.is_set():
                     raise InterruptedError("Capture canceled.")
@@ -111,6 +114,13 @@ class RegisteredFixture:
                 if len(data) > MAX_REPLY:
                     raise RuntimeError("The fixture reader response exceeded the scan limit.")
         raise TimeoutError("The fixture reader did not answer in time.")
+
+
+def compatible_launcher(details):
+    if "protocol" in details and details["protocol"] != PROTOCOL:
+        return False
+    return (details["root"] == str(capture.ROOT) or
+            (sys.platform.startswith("linux") and details.get("protocol") == PROTOCOL))
 
 
 def registered_targets():
@@ -131,8 +141,11 @@ def registered_targets():
             if not stat.S_ISREG(info.st_mode) or info.st_size > 8192:
                 continue
             details = json.loads(manifest.read_text(encoding="utf-8"))
-            if (details["root"] != str(capture.ROOT) or details["desktop"] != desktop()
-                    or details["kind"] not in KINDS):
+            if details["desktop"] != desktop() or details["kind"] not in KINDS:
+                continue
+            # Updated Linux launchers can be in another copy of the same release
+            # (e.g. VMware share vs extracted bundle). Keep legacy sessions local.
+            if not compatible_launcher(details):
                 continue
             candidate = RegisteredFixture(directory, details)
             if candidate.poll() is None:
@@ -140,6 +153,35 @@ def registered_targets():
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return result
+
+
+def clicked_target(point, current=None):
+    """Resolve only a uniquely registered process, never a title or coordinates alone."""
+    if sys.platform.startswith("linux"):
+        from .platforms.x11_windows import window_at
+        window = window_at(point)
+        if window is None:
+            return None
+        pid = window.pid
+    else:
+        pid, handle = capture.adapter().clicked_window(point)
+    candidates = [target for target in registered_targets() if target.pid == pid]
+    if current is not None and current.pid == pid and current.process.poll() is None:
+        if not hasattr(current, "id"):  # In-process test harness owns its fixture.
+            candidates.append(current)
+    if len(candidates) != 1:
+        return None
+    session = candidates[0]
+    if sys.platform.startswith("linux"):
+        title = window.title
+        if title not in session.titles:
+            return None
+    else:
+        matches = [title for title, hwnd in capture.adapter().windows(session).items() if hwnd and hwnd == handle]
+        if len(matches) != 1:
+            return None
+        title = matches[0]
+    return session, title
 
 
 def serve_atspi(request, session):
@@ -188,7 +230,7 @@ def launch(kind):
         try:
             if sys.platform.startswith("linux") and not session.uses_fixture_model:
                 server = reader_server(directory / "reader.sock", session)
-            manifest = dict(root=str(capture.ROOT), desktop=desktop(), kind=kind, pid=session.pid,
+            manifest = dict(protocol=PROTOCOL, root=str(capture.ROOT), desktop=desktop(), kind=kind, pid=session.pid,
                             launcher_pid=os.getpid(), launcher_identity=process_identity(os.getpid()),
                             identity=process_identity(session.pid), model=session.uses_fixture_model)
             temporary = directory / "target.tmp"
