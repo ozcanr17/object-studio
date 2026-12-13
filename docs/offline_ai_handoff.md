@@ -11,6 +11,8 @@ Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya
 
 Linux’ta önce `bash setup-linux.sh --check` çalıştırın. Bu komut paket kurmadan ve ağa çıkmadan Python modüllerini, grafik oturumunu ve sentetik çalışma ortamlarını denetler. Studio ve örnekleri aynı kullanıcı, grafik oturumu ve kaynak klasöründen açın. Root laboratuvar testi için üç başlatıcıyı da aynı root oturumunda çalıştırın. Arşiv, yorumlayıcı seçimi, eksik RPM’ler ve X11 oturumu için [çevrimdışı kurulum](offline_setup.md) ve [platform paketleri](offline_packages.md) belgelerini kullanın.
 
+**Canlı Tarama → örnek pencerenin içi** veya **Tıklayarak Seç → Name** akışını sınayın. Hedef eşlemesini `fixture_registry.clicked_target`, Linux pencere çözümünü `platforms/x11_windows.py` yönetir. Önce `tests.test_click_target` ile çakışma ve oturum sürümünü, sonra grafik oturumunda `python -m tests.sample_smoke javafx` ile gerçek tıklamaları kontrol edin. Linux masaüstü testi fare girdisi üretmek için `xdotool` kullanır. Inspector seçimi doğrudan X11 ve XCB üzerinden yapar.
+
 Inspector, PyQt5 5.15 ile Python kaynaklarından açılır. Python 3.6 sözdizimini koruyun. Windows geliştirme ortamı Python 3.11 kullanır. Python, yardım veya stil düzenlemesinden sonra uygulamayı yeniden açmanız yeterlidir. Hazır JavaFX örneği, JAR ve platforma uygun OpenJFX ile açılır. `FxPlayground.java` veya JAR’a eklenen `inventory.css` değişirse yalnızca JavaFX örneğini JDK 11 ve OpenJFX ile yeniden paketleyin. Windows hazırlama makinesinde `tools.package_offline.build_javafx()` bunu yapar. `playground/java/build.sh` eski Swing/AWT laboratuvarı içindir. [JavaFX kurulumu](offline_setup.md#javafx-ve-vmware-paylaşılan-kaynak-klasörü)
 
 ## AT-SPI hangi nesneleri bulabilir?

@@ -34,7 +34,7 @@ bash setup-linux.sh --check
 bash setup-linux.sh --launch
 ```
 
-İlk komut kurulum yapmadan paket ve sistem Python ortamlarında PyQt5, PyGObject ve PyAT-SPI içe aktarımlarını ve oturumun AT-SPI veri yolunu denetler. İkinci komut uygun ortamı seçip uygulamayı açar. Arşivdeki Python 3.11, sistem Python 3.6 paketlerini kendiliğinden görmez. Bir ortamda üç modül de bulunmalıdır. Ayrı bir terminalde `bash open-qt.sh` çalıştırın ve Inspector’da Qt penceresini **Hedef** olarak seçip **Canlı Tarama**’yı başlatın.
+İlk komut kurulum yapmadan paket ve sistem Python ortamlarında PyQt5, PyGObject ve PyAT-SPI içe aktarımlarını ve oturumun AT-SPI veri yolunu denetler. İkinci komut uygun ortamı seçip uygulamayı açar. Arşivdeki Python 3.11, sistem Python 3.6 paketlerini kendiliğinden görmez. Bir ortamda üç modül de bulunmalıdır. Ayrı bir terminalde `bash open-qt.sh` çalıştırın ve Inspector’da **Canlı Tarama** düğmesine, ardından Qt penceresinin içine tıklayın.
 
 Eksik paket varsa hedef dağıtım, sürüm ve mimari için onaylı bir kaynaktan RPM’leri bağımlılıklarıyla birlikte yerel bir klasöre alın. Başlangıç noktası aşağıdaki RPM envanteridir. Paket adları ve modül akışları hedef dağıtımda doğrulanır. Arşivdeki X11 RPM’leri, PyAT-SPI ve PyQt sistem paketlerini tamamlayan bir kurulum seti değildir.
 
@@ -98,7 +98,7 @@ bash start.sh
 
 Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı seçer. Yalnız PyQt5 bulunan ortamda Inspector ve JavaFX örnek modeli açılabilir. Qt canlı taraması için eksik çalışma zamanı ayrıca raporlanır. Yerel çalışma ortamı otomatik bulunur. Başka bir dizin kullandıysanız `OBJECT_STUDIO_RUNTIME_DIR` ile arşivdeki `.runtime` klasörünü gösterebilirsiniz. Paylaşılan klasördeki Python değişiklikleri programı yeniden açınca görünür. JavaFX örneğinin Java kodu için yeni JAR gerekir.
 
-**Hedef pencere** kutusunu açarak veya başlığın bir bölümünü yazarak seçim yapın. Linux X11 pencereleri açıldıkça ve kapandıkça liste güncellenir. Başlık yoksa pencere sınıfı veya kimliği gösterilir. **Canlı Tarama**, yalnız doğrulanmış laboratuvar hedefine bağlanır. Açık bir pencere sağlayıcı uyarısı veriyorsa örneği kapatıp Inspector ile aynı kullanıcı, ekran ve kaynak klasöründen `bash open-javafx.sh` gibi proje başlatıcısıyla açın. Qt için **Tıklayarak Seç** ayrı işlemdir. Qt nesneleri gelmiyorsa `bash setup-linux.sh --check` ile aynı kullanıcıdaki PyAT-SPI ve oturum veri yolunu denetleyin.
+**Canlı Tarama**’ya basın ve açık örnek pencerenin görünen iç kısmına tıklayın. Tek nesne için **Tıklayarak Seç**’e, sonra ilgili alana tıklayın. Sağda ana pencere adı belirir. Seçimi Esc ile iptal edebilirsiniz. Eşleşme bulunamazsa Inspector’ı ve örneği aynı kullanıcıyla, aynı X11 ekranında, aynı güncel klasörden yeniden başlatın. Root ile çalışıyorsanız iki başlatıcıyı da root olarak çalıştırın. Doğrudan JAR başlatmak örnek oturumunu oluşturmaz. Pencere başlığı tek başına okuma yetkisi sağlamaz. Qt nesneleri gelmiyorsa `bash setup-linux.sh --check` ile aynı kullanıcıdaki PyAT-SPI ve oturum veri yolunu denetleyin.
 
 ### Root veya farklı bir kullanıcıyla açılış
 
@@ -110,7 +110,7 @@ Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux 
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 
-Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Hedef pencere** kutusundan JavaFX penceresini seçip **Canlı Tarama**’yı başlatın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
+Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Canlı Tarama**’ya, ardından JavaFX penceresinin içine tıklayın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
 
 ### JavaFX sahne ağacını AT-SPI olmadan sınama
 
