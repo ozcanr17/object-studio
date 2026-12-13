@@ -16,6 +16,7 @@ from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, 
                       scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
+from .drafts import TYPES, catalog_targets, draft_module, draft_types, technical_type
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
@@ -113,7 +114,7 @@ def stylesheet(theme):
         QTreeView::item, QListView::item {{ padding:3px 2px; }}
         QTreeView::item:selected, QListView::item:selected {{ background:{selection}; color:{text}; }}
         QTabWidget::pane {{ border:1px solid {border}; background:{surface}; }}
-        QTabWidget#workspace::pane {{ border:0; background:{app}; }}
+        QTabWidget#workspace::pane, QTabWidget#exportSections::pane {{ border:0; background:{app}; }}
         QTabWidget#inspector::pane {{ border:0; background:{surface}; }}
         QTabBar::tab {{ background:{input}; color:{muted}; padding:4px 9px; margin-right:2px;
                        font-size:{tab_size}px; }}
@@ -233,10 +234,6 @@ def summary_alias(alias):
     if not valid_alias(alias):
         return tr_text("Geçerli bir Python adı girin. Örnek ad · ornek_dugme")
     return "{}\n{}".format(alias, tr_text(ALIAS_HINT))
-
-
-def technical_type(role):
-    return {"tabitem": "tab", "radio": "radio_button", "toggle": "switch_button"}.get(role, role)
 
 
 def role_text(record):
@@ -582,6 +579,8 @@ class Studio(W.QMainWindow):
         self.resize(1280, 720)
         self.setMinimumSize(960, 570)
         self.catalog = Catalog()
+        self.template_choices = {}
+        self.template_focus = None
         self.reference_catalog = None
         self.reference_name = ""
         self.comparison = None
@@ -676,12 +675,18 @@ class Studio(W.QMainWindow):
         self.capture_overflow_layout.insertWidget(0, self.capture_toolbar)
         self.pages = W.QTabWidget(objectName="workspace")
         self.components_page = self.build_components()
-        self.export_page = self.build_output()
+        self.export_page = W.QTabWidget(objectName="exportSections")
+        self.catalog_page = self.build_output()
+        self.templates_page = self.build_templates()
+        self.export_page.addTab(self.catalog_page, tr_text("Nesne kataloğu"))
+        self.export_page.addTab(self.templates_page, tr_text("Test taslakları"))
         self.history_page = self.build_history()
         self.help_page = self.build_help()
         for page, name in ((self.components_page, tr_text("Nesneler")), (self.export_page, tr_text("Dışa Aktar")),
                            (self.history_page, tr_text("İşlem Geçmişi")), (self.help_page, tr_text("Yardım"))):
             self.pages.addTab(page, name)
+        self.pages.currentChanged.connect(self.refresh_templates)
+        self.export_page.currentChanged.connect(self.refresh_templates)
         layer.addWidget(self.pages, 1)
         self.header_title.setFocus(C.Qt.OtherFocusReason)
         self.arrange_capture_toolbar()
@@ -1222,6 +1227,114 @@ class Studio(W.QMainWindow):
         self.field_mode.currentIndexChanged.connect(self.clear_export)
         return frame
 
+    def build_templates(self):
+        page = W.QSplitter(C.Qt.Horizontal)
+        left, sidebar = panel()
+        right, body = panel()
+        page.addWidget(left)
+        page.addWidget(right)
+        page.setChildrenCollapsible(False)
+        page.setSizes([235, 980])
+        sidebar.addWidget(label(tr_text("Nesne türü"), "dialogTitle"))
+        self.template_list = W.QListWidget()
+        self.template_list.setAccessibleName(tr_text("Nesne türü"))
+        self.template_list.setStyleSheet("QListWidget::item { padding: 6px 10px; }")
+        self.template_list.addItems([tr_text("Tüm taslaklar") + "  ·  " + str(len(TYPES))] + list(TYPES))
+        sidebar.addWidget(self.template_list)
+        self.template_list.setCurrentRow(1 + TYPES.index("textbox"))
+        sidebar.addWidget(button(tr_text("Tüm taslaklar"), lambda: self.template_list.setCurrentRow(0)))
+        body.addWidget(label(tr_text("Test taslakları") + "  ·  Python / SikuliX", "heading"))
+        self.template_target = ObjectTypeFilter()
+        self.template_target.setAccessibleName(tr_text("Katalog değişkeni"))
+        self.template_target.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.template_target.setMinimumContentsLength(18)
+        body.addWidget(self.template_target)
+        self.template_tip = label("", "muted")
+        self.template_tip.setWordWrap(True)
+        body.addWidget(self.template_tip)
+        self.template_code = editor()
+        self.template_code.setAccessibleName(tr_text("Test kodu"))
+        self.template_code.setStyleSheet("QPlainTextEdit { font-family: monospace; padding: 10px; }")
+        body.addWidget(self.template_code, 1)
+        footer = W.QHBoxLayout()
+        footer.addStretch()
+        footer.addWidget(button(tr_text("Kodu kopyala"), self.copy_template))
+        footer.addWidget(button(tr_text("Dışa Aktar…"), self.save_template, primary=True))
+        body.addLayout(footer)
+        self.template_list.currentRowChanged.connect(self.show_template)
+        self.template_target.activated.connect(self.bind_template)
+        return page
+
+    def refresh_templates(self):
+        if self.pages.currentWidget() is not self.export_page or self.export_page.currentWidget() is not self.templates_page:
+            return
+        self.template_targets = catalog_targets(self.catalog.records)
+        self.template_choices = {kind: name for kind, name in self.template_choices.items()
+                                 if name in self.template_targets.get(kind, {})}
+        focus = (key(self.active_record), self.active_record["alias"]) if self.active_record else None
+        if focus and focus != self.template_focus:
+            name = self.active_record["alias"]
+            for kind in draft_types(self.active_record):
+                if kind in TYPES and name in self.template_targets.get(kind, {}):
+                    self.template_choices[kind] = name
+                    self.template_list.setCurrentRow(1 + TYPES.index(kind))
+                    break
+        self.template_focus = focus
+        self.show_template()
+
+    def bind_template(self):
+        kind = TYPES[self.template_list.currentRow() - 1]
+        self.template_choices[kind] = self.template_target.currentData()
+        self.show_template()
+
+    def show_template(self):
+        row = self.template_list.currentRow()
+        if row < 0:
+            return
+        kinds = (TYPES[row - 1],) if row else TYPES
+        bindings = {kind: self.template_targets[kind][name] for kind, name in self.template_choices.items()
+                    if name and kind in kinds}
+        self.template_target.setVisible(bool(row))
+        self.template_target.clear()
+        if row:
+            kind = kinds[0]
+            self.template_target.addItem(tr_text("Genel taslak · Nesneyi parametre olarak verin"))
+            for name in sorted(self.template_targets.get(kind, {})):
+                self.template_target.addItem("objects." + name, name)
+            if bindings:
+                self.template_target.setCurrentIndex(self.template_target.findData(self.template_choices[kind]))
+            text = (tr_text("objects parametresine dışa aktardığınız katalog modülünü verin.") if bindings else
+                    tr_text("target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi"))
+        else:
+            text = tr_text("{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.").format(len(bindings))
+        self.template_tip.setText(text + " " + tr_text("Taslaklar kendiliğinden çalışmaz. İşlemler sağlayıcı desteğine bağlıdır."))
+        self.template_code.setPlainText(draft_module(kinds, bindings))
+        self.template_filename = ("{}_template.py".format(kinds[0]) if row else "object_studio_templates.py")
+
+    def copy_template(self):
+        W.QApplication.clipboard().setText(self.template_code.toPlainText())
+        self.notify(tr_text("Kopyalandı"))
+
+    def save_template(self):
+        filename = Path(self.template_filename)
+        payload = self.template_code.toPlainText().encode("utf-8")
+        folder = self.choose_folder(tr_text("Kayıt klasörünü seçin"), self.settings.value("export_path", str(Path.home())))
+        if not folder:
+            return
+        try:
+            root = Path(folder).resolve()
+            path = root / filename
+            preview = Preview(root, {filename: payload}, create_only=(filename,))
+            if preview.files[path][0] is not None:
+                self.report(tr_text("Dosya zaten var. Taslağı korumak için başka bir klasör seçin."))
+                return
+            if self.confirm_dialog(tr_text("Test taslakları"), tr_text("Yeni dosya oluşturulsun mu?\n\n{}").format(path)):
+                preview.write()
+                self.settings.setValue("export_path", folder)
+                self.notify(tr_text("Kaydedildi · {}").format(path), True)
+        except (OSError, ValueError) as error:
+            self.report(str(error))
+
     def build_history(self):
         frame, layout = panel()
         self.history = W.QTabWidget()
@@ -1587,6 +1700,7 @@ class Studio(W.QMainWindow):
         search, all_fixtures = self.search.text(), self.repository_button.isChecked()
         page, history_tab, inspector_tab = (self.pages.currentIndex(), self.history.currentIndex(),
                                             self.inspector.currentIndex())
+        export_tab, template_row = self.export_page.currentIndex(), self.template_list.currentRow()
         flat, details_visible = self.flat_view, not self.details.isHidden()
         table_columns = self.table.horizontalHeader().saveState()
         log, warnings = self.log.toPlainText(), self.validation.toPlainText()
@@ -1634,6 +1748,9 @@ class Studio(W.QMainWindow):
         if self.inspector.isTabVisible(inspector_tab):
             self.inspector.setCurrentIndex(inspector_tab)
         self.pages.setCurrentIndex(page)
+        self.export_page.setCurrentIndex(export_tab)
+        if self.pages.currentWidget() is self.export_page and self.export_page.currentWidget() is self.templates_page:
+            self.template_list.setCurrentRow(template_row)
         self.apply_theme()
         self.controls()
         self.notify(tr_text("Dil değiştirildi."))
@@ -1658,7 +1775,7 @@ class Studio(W.QMainWindow):
         self.notify(message, True)
         self.validation.setPlainText(message)
         self.history.setCurrentWidget(self.validation)
-        if self.pages.currentWidget() is self.export_page:
+        if self.pages.currentWidget() is self.export_page and self.export_page.currentWidget() is self.catalog_page:
             self.export_note.setText(message)
             self.export_notice_timer.start()
 
@@ -3427,6 +3544,8 @@ class Studio(W.QMainWindow):
                 target = Path(path).resolve()
                 original = target.read_bytes()
                 self.catalog = Catalog.from_document(catalog_document(target, original))
+                self.template_choices.clear()
+                self.template_focus = None
                 self.opened_catalog = target, original
                 self.alias_drafts.clear()
                 if self.session is None:
@@ -3593,6 +3712,7 @@ class Studio(W.QMainWindow):
         except (ValueError, OSError) as error:
             self.report(str(error))
             return
+        self.export_page.setCurrentWidget(self.catalog_page)
         self.pages.setCurrentWidget(self.export_page)
         self.clear_export()
         self.settings.setValue("objects_project", name)

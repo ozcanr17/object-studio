@@ -433,6 +433,11 @@ olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</
 seçin. Kontrol sürerken hedefte değişiklik yapabilir veya Inspector’da başka
 bir nesneyi inceleyebilirsiniz. Sonuç, eşleşen değeri veya süre dolduğunda beklenen
 ve son okunan değerleri gösterir. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
+<p><b>Dışa Aktar → Test taslakları</b> sekmesinden tarama yapmadan da bir tür seçebilirsiniz.
+Katalog açıksa açılır listeden değişkeni seçin. <b>Kodu kopyala</b> veya
+<b>Dışa Aktar</b> ile ekrandaki bloğu alın. Bütün tipleri tek Python dosyasına
+yazmak için <b>Tüm taslaklar</b> satırını seçin. İşlem örnekleri için
+<code>docs/sikulix_automation.md</code> dosyasına bakın.</p>
 <p><b>Kontrol → Test kodu</b> aynı koşulu Python veya SikuliX için hazırlar.
 Mevcut testinizdeki <code>session</code> bloğuna ekleyin veya <b>Tam betik</b> seçin.
 Tam betik yeni bir laboratuvar penceresi açar. Kod önizlemesi kontrolü çalıştırmaz.</p>
@@ -539,6 +544,10 @@ to check what the application committed. While the check runs, you can edit the 
 browse other objects. The result shows the matching value or, at timeout, the expected
 and last read values. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
+<p>Open <b>Export → Test templates</b> and pick a type even before a scan. With a catalog open,
+choose a variable in the dropdown. Copy or export the displayed block.
+Select <b>All templates</b> for a single Python file covering all types.
+For examples, see <code>docs/sikulix_automation.md</code>.</p>
 <p><b>Check → Test code</b> previews the same condition for Python or SikuliX.
 Paste it into your existing <code>session</code> block or choose <b>Full script</b>
 to start a new lab window when run. Previewing does not run the check.</p>

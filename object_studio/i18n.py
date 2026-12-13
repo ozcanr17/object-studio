@@ -1,6 +1,23 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Nesne kataloğu": "Object catalog",
+    "Test taslakları": "Test templates",
+    "Tüm taslaklar": "All templates",
+    "Katalog değişkeni": "Catalog variable",
+    "Genel taslak · Nesneyi parametre olarak verin": "Generic template · Pass the object as an argument",
+    "objects parametresine dışa aktardığınız katalog modülünü verin.":
+        "Pass the exported catalog module as objects.",
+    "target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi":
+        "Pass a catalog object as target, for example objects.object_name.",
+    "{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.":
+        "Templates bound to catalog variables · {}. The others use the target argument.",
+    "Taslaklar kendiliğinden çalışmaz. İşlemler sağlayıcı desteğine bağlıdır.":
+        "Templates do not run automatically. Available actions depend on the provider.",
+    "Dosya zaten var. Taslağı korumak için başka bir klasör seçin.":
+        "File already exists. Choose another folder to preserve the existing template.",
+    "Yeni dosya oluşturulsun mu?\n\n{}": "Create a new file?\n\n{}",
+    "Kaydedildi · {}": "Saved · {}",
     "Test kodu": "Test code",
     "Kod biçimi": "Code format",
     "Mevcut oturum · Seçici dahil": "Current session · Include locator",
