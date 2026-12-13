@@ -69,7 +69,8 @@ def run(kind):
                     fn = getattr(drafts, "check_" + key)
                     if catalog_mode:
                         target = stored
-                result = fn(session, target, *args, **kwargs)
+                # Native AT-SPI scans can outlast the interactive default on a VM.
+                result = fn(session, target, *args, **dict(kwargs, seconds=6))
                 if key in ("window", "group", "canvas", "cell", "menu", "menuitem", "header",
                            "listitem", "image", "link", "hyperlink", "treeitem", "split_button",
                            "custom", "document", "progressbar"):
