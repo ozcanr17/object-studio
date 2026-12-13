@@ -118,6 +118,12 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 
 ## Doğrulama
 
+### Linux dağıtımı ve test kodu
+
+13 Aralık 2026 dağıtımı için [ilk adımlar](../LINUX-ILK-ADIM.txt) ve [kontrol kodu](sikulix_automation.md) arşivde. Sistem paketleri değiştirilmeden CentOS grafik oturumunda, dış ağ kapalıyken Qt 39 nesne bildirdi. Paket içindeki Java 11 ve 25 ile standart JavaFX aşağıdaki `window_only` sonucunu tekrarladı. Ayrı SikuliX 2.0.5 / Jython 2.7.2 ile Qt ve JavaFX koleksiyon betiği seçim, kopyalama, aynı satır kontrolü, karışık satır reddi, grup ve ağaç adımlarını geçti. Bu son JavaFX akışı yardımcılı laboratuvarı kullanır.
+
+Paketin `--verify` denetimi CentOS'ta temiz açılımı kabul etti, değiştirilen ilk adım dosyasını bildirdi ve geri yüklemeden sonra tekrar geçti. Python 3.6.8 ve Windows 3.11 üzerinde 51 birim testi geçti. **Kontrol → Test kodu** önizlemesinden kopyalanan JavaFX tablosu betiği CentOS'ta SikuliX ile ID 3 ve Quantity 15 için geçti. Python istemcisinde Quantity 20 ile yanlış eşleşme denemesi beklenen ve okunanı ayrı bildirdi. RHEL 8.10 hedefinde yerel bağımlılıklar ve kurulu SikuliX sürümü henüz doğrulanmadı. Yerel geliştirme kanıtları `.evidence/single-linux-package/` altındadır.
+
 ### Güncel Linux arşiviyle Preloader’sız CentOS koşumu
 
 CentOS 8.0.1905 x86_64, X11 ve root ile arşiv geçici RAM dizinine açıldı. Sistem Python 3.6.8, PyQt5 5.15.0, PyGObject 3.28.3, PyAT-SPI 2.26.0, AT-SPI Core 2.28.0 ve GTK 3.22.30 kullanıldı. Başlatıcı Python 3.6 ortamını otomatik seçti. Kurulum denetiminde paket Python 3.11.18’de PyQt5 vardı. Aynı ortamda `gi` ve `pyatspi` bulunmadı. [CentOS paket envanteri](../.evidence/native-package/centos-installation.txt) · [Kurulum çıktısı](../.evidence/native-package/inspector-sonuc-java11/kurulum-kontrol.txt)
@@ -143,7 +149,7 @@ CentOS 8.0.1905 x86_64, X11 ve root ile arşiv geçici RAM dizinine açıldı. S
 - Preloader, AT-SPI çağrısı yapmadan oturum dizini üzerinden çalışır. Testte geçersiz AT-SPI adresi ve `NO_AT_BRIDGE=1` kullanıldı. Özel oturum kapanışında veri yolu bağlantı uyarısı yazıldı. İki uygulama testi ve komut sıfır koduyla tamamlandı. [Koşum](../.evidence/click/preui-final.log) · [Java 11 ekranı](../.evidence/click/pre-ui11/inspector.png) · [Java 25 ekranı](../.evidence/click/pre-ui25/inspector.png)
 - Windows Python 3.6 ve 3.11’de 47’şer test geçti. Windows Preloader masaüstü ve RHEL 8.10 ayrıca doğrulanmadı. Önceden açılan dış uygulamalara erişim, diğer aracın API’si ve otomatik birleştirme doğrulanmadı. İlk karşılaştırma için yalnız sentetik katalog ve belgelenmiş bir veri sözleşmesi kullanılmalı.
 
-Her iki çevrimdışı pakette orijinal JAR özeti, ayrı yardımcı, karşılaştırma dosyaları ve başlatıcılar doğrulandı. [Linux arşiviyle tekrar](../.evidence/click/release-preloader.log) CentOS root, sistem Python 3.6 ve paket Java 11 ile geçti. VM kök diskinde 351 MiB kaldığından arşiv geçici RAM dizinine açıldı ve test sonrası kaldırıldı. Arşivi diske açarken yaklaşık 571 MiB ve işletim sistemi için ayrıca yeterli boş alan gerekir. Bu paket denemesi paket içindeki Python 3.11 ortamını doğrulamaz.
+Her iki çevrimdışı pakette orijinal JAR özeti, ayrı yardımcı, karşılaştırma dosyaları ve başlatıcılar doğrulandı. [Linux arşiviyle tekrar](../.evidence/click/release-preloader.log) CentOS root, sistem Python 3.6 ve paket Java 11 ile geçti. VM kök diskinde 351 MiB kaldığından arşiv geçici RAM dizinine açıldı ve test sonrası kaldırıldı. Güncel çift Java sürümlü arşiv için en az 1 GiB açılım alanı ayırın.
 
 ### Değiştirilmemiş JavaFX laboratuvar JAR’ı ile CentOS karşılaştırması
 

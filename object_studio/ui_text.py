@@ -433,6 +433,9 @@ olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</
 seçin. Kontrol sürerken hedefte değişiklik yapabilir veya Inspector’da başka
 bir nesneyi inceleyebilirsiniz. Sonuç, eşleşen değeri veya süre dolduğunda beklenen
 ve son okunan değerleri gösterir. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
+<p><b>Kontrol → Test kodu</b> aynı koşulu Python veya SikuliX için hazırlar.
+Mevcut testinizdeki <code>session</code> bloğuna ekleyin veya <b>Tam betik</b> seçin.
+Tam betik yeni bir laboratuvar penceresi açar. Kod önizlemesi kontrolü çalıştırmaz.</p>
 <p>Girdi alanında <b>Enter</b> değişikliği uygular. <b>Shift+Enter</b> yeni satır ekler.
 Geçici uyarılar beş saniye sonra kaybolur. Ayrıntılar <b>İşlem Geçmişi</b>’nde kalır.</p>
 <p>Sağ üstteki komutlar seçili nesneye göre değişir. Örneğin metin kutusunda <b>Sil</b>,
@@ -536,6 +539,9 @@ to check what the application committed. While the check runs, you can edit the 
 browse other objects. The result shows the matching value or, at timeout, the expected
 and last read values. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
+<p><b>Check → Test code</b> previews the same condition for Python or SikuliX.
+Paste it into your existing <code>session</code> block or choose <b>Full script</b>
+to start a new lab window when run. Previewing does not run the check.</p>
 <p>Press <b>Enter</b> to submit an edit and <b>Shift+Enter</b> to insert a line break.
 Temporary warnings clear after five seconds. The Activity tab keeps the details.</p>
 <h3>5. Inspect options and table cells</h3>

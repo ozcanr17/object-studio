@@ -150,6 +150,21 @@ class Fixture(object):
         return self._request("expect", component, field=field, expected=expected, seconds=seconds,
                              region=region, timeout=timeout)
 
+    def assert_matches(self, component, field, expected, seconds=2, region=None, timeout=None):
+        """Fail a test on a readable mismatch. Keep provider errors distinct."""
+        if component.get("ambiguous"):
+            raise ValueError("Ambiguous fixture locator")
+        result = self.expect(component, field, expected, seconds, region, timeout)
+        observation = result["observed"] or {}
+        alias = component.get("alias") or component["locator"].get("accessible_name")
+        if observation.get("status") != "supported" or "value" not in observation:
+            raise RuntimeError("%r.%s unavailable after %ss" % (alias, field, seconds))
+        actual = observation["value"]
+        if not result["matched"]:
+            raise AssertionError("%r.%s after %ss: expected %r, observed %r" % (
+                alias, field, seconds, result["expected"], actual))
+        return actual
+
     def set_checked(self, component, checked, region=None, timeout=None):
         if not isinstance(checked, bool):
             raise ValueError("Use True or False for checked.")

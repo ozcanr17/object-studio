@@ -61,6 +61,8 @@ Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratu
 
 Python 2.7/Jython istemcisi sentetik testler için `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Görünürlük, ekran sınırı ve sağlayıcının bildirdiği renkler görüntü kaydetmeden doğrulanabilir. [SikuliX işlemleri ve @staticmethod örneği](docs/sikulix_automation.md) · [Mimari](docs/architecture.md)
 
+**Kontrol → Test kodu** seçilen koşulu ve süreyi Python veya SikuliX betiğine taşır. Bir test oturumu için seçiciyi ya da katalog değişkenini kullanabilir, ana pencere için tam betik kopyalayabilirsiniz. [Kullanım ve sonuçlar](docs/sikulix_automation.md)
+
 ## JavaFX Preloader ile laboratuvar
 
 Güncel pakette aynı klasörden Linux’ta `bash open-javafx.sh --preloader` ve ayrı terminalde `bash start.sh` çalıştırın. Windows karşılıkları `open-javafx.bat --preloader` ve `start.bat`. Canlı Tarama’ya basıp envanter penceresine tıklayın. Kaynak **Laboratuvar · JavaFX Preloader** olmalı. Standart JAR korunur. Yardımcı sınıf açılışta yüklenir. [Kurulum ve Java 25 seçimi](docs/offline_setup.md#inspector-ile-javafx-preloader) · [İki Inspector karşılaştırması](docs/inspector_comparison.md)

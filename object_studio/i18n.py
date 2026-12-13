@@ -1,6 +1,23 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Test kodu": "Test code",
+    "Kod biçimi": "Code format",
+    "Mevcut oturum · Seçici dahil": "Current session · Include locator",
+    "Mevcut oturum · Katalog değişkeni": "Current session · Catalog variable",
+    "Temel alanlarla dışa aktardığınız kataloğu objects adıyla içe aktarın. Bu kodu session bloğuna ekleyin.":
+        "Import the Core export as objects. Paste this code into your session block.",
+    "Kodu kopyala": "Copy code",
+    "Kopyalandı": "Copied",
+    "Tam betik · Yeni laboratuvar oturumu": "Full script · New lab session",
+    "Bu kontrolü çalıştırmadan Python ve SikuliX kodunu göster.":
+        "Preview Python and SikuliX code without running this check.",
+    "Bu seçici için test kodu oluşturulamıyor.": "Cannot generate test code for this locator.",
+    "İkincil pencere için mevcut oturumu kullanın.": "Use the existing session for a secondary window.",
+    "Yeni bir pencere açılır. Önceki değişiklikler taşınmaz. OBJECT_STUDIO_CHECKOUT paket klasörünü göstermelidir.":
+        "Running this opens a fresh window without previous changes. Set OBJECT_STUDIO_CHECKOUT to the package folder.",
+    "Kodu açık bir Fixture oturumunda, with bloğunun içine yapıştırın. Oturum değişkeninin adı session olmalıdır.":
+        "Paste inside the with block of an open Fixture session. Use session as the variable name.",
     "Doğrudan erişilebilir alt nesne sayısı": "Direct accessible children",
     "Adın kaynağı": "Name source",
     "Laboratuvar · JavaFX Preloader": "Lab · JavaFX Preloader",

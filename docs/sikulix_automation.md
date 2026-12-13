@@ -1,5 +1,33 @@
 # SikuliX ile sentetik nesne testleri
 
+## Inspector'dan kontrol kopyalama
+
+Tarama durduktan sonra tekil bir nesne seçin. **Kontrol** penceresinde alanı, beklenen değeri ve süreyi ayarlayın. Tablo için aynı satırda bulunacak sütunları işaretleyin. **Test kodu** önizlemeyi açar. **Kodu kopyala** ile yalnızca gördüğünüz betik panoya gider. Kod çalıştırılmaz ve nesne katalog dosyası değişmez.
+
+- **Mevcut oturum · Seçici dahil** seçeneğinde test kendi seçicisini taşır. Kodu açık bir `with Fixture(...) as session:` bloğuna girintili yapıştırın. Nesnenin bulunduğu pencere o testte açılmış olmalıdır.
+- **Mevcut oturum · Katalog değişkeni** birden fazla testin aynı nesne tanımını paylaşmasını sağlar. Tekil, geçerli Python adı gerekir. Testlerle birlikte güncel tutacağınız kataloğu **Temel alanlar** ile dışa aktarın. Aşağıdaki örnekte proje adı `inventory`. `inventory_objects.sikuli` klasörünü Python arama yoluna ekleyin. Yalnızca kendi ürettiğiniz, doğrulanmış modülü içe aktarın.
+- **Tam betik · Yeni laboratuvar oturumu** ana pencere için tüm betiği hazırlar. Betiği çalıştırmak yeni bir laboratuvar açar. Inspector'daki elle yaptığınız işlemler tekrar oynatılmaz. Örneğin bir değeri değiştirdikten sonra sınamak için bu adımı kendi betiğinizde kontrol satırından önce uygulayın.
+
+```python
+import os
+import sys
+root = os.environ["OBJECT_STUDIO_CHECKOUT"]
+sys.path.insert(0, root)
+sys.path.insert(0, os.path.join(root, "inventory_objects.sikuli"))
+from object_studio.fixture_client import Fixture
+import inventory_objects as objects
+
+with Fixture(root, "javafx") as session:
+    session.switch("Lists")
+    expected = {"ID": "3", "Quantity": "15"}
+    target = objects.javafx_settings_window_lists_table_inventory_table
+    observed = session.assert_matches(target, "table_row", expected, seconds=2)
+```
+
+Linux'ta Object-Studio klasöründe `export OBJECT_STUDIO_CHECKOUT="$PWD"` çalıştırın. SikuliX'i aynı terminalden açın veya tam betiği `kontrol.py` olarak kaydedip `python3 kontrol.py` çalıştırın. SikuliX IDE'de yeni betiğe yapıştırıp kaydedebilirsiniz. Inspector penceresi kapalı kalabilir. Python ve Jython bu paketteki `fixture_client.py` sürümünü kullanmalı.
+
+`assert_matches` eşleşen değeri döndürür. Süre dolarsa okunabilen son değer ile bekleneni içeren `AssertionError` verir. Sağlayıcıdan hiç ölçüm gelmezse `RuntimeError` verir. Sonucu kendi kodunuzla değerlendirmek için `session.expect(...)` kullanın. Beklenen değerler koda açık yazılır. Önizlemeyi paylaşmadan önce içeriğini kontrol edin.
+
 ## Bağımsız Linux laboratuvarı
 
 Object Studio penceresini kapatabilirsiniz. [Linux oturum rehberindeki](linux_sessions.md) doğrudan komutlarla kendi Qt veya erişilebilir JavaFX laboratuvarınızı açın. Hedef açık ve **General** sayfası görünür kalsın. Aynı kabuktan, proje kökünde **açtığınız hedefe karşılık gelen** satırı çalıştırın. PID değerini yeni süreçten alın. Menüden başlatılmış kendi laboratuvarınızda hesabı ve PID’yi ayrıca doğrulayın.

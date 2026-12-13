@@ -83,6 +83,43 @@ def append_literal(lines, value, depth=0, prefix="", suffix=",", fields=None):
         lines.append(start + literal + suffix)
 
 
+def check_script(record, field, expected, seconds, mode="session"):
+    """Generate a Python 2.7/Jython check without embedding a captured session."""
+    locator = record["locator"]
+    if record.get("ambiguous") or locator.get("fixture") not in ("qt", "javafx", "swing"):
+        raise ValueError("Bu seçici için test kodu oluşturulamıyor.")
+    if mode not in ("standalone", "session", "catalog"):
+        raise ValueError("Unknown check script mode")
+    standalone = mode == "standalone"
+    lines = []
+    if standalone:
+        if locator["window"] != "Settings Window":
+            raise ValueError("İkincil pencere için mevcut oturumu kullanın.")
+        lines.extend([
+            "# -*- coding: utf-8 -*-", "import os", "import sys", "",
+            'root = os.environ.get("OBJECT_STUDIO_CHECKOUT") or os.getcwd()',
+            'if not os.path.isfile(os.path.join(root, "object_studio", "fixture_client.py")):',
+            '    raise RuntimeError("Set OBJECT_STUDIO_CHECKOUT to the Object Studio folder.")',
+            "sys.path.insert(0, root)", "from object_studio.fixture_client import Fixture", "",
+            'with Fixture(root, "{}") as session:'.format(locator["fixture"]),
+        ])
+    body = []
+    append_literal(body, expected, prefix="expected = ", suffix="")
+    if mode == "catalog":
+        if not valid_alias(record["alias"]):
+            raise ValueError("Bu seçici için test kodu oluşturulamıyor.")
+        body.append("target = objects." + record["alias"])
+    else:
+        append_literal(body, {"alias": record["alias"], "locator": locator, "role": record["role"]},
+                       prefix="target = ", suffix="")
+    body.append("observed = session.assert_matches(target, {}, expected, seconds={})".format(
+        escaped_literal(field), int(seconds)))
+    if standalone:
+        body.append('print("PASS %r: %r" % (target["alias"], observed))')
+    lines.extend(("    " if standalone else "") + line for line in body)
+    return "\n".join(lines) + "\n"
+
+
 def append_large_record(lines, name, block):
     # Jython compiles a module to JVM bytecode with a limit per method and constant.
     # Text fragments keep those limits independent of the displayed nesting.

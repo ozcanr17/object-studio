@@ -21,7 +21,8 @@ from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
 from .fixture_registry import clicked_target
 from .i18n import set_language, translate as tr_text
-from .objects import LARGE_LITERAL, catalog_document, load_objects, objects_file, preview_catalog_save, project_name
+from .objects import (LARGE_LITERAL, catalog_document, check_script, load_objects, objects_file,
+                      preview_catalog_save, project_name)
 from .typography import Typography
 from .ui_text import CHANGES, FIELDS, REVIEW, ROLES, SOURCES, STATES, error_text, export_field_text, help_html, search_text
 
@@ -2909,18 +2910,26 @@ class Studio(W.QMainWindow):
         error = label("", "notice")
         error.hide()
         dialog.content.addWidget(error)
+        field.currentIndexChanged.connect(error.hide)
+        if "table_row" in fields:
+            for include, _ in table_fields.values():
+                include.toggled.connect(error.hide)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
         buttons.button(W.QDialogButtonBox.Ok).setText(tr_text("Kontrol"))
         buttons.button(W.QDialogButtonBox.Cancel).setText(tr_text("İptal"))
         dialog.content.addWidget(buttons)
 
-        def accept():
+        def accept(preview=False):
             name = field.currentData()
             try:
                 if name in special:
                     value = special[name][1]()
                 else:
                     value = capture.prepare_expected(record, name, expected.toPlainText())
+                error.hide()
+                if preview:
+                    self.preview_check(dialog, record, name, value, seconds.value())
+                    return
             except ValueError as problem:
                 error.setText(tr_text(str(problem)))
                 error.show()
@@ -2929,6 +2938,11 @@ class Studio(W.QMainWindow):
             self.start_value_check(record, name, value, seconds.value())
             dialog.accept()
 
+        if record["fixture"] in ("qt", "javafx", "swing") and id(record) not in self.ambiguous_rows:
+            code = buttons.addButton(tr_text("Test kodu"), W.QDialogButtonBox.ActionRole)
+            code.setAutoDefault(False)
+            code.setToolTip(tr_text("Bu kontrolü çalıştırmadan Python ve SikuliX kodunu göster."))
+            code.clicked.connect(lambda: accept(preview=True))
         buttons.accepted.connect(accept)
         expected.submitted.connect(accept)
         buttons.rejected.connect(dialog.reject)
@@ -2936,6 +2950,56 @@ class Studio(W.QMainWindow):
         active_editor.setFocus()
         if isinstance(active_editor, W.QLineEdit):
             active_editor.selectAll()
+        dialog.exec_()
+
+    def preview_check(self, parent, record, field, expected, seconds):
+        snippet = check_script(record, field, expected, seconds)
+        dialog = StudioDialog(parent, tr_text("Test kodu") + " · Python / SikuliX")
+        dialog.resize(min(self.width(), 760), min(self.height(), 520))
+        mode = W.QComboBox()
+        mode.setAccessibleName(tr_text("Kod biçimi"))
+        mode.addItem(tr_text("Mevcut oturum · Seçici dahil"), "session")
+        if valid_alias(record["alias"]) and sum(r["alias"] == record["alias"] for r in self.catalog.records) == 1:
+            mode.addItem(tr_text("Mevcut oturum · Katalog değişkeni"), "catalog")
+        if record["locator"]["window"] == "Settings Window":
+            mode.addItem(tr_text("Tam betik · Yeni laboratuvar oturumu"), "standalone")
+        hint = label("", "muted")
+        hint.setWordWrap(True)
+        source = editor()
+        source.setStyleSheet("QPlainTextEdit { font-family: monospace; padding: 6px; }")
+        source.setAccessibleName(tr_text("Test kodu"))
+        dialog.content.addWidget(mode)
+        dialog.content.addWidget(hint)
+        dialog.content.addWidget(source, 1)
+        actions = W.QHBoxLayout()
+        actions.addStretch()
+        actions.addWidget(button(tr_text("Kapat"), dialog.reject))
+
+        def copy_code():
+            W.QApplication.clipboard().setText(source.toPlainText())
+            copy.setText(tr_text("Kopyalandı"))
+
+        copy = button(tr_text("Kodu kopyala"), copy_code, primary=True)
+        actions.addWidget(copy)
+        dialog.content.addLayout(actions)
+
+        def refresh():
+            selected = mode.currentData()
+            hints = {
+                "standalone": "Yeni bir pencere açılır. Önceki değişiklikler taşınmaz. "
+                              "OBJECT_STUDIO_CHECKOUT paket klasörünü göstermelidir.",
+                "session": "Kodu açık bir Fixture oturumunda, with bloğunun içine yapıştırın. "
+                           "Oturum değişkeninin adı session olmalıdır.",
+                "catalog": "Temel alanlarla dışa aktardığınız kataloğu objects adıyla içe aktarın. "
+                           "Bu kodu session bloğuna ekleyin.",
+            }
+            hint.setText(tr_text(hints[selected]))
+            source.setPlainText(snippet if selected == "session" else check_script(record, field, expected, seconds, selected))
+            copy.setText(tr_text("Kodu kopyala"))
+
+        mode.currentIndexChanged.connect(refresh)
+        refresh()
+        copy.setFocus()
         dialog.exec_()
 
     def start_value_check(self, record, field, expected, seconds):
