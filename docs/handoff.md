@@ -22,6 +22,12 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### JavaFX sahne ağacı, AT-SPI olmadan
+
+- CentOS 8 X11 root oturumunda Temurin 11.0.33.1 + OpenJFX 11.0.2 ve Temurin 25.0.5.1 + OpenJFX 25.0.2 ile aynı Java 11 hedefli denetim çalıştırıldı. AT-SPI köprüsü süreç ortamında kapatıldı ve veri yolu var olmayan bir sokete yönlendirildi. Denetim yalnız kendi açtığı sentetik JavaFX sahnesini okudu. [Java 11](../.evidence/fx-scene-probe/centos-java11.log) · [Java 25](../.evidence/fx-scene-probe/centos-java25.log)
+- `Scene` ve denetim API’leri başlığı, etiket–alan ilişkisini, canlı metni ve erişilebilir `TEXT` değerini, onay durumunu, tarih ve sayı verisini, tooltip’i, 40 açılır liste seçeneğini, 40 liste öğesini ve 200 tablo hücresini verdi. Gizlenen sütun görünür sütun listesinden çıktı. Açılmamış iki iç sekmenin `Mode` değerleri ve aynı adlı iki ağaç yaprağının ayrı yolları okundu. Örneğin kayıt tablosunda bulunmayan pencere içi başlık ve ilerleme çubuğu bulundu. Kaydırıcıyla ilerleme değeri `0.625` → `0.75` değişti. [Denetim kaynağı](../tests/java/FxSceneProbe.java)
+- Aynı koşullarda normal Inspector’ın JavaFX örnek modeliyle ayrı süreçten okuma, güncel değer ve Apply kontrolü iki sürümde de geçti. Sahne ağacı denetimi bir geliştirici testidir. Normal Inspector, örneğin yayımladığı veriyi kullanmaya devam eder. Java 25, OpenJFX yerel kitaplığı yüklenirken uyarı verdi ve denetim 0 koduyla tamamlandı. [Inspector, Java 11](../.evidence/fx-scene-probe/centos-inspector-java11.log) · [Inspector, Java 25](../.evidence/fx-scene-probe/centos-inspector-java25.log) · [Ekran görüntüsü](../.evidence/fx-scene-probe/centos-inspector-java25/temperature-inspector.png)
+
 ### Linux AT-SPI kapsamı ve Java 25
 
 CentOS Linux 8.0.1905 x86_64, X11, Python 3.6.8, PyAT-SPI 2.26 ve sistem AT-SPI 2.28 ile root oturumunda ölçüldü. Qt 5.15.0, Temurin 11.0.33.1 ve Temurin 25.0.5.1 test edildi. [Java 11 kaydı](../.evidence/atspi-java11.log) · [Java 25 kaydı](../.evidence/atspi-java25.log)

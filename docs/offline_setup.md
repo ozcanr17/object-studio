@@ -110,7 +110,31 @@ Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux 
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 
-Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Hedef pencere** kutusundan JavaFX penceresini seçip **Canlı Tarama**’yı başlatın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
+Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Hedef pencere** kutusundan JavaFX penceresini seçip **Canlı Tarama**’yı başlatın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
+
+### JavaFX sahne ağacını AT-SPI olmadan sınama
+
+JavaFX örneği kendi JVM’sinde `Scene.getRoot()`, `Parent.getChildrenUnmodifiable()` ve `Tab.getContent()` üzerinden mantıksal arayüz ağacını okuyabilir. `Label.getLabelFor()` başlığı alanla ilişkilendirir. Koleksiyon verisi, görünen hücre sayısından bağımsız olarak kontrolün modelinden okunur. `Node.queryAccessibleAttribute()` aynı JVM’de sunulan erişilebilirlik değerini verir. Bu API’lerin kullanılabilmesi için okuma kodu uygulamanın içinde çalışır veya uygulama kendi okuma kanalını sunar. Oracle Java Access Bridge, Microsoft Windows için bir köprüdür. [JavaFX 11 Parent](https://openjfx.io/javadoc/11/javafx.graphics/javafx/scene/Parent.html) · [JavaFX 25 Node](https://openjfx.io/javadoc/25/javafx.graphics/javafx/scene/Node.html#queryAccessibleAttribute(javafx.scene.AccessibleAttribute,java.lang.Object...)) · [Java Access Bridge](https://docs.oracle.com/en/java/javase/25/access/java-access-bridge-overview.html)
+
+Sahne ağacı denetimi depodaki `FxPlayground` örneğini kendi JVM’sinde açar. Açık bir grafik oturumunda `JDK11` ve `FX11` değişkenlerini sırasıyla JDK 11 dizini ve Linux OpenJFX 11 SDK’nın `lib` dizinine ayarlayın. Okuma denetimini bir kez hazırlayın:
+
+```bash
+classes=$(mktemp -d)
+"$JDK11/bin/javac" --release 11 -encoding UTF-8 --module-path "$FX11" \
+  --add-modules javafx.controls -d "$classes" \
+  playground/java/src/FxPlayground.java tests/java/FxSceneProbe.java
+```
+
+`JAVA_HOME` ve `FX_LIB` değişkenlerine çalıştıracağınız Java ve OpenJFX ikilisinin dizinlerini verin. Aynı derlenmiş denetimi Java 11/OpenJFX 11 ve Java 25/OpenJFX 25 ile çalıştırabilirsiniz:
+
+```bash
+env -u OBJECT_STUDIO_FIXTURE_DATA -u OBJECT_STUDIO_FIXTURE_ACTION \
+  NO_AT_BRIDGE=1 AT_SPI_BUS_ADDRESS="unix:path=$classes/no-atspi" \
+  "$JAVA_HOME/bin/java" -Dfile.encoding=UTF-8 --module-path "$FX_LIB" \
+  --add-modules javafx.controls -cp "$classes" FxSceneProbe
+```
+
+Inspector’ın **Oku** ve **Canlı Tarama** akışını sınamak için kendi JAR’ı olan normal JavaFX örneğini açın. Inspector bu örneğin açıkça yayımladığı yerel veri sözleşmesini okur. `FxSceneProbe` yalnız geliştirici doğrulamasında çalışır. [Ölçüm sonuçları](handoff.md)
 
 ### AWT ve Swing ile gerçek AT-SPI
 
