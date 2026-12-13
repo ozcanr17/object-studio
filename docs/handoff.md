@@ -120,6 +120,8 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 
 ### Linux dağıtımı ve test kodu
 
+CentOS'ta paket içindeki Python 3.11 ve sistem Python 3.6 ile 51 testin tamamı geçti. Çalıştırma sonrasındaki ikinci dosya denetiminde yorumlayıcının yenilediği dört önbellek dosyası değişiklik olarak göründü. Paketleyici artık çalışma ortamının yeniden üretilen `__pycache__` dizinlerini dağıtımın dışında tutuyor. Her yeni dağıtımda `--verify` komutunu ilk kullanımdan önce ve sonra tekrar çalıştırın.
+
 13 Aralık 2026 dağıtımı için [ilk adımlar](../LINUX-ILK-ADIM.txt) ve [kontrol kodu](sikulix_automation.md) arşivde. Sistem paketleri değiştirilmeden CentOS grafik oturumunda, dış ağ kapalıyken Qt 39 nesne bildirdi. Paket içindeki Java 11 ve 25 ile standart JavaFX aşağıdaki `window_only` sonucunu tekrarladı. Ayrı SikuliX 2.0.5 / Jython 2.7.2 ile Qt ve JavaFX koleksiyon betiği seçim, kopyalama, aynı satır kontrolü, karışık satır reddi, grup ve ağaç adımlarını geçti. Bu son JavaFX akışı yardımcılı laboratuvarı kullanır.
 
 Paketin `--verify` denetimi CentOS'ta temiz açılımı kabul etti, değiştirilen ilk adım dosyasını bildirdi ve geri yüklemeden sonra tekrar geçti. Python 3.6.8 ve Windows 3.11 üzerinde 51 birim testi geçti. **Kontrol → Test kodu** önizlemesinden kopyalanan JavaFX tablosu betiği CentOS'ta SikuliX ile ID 3 ve Quantity 15 için geçti. Python istemcisinde Quantity 20 ile yanlış eşleşme denemesi beklenen ve okunanı ayrı bildirdi. RHEL 8.10 hedefinde yerel bağımlılıklar ve kurulu SikuliX sürümü henüz doğrulanmadı. Yerel geliştirme kanıtları `.evidence/single-linux-package/` altındadır.

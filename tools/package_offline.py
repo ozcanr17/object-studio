@@ -87,6 +87,9 @@ def linux_runtime(output, archive, name):
     with tarfile.open(str(archive), "r:gz") as runtime:
         for item in runtime:
             original = PurePosixPath(item.name)
+            # Bytecode is regenerated on first import and would invalidate the manifest.
+            if name == "python" and "__pycache__" in original.parts:
+                continue
             handle = runtime.extractfile(item) if item.isfile() else None
             # Upstream archives have a single top-level directory.
             prefix = NAME + "/.runtime/" + name
