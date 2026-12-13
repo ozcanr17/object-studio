@@ -10,6 +10,17 @@ from object_studio.platforms import x11_windows
 
 
 class ClickTargetTests(unittest.TestCase):
+    def test_atspi_toggle_disambiguation(self):
+        from object_studio.platforms.atspi import activation
+        def candidates(role, *names):
+            service = SimpleNamespace(nActions=len(names), getName=names.__getitem__)
+            return activation(service, role)
+        self.assertEqual(candidates("check box", "Press", "Toggle", "SetFocus"), [1])
+        self.assertEqual(candidates("toggle button", "toggle", "Press"), [0])
+        self.assertEqual(candidates("check box", "Click"), [0])
+        self.assertEqual(candidates("check box", "Toggle", "toggle"), [0, 1])
+        self.assertEqual(candidates("push button", "Toggle", "Press"), [0, 1])
+
     def test_protocol(self):
         local = dict(root=str(registry.capture.ROOT))
         self.assertTrue(registry.compatible_launcher(local))

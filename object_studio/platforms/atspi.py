@@ -13,8 +13,12 @@ SOURCE = "real · Linux AT-SPI"
 ACTIVATION = ("click", "press", "toggle", "activate")
 
 
-def activation(service):
-    return [index for index in range(service.nActions) if service.getName(index).lower() in ACTIVATION]
+def activation(service, role):
+    names = [service.getName(index).lower() for index in range(service.nActions)]
+    # Qt can publish both Toggle and Press for the same checkbox.
+    if role in ("check box", "toggle button") and "toggle" in names:
+        return [index for index, name in enumerate(names) if name == "toggle"]
+    return [index for index, name in enumerate(names) if name in ACTIVATION]
 
 
 def api():
@@ -212,7 +216,8 @@ def snapshot(session, title, cancelled):
 
 def activation_observation(node):
     try:
-        return property_value(len(activation(node.queryAction())) == 1, "supported", SOURCE)
+        choices = activation(node.queryAction(), node.getRoleName())
+        return property_value(len(choices) == 1, "supported", SOURCE)
     except (AttributeError, NotImplementedError, RuntimeError):
         return property_value(status="unavailable", source=SOURCE)
 
@@ -300,7 +305,10 @@ def lab_action(session, title, record, action, value, cancelled):
         if action in ("check", "uncheck") and states.contains(spi.STATE_CHECKED) == (action == "check"):
             return
         actions = node.queryAction()
-        choices = activation(actions)
+        role = node.getRoleName()
+        if action in ("check", "uncheck") and role not in ("check box", "toggle button"):
+            raise RuntimeError("The control changed. Select it again.")
+        choices = activation(actions, role)
         if len(choices) != 1:
             raise RuntimeError("This action is not exposed by the application.")
         accepted = actions.doAction(choices[0])
