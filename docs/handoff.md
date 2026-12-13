@@ -22,6 +22,12 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### Özel modelden bağımsız AT-SPI ölçümü
+
+- CentOS 8 X11, root ve Python 3.6 ile `bash start.sh --check-atspi --native-only` denendi. Yalnız testin kendi başlattığı örneklerin ilk ekranları okundu. Oturum kaydı, model dosyası ve işlem kanalı kullanılmadı. Bu test harici uygulamaya bağlanma desteği sağlamaz.
+- Qt’de pencere hariç 39 erişilebilir kayıt (13 tür) bulundu. Name ve Enabled alanları AT-SPI kaynağıyla doğrulandı. Bu sayı görünürlükle sınırlandırılan canlı sayaçtan farklıdır. JavaFX’te Java 11 ve 25 yalnız pencereyi yayımladı. İki koşumda da eksik erişim için beklenen çıkış kodu 1 alındı. [Java 11 ve Qt](../.evidence/click/native11.json) · [Java 25](../.evidence/click/native25.json)
+- Başlatıcıdan bağımsız ürün kapsamı doğrulanmadı. Pencere tespiti, içerik okuma ve değişiklik yapabilme ayrı yeteneklerdir. Yalnız pencerenin görülmesi alt nesnelere erişim kanıtı değildir.
+
 ### Tıklamayla hedef belirleme ve JavaFX Canlı Tarama
 
 - Eski hedef listesi X11 başlığı bulunan ancak doğrulanmış oturumu olmayan pencereleri de sunuyordu. Bu satırlarda tarama kapalıydı. Artık **Canlı Tarama** ve **Tıklayarak Seç** ilk açılışta etkin. Bir sonraki tıklamada yalnız doğrulanmış örnek ve doğru pencere seçilir. Başka pencere veya belirsiz kayıt taranmaz. Örneği kapatmak hedef adını temizler. Kurtarma adımları [kurulum belgesinde](offline_setup.md).

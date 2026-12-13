@@ -26,8 +26,43 @@ def read_scope(session, scope, cancelled):
     if scope:
         capture.open_fixture_tab(session, "Settings Window", scope, cancelled)
     rows, _, _, source = capture.scan(session, title, cancelled)
-    assert source == atspi.SOURCE
+    if source != atspi.SOURCE:
+        raise RuntimeError("The snapshot was not sourced from AT-SPI.")
     return [record for record, _, _ in rows]
+
+
+def native_summary(records):
+    """Require native evidence for the two known controls on the initial lab tab."""
+    controls = [record for record in records if record["role"] != "window"]
+    checks = {}
+    probes = (("textbox", "Name", "value", "Sample"), ("checkbox", "Enabled", "selected", True))
+    for role, label, field, expected in probes:
+        matches = [row for row in controls if row["role"] == role and row["label"] == label]
+        prop = matches[0]["properties"].get(field, {}) if len(matches) == 1 else {}
+        checks[label] = (prop.get("source") == atspi.SOURCE and prop.get("status") == "supported"
+                         and type(prop.get("value")) is type(expected) and prop["value"] == expected)
+    status = "observed" if all(checks.values()) else "partial"
+    if not controls:
+        status = "window_only" if any(row["role"] == "window" for row in records) else "empty"
+    return dict(status=status, controls=len(controls), checks=checks,
+                roles=sorted({row["role"] for row in controls}), source=atspi.SOURCE)
+
+
+def native_audit(kind):
+    session = capture.FixtureSession(kind, quiet=True, native_only=True)
+    try:
+        if session.action_path or session.inspector_path or session.uses_fixture_model:
+            raise RuntimeError("Unexpected private fixture channel in the native audit.")
+        wait_for_window(session, session.titles[0])
+        # Some providers announce the window before its initial controls.
+        deadline = monotonic() + 3
+        while True:
+            summary = native_summary(read_scope(session, "", Event()))
+            if summary["status"] == "observed" or monotonic() >= deadline:
+                return summary
+            sleep(0.3)
+    finally:
+        session.close()
 
 
 def audit(kind):
@@ -87,23 +122,35 @@ def main():
     kinds = ("qt", "javafx", "awt", "swing")
     parser.add_argument("--fixture", action="append", choices=kinds)
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--native-only", action="store_true",
+                        help="Check the Qt and JavaFX lab windows without private data or action channels.")
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         parser.error("This probe requires a Linux AT-SPI desktop session.")
     results = {}
+    if args.native_only:
+        kinds = ("qt", "javafx")
+        if any(kind not in kinds for kind in args.fixture or ()):
+            parser.error("--native-only supports only the Qt and JavaFX samples.")
     for kind in args.fixture or kinds:
         try:
-            results[kind] = audit(kind)
+            results[kind] = native_audit(kind) if args.native_only else audit(kind)
         except (OSError, RuntimeError) as error:
             results[kind] = {"status": "blocked", "reason": str(error)}
         except (AssertionError, KeyError, ValueError) as error:
             results[kind] = {"status": "failed", "reason": repr(error)}
         result = results[kind]
         detail = result["reason"] if "reason" in result else ", ".join(result["roles"])
+        if args.native_only and "checks" in result:
+            detail = "{} nesne · {} · {}".format(result["controls"], ", ".join(
+                "{} {}".format(name, "okundu" if ok else "doğrulanamadı")
+                for name, ok in sorted(result["checks"].items())), detail or "alt nesne yok")
         print("{} · {} · {}".format(kind, result["status"], detail))
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.native_only:
+        return int(any(result["status"] != "observed" for result in results.values()))
     return int(any(result["status"] in ("failed", "blocked") for result in results.values()))
 
 

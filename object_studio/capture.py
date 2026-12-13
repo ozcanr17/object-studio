@@ -77,7 +77,7 @@ def fixture_java(prefer_bundle=False):
 
 
 class FixtureSession:
-    def __init__(self, kind, quiet=False, *, directory=None):
+    def __init__(self, kind, quiet=False, *, directory=None, native_only=False):
         if kind not in SUFFIX or (kind == "gtk" and not sys.platform.startswith("linux")):
             raise ValueError("Unavailable fixture for this host.")
         self.kind = kind
@@ -88,7 +88,8 @@ class FixtureSession:
         self.inspector_directory = None
         self.inspector_path = None
         self.action_path = None
-        self.uses_fixture_model = kind == "javafx" and os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") != "1"
+        self.uses_fixture_model = (not native_only and kind == "javafx"
+                                   and os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") != "1")
         environment = None
         if kind == "javafx":
             runtime = Path(os.environ.get("OBJECT_STUDIO_RUNTIME_DIR", str(ROOT / ".runtime")))
@@ -150,7 +151,12 @@ class FixtureSession:
                 environment = os.environ.copy()
                 environment["PYTHONPATH"] = os.pathsep.join(site.getsitepackages())
             command = [executable, str(ROOT / "playground" / kind / "playground.py")]
-        if kind in ("qt", "swing") or self.uses_fixture_model:
+        if native_only:
+            # The lab audit must not inherit a data or action channel from a parent.
+            environment = environment if environment is not None else os.environ.copy()
+            environment.pop("OBJECT_STUDIO_FIXTURE_DATA", None)
+            environment.pop("OBJECT_STUDIO_FIXTURE_ACTION", None)
+        elif kind in ("qt", "swing") or self.uses_fixture_model:
             environment = environment if environment is not None else os.environ.copy()
             if directory is None:
                 self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")

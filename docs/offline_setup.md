@@ -148,3 +148,15 @@ bash start.sh --check-atspi --json .evidence/linux-atspi.json
 Denetim Qt, JavaFX, AWT ve Swing’i proje örnekleriyle sınar. `observed` gözlenen kayıtları, `window_only` yalnız pencerenin yayımlandığını bildirir. `blocked` çalışma ortamı veya sağlayıcı engelini, `failed` beklenen örnek verisiyle uyuşmazlığı gösterir. JSON her alanın kaynağını saklar. Tek örnek için komuta `--fixture swing` gibi bir seçenek eklenebilir. Inspector’da incelemek için açık grafik oturumunda `bash open-awt.sh` veya `bash open-swing.sh` çalıştırın. Bu iki Linux başlatıcısı okuma içindir.
 
 **Java 11 ve 25.** Platform arşivi Java 11’i taban alır. Sentetik koşumda ayrı bir Java çalışma ortamı seçmek için `OBJECT_STUDIO_JAVA_HOME=/yol/java-25` kullanın. Bu ayar sistem Java’sını değiştirmez. JavaFX SDK sürümünü ayrıca `OBJECT_STUDIO_JAVAFX_LIB=/yol/javafx-sdk/lib` ile gösterebilirsiniz. JavaFX 25, JDK 23 veya üzerini ve Linux’ta GTK 3.20 veya üzerini gerektirir. JDK ile SDK’nın açılabilmesi ve yerel erişilebilirlikte denetim yayımlaması ayrı sonuçlardır. [JavaFX 25 sürüm notları](https://docs.oracle.com/en/java/java-components/javafx/25/release-notes/)
+
+## Özel veri kanalı olmadan laboratuvar denetimi
+
+```bash
+bash start.sh --check-atspi --native-only --json .evidence/native.json
+```
+
+Komut yalnız kendi Qt ve JavaFX örneklerini başlatır. Açık başka bir uygulamayı hedeflemez. Örneklerin özel model ve işlem dosyaları devre dışıdır. İlk ekranda AT-SPI üzerinden Name metninin Sample olduğunu ve Enabled kutusunun işaretli olduğunu doğrular. Rapor pencere hariç erişilebilir nesne sayısını içerir. Bu sayı görünmeyen nesneleri de içerebilir. Yalnızca Qt için `--fixture qt` ekleyebilirsiniz.
+
+- `observed` iki okumanın da tekil eşleşmeyle doğrulandığını gösterir. Tüm alanları veya yazma yeteneğini garanti etmez.
+- `partial` alt nesneler bulunduğu halde en az bir doğrulamanın eksik kaldığını, `window_only` yalnız pencerenin görüldüğünü, `empty` kayıt olmadığını belirtir.
+- `blocked` çalıştırma ya da sağlayıcı engelini, `failed` test hatasını gösterir. Seçilen örneklerin tümü `observed` olmadıkça çıkış kodu 1 olur. Normal örnek oturumunun başarısı bu denetimin sonucunu değiştirmez.

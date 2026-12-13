@@ -75,6 +75,8 @@ Aynı kullanıcı ve X11 ekranında, iki ayrı terminalden `bash start.sh` ve `b
 
 Uyumlu Java ATK Wrapper bulunan Linux laboratuvarında `bash open-awt.sh` ve `bash open-swing.sh` ile iki ek okuma örneği açılabilir. Dört sentetik arayüzün gerçek AT-SPI gözlemlerini toplamak için `bash start.sh --check-atspi --json .evidence/linux-atspi.json` kullanın. [Köprü kurulumu ve Java sürümü](docs/offline_setup.md#awt-ve-swing-ile-gerçek-at-spi)
 
+Özel model ve işlem dosyaları kapalıyken sentetik Qt ve JavaFX ilk ekranlarını ölçmek için `bash start.sh --check-atspi --native-only` çalıştırın. [Sonuçların anlamı](docs/offline_setup.md#özel-veri-kanalı-olmadan-laboratuvar-denetimi)
+
 ## Doğrulayın
 
 ```powershell
