@@ -42,7 +42,11 @@ jdk=/yol/jdk-11
 atk=/yol/java-atk-wrapper
 jar="$PWD/playground/java/build/playground.jar"
 main=Playground # AWT için AwtPlayground
-LD_LIBRARY_PATH="$atk:${LD_LIBRARY_PATH:-}" +  "$jdk/bin/java" +  -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper +  "-Djava.library.path=$atk" +  -cp "$jar:$atk/java-atk-wrapper.jar" "$main"
+LD_LIBRARY_PATH="$atk:${LD_LIBRARY_PATH:-}" \
+  "$jdk/bin/java" \
+  -Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper \
+  "-Djava.library.path=$atk" \
+  -cp "$jar:$atk/java-atk-wrapper.jar" "$main"
 ```
 
 CentOS’ta JavaFX nesnelerini taramak için [AccessibleFxLab komutunu](linux_sessions.md#javafx-için-iki-ayrı-sonuç) kullanın. Bu örnek, JavaFX denetimlerinin bir bölümünü JFXPanel ve Java ATK Wrapper ile AT-SPI’ye sunar. Aynı ortamda standart `FxPlayground` yalnızca pencereyi yayımladı.

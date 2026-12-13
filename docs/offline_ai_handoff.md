@@ -11,6 +11,20 @@ Proje kökünü açın. Model dosya okuyamıyorsa önce `AGENTS.md`, [devir notu
 3. Değişiklikten sonra aynı testi tekrarlayın. Aşağıdaki doğrulama sırasını izleyin. [Doğrudan başlatma](direct_desktop.md) ve kayıtlı model sonuçlarını ayrı yazın. Tek bir ortamda geçen testi tüm platformlara genellemeyin.
 4. Oturum kesilmeden önce `docs/handoff.md` içinde güncel hedefi, değişen dosyaları, son geçen ve ilk başarısız komutu, kalan tek sonraki adımı belirtin. Git varsa `git status --short` ve `git diff --stat` ile kaydedilmemiş işi kontrol edin. Arşivde Git yoksa sürüm numarasını ve değişen kaynakların yerel kopyasını saklayın. Yeni oturumda önce son testi tekrarlayın.
 
+## Erişilebilirlikte alternatifleri sırayla sınama
+
+Bu kararlar yalnızca projedeki sentetik testler içindir. Aynı ekranı gören iki inceleyici farklı kaynaklardan veri alabilir. Yirmi dolu alan görmek, diğer sağlayıcıda aynı alanların veya yazma izninin bulunduğunu kanıtlamaz.
+
+| Belirti | Önce neyi sınamalı | Sonuç nasıl kaydedilmeli |
+|---|---|---|
+| Hiç pencere yok | [Oturum denetimi](linux_sessions.md), kullanıcı, grafik oturumu ve test girişinin doğrulanması | Pencere eşleşmedi, veri yolu yok ve hedef desteklenmiyor durumlarını ayırın. |
+| Yalnızca kök var | Aynı masaüstünde bilinen Qt testiyle sağlayıcıyı doğrulayın. JavaFX için aşağıdaki ayrı laboratuvarları karşılaştırın. | Kökü gördüyseniz bile alt nesne sayısını ayrıca yazın. Eksik ağacı etiket tahmini tamamlayamaz. |
+| Rol var, ad yok | [AT-SPI etiket ilişkileri](https://docs.gtk.org/atspi2/enum.RelationType.html) ve [Qt erişilebilirlik arayüzü](https://doc.qt.io/qt-6/qaccessibleinterface.html) üzerinden yayımlanan ilişki, ad ve kapsama bakın. | Tekil ilişkiyi yerleşim çıkarımından ayırın. Birden fazla aday varsa bağlamayın. |
+| Değer var, yazma yok | Windows için [UI Automation kalıplarını](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-control-patterns-overview), Linux için yayımlanan Action, Value, Selection ve EditableText arayüzlerini karşılaştırın. | Desteklenmeyen eylemi sunmayın. İşlem kabulü ve ardından okunan durumu ayrı kaydedin. |
+| Satırlar eksik | Laboratuvarda listeyi açıp görünür satırlar değişirken tekrar okuyun. Beklenen ve okunan hücre sayısını karşılaştırın. | Kısmi görünümü tam veri saymayın. [Ölçümler](third_party_audit.md) ile karşılaştırın. |
+
+Windows Swing/AWT için [Java Access Bridge](https://docs.oracle.com/en/java/javase/11/access/java-access-bridge-overview.html), Linux Swing/AWT için uyumlu Java ATK Wrapper ayrı test yollarıdır. [JavaFX Node erişilebilirlik bilgileri](https://openjfx.io/javadoc/25/javafx.graphics/javafx/scene/Node.html) sahne içinde var olabilir. Bunların işletim sistemine aktarımı ayrıca ölçülür. Model, Preloader ve AccessibleFxLab farklı deneylerdir. Standart JavaFX penceresine sonradan bu yetenekleri kazandırmazlar. Bu bağlantılar referanstır. Testleri çalıştırmak için ağ gerekmez.
+
 ## Yeni oturum için JavaFX ve diğer Inspector
 
 [Inspector ile Preloader](offline_setup.md#inspector-ile-javafx-preloader) tam uygulama testidir. `tests/java/FxStartupCheck.java` ise yalnızca tek seferlik okuma deneyi. İkisini ayrı değerlendirin. Çalışan entegrasyon `playground/java/preloader/InventoryPreloader.java` ve `capture.scan_javafx_model` kullanır. Preloader sınıfını derlemek için `tools.build_fx_preloader` yeterlidir. Uygulama JAR’ını yeniden üretmeyin. `tests/test_preloader.py` başlatma koşullarını, `tests/preloader_linux.py` gerçek iki pencereli akışı kontrol eder. Uygulamadaki model ve Preloader kaynağı ayrı kalmalıdır.

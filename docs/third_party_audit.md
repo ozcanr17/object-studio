@@ -15,7 +15,7 @@
 | Table sekmesi | 10 × 10 tabloda 100 hücrenin tamamı okundu | 10 × 10 tabloda 100 hücrenin tamamı okundu |
 | Disable widgets | İşaretleme ve kaldırma geçti | Durum okundu. Mevcut işlem kuralı belirsizlik nedeniyle çağrı yapmadı |
 
-CentOS’ta Disable widgets nesnesi Toggle, Press ve SetFocus işlemlerini yayımladı. Object Studio, Toggle ve Press ikisini de etkinleştirme adayı olarak gördüğü için işlemi açmadı. Yalnızca deneme düzeneğinde tam Toggle eylemi seçildiğinde işaretleme ve kaldırma geri okumayla doğrulandı. Düzeltme alanı Object Studio’nun işleme göre eylem seçimidir.
+CentOS’ta Disable widgets nesnesi Toggle, Press ve SetFocus işlemlerini yayımladı. Object Studio, Toggle ve Press ikisini de etkinleştirme adayı olarak gördüğü için işlemi açmadı. Yalnızca deneme düzeneğinde tam Toggle eylemi seçildiğinde işaretleme ve kaldırma geri okumayla doğrulandı. v0.1.1 sürümünde onay kutusu ve aç/kapat düğmesi için tekil Toggle önceliği eklendi. Birim testi ve proje Qt laboratuvarında doğrulama yapıldı. Gallery deneyi bu değişiklikten sonra tekrarlanmadı.
 
 ## OpenJFX Hello örnekleri
 

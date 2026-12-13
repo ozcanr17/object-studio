@@ -148,9 +148,17 @@ def check(session, app, directory, actions=False):
                 studio.set_target(None)
                 studio.lower()
                 if sys.platform == "win32":
-                    capture.adapter().show_window(session, title)
+                    platform = capture.adapter()
+                    platform.show_window(session, title)
+                    if platform.clicked_window(point)[0] != session.pid:
+                        # Windows can deny foreground activation after a long scan.
+                        # Raise only our verified lab, without forcing focus or moving it.
+                        handle = platform.fixture_handle(session, title)
+                        platform.user32.SetWindowPos(handle, 0, 0, 0, 0, 0, 0x13)
                 QTest.qWait(220)
-                selected, window = clicked_target(point)
+                target = clicked_target(point)
+                assert target, "The lab field is covered or no longer at its measured position"
+                selected, window = target
                 assert selected.id == session.id and window == title
                 studio.arm_pick(live=live)
                 pointer_click(point, session)

@@ -2,9 +2,15 @@
 
 Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
 
+## v0.1.1 için devam noktası
+
+Windows Python 3.11 ve CentOS Python 3.6.8 üzerinde 65 birim testi geçti. Qt masaüstünde Windows 17, CentOS 39 nesne sundu. İki tarafta canlı tarama, tıklayarak seçim, yazma, işaretleme ve sayı kontrolü geçti. Qt liste seçimi yalnız Windows’ta doğrulandı. Windows JavaFX işlemleri geçti. İlk iki koşumda üstteki başka bir pencere fare hedefini örttü. Yalnız test penceresi üste alınınca Canlı Tarama ve Tıklayarak Seç geçti (25 nesne). Aynı adlı etiket ve denetim bazı JavaFX kayıtlarında hâlâ ayrı görünebilir. Bunları salt isim benzerliğiyle birleştirmeyin.
+
+Etiketi eksik alanlarda açık ilişki önce değerlendirilir. Çelişen bağlantılarla ad atanmaz. Aynı panel ve sekmede uygun tek sol veya üst etiket yerleşim önerisi olabilir. Kaynağı `caption_method` alanından kontrol edin. Ardından [karşılaştırma tablosu](inspector_comparison.md) ile tekil, eksik ve çelişkili örnek üretin. [Yerel model rehberi](offline_ai_handoff.md) ve [inceleme becerisi](../.agents/skills/fixture-review/SKILL.md) ile devam edin. Sonraki test önceliği JavaFX’in alt etiketleri ve Linux’ta kısmi liste desteğidir. Sistem kendiliğinden kural öğrenmez.
+
 ## Amaç ve kapsam
 
-Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan iki Linux laboratuvarı sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
+Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan Linux laboratuvarları sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
 ## Doğrudan açılan laboratuvar pencereleri
 

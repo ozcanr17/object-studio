@@ -18,6 +18,8 @@ Object Studio is a local, offline GUI inspection lab for Windows and Linux. It g
 
 ![Catalog-based Python and SikuliX test drafts using exported object names](docs/screenshots/test-templates.png)
 
+Missing a label? Object Studio checks provider links and nearby captions in the same container. Conflicting candidates remain unresolved. [Offline development guide](docs/offline_ai_handoff.md) · [Provider experiments and limits](docs/third_party_audit.md)
+
 ## Quick start
 
 Clone or unpack the project. Prepare the platform dependencies using the [setup guide](docs/offline_setup.md).
