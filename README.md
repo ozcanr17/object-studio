@@ -41,7 +41,7 @@ Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, 
 
 ## Nesne dosyası
 
-Örneğin proje adı `playground` ise çıktı `playground_objects.sikuli/playground_objects.py` olur. Her bileşen kendi Python değişkenine atanır. Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
+Örneğin proje adı `playground` ise çıktı `playground_objects_lib.sikuli/playground_objects_lib.py` olur. Her nesne kendi Python değişkenine atanır. Alan seçimi yalnızca sözlüğün içeriğini değiştirir. **Dışa Aktar → Test taslakları → Katalogdan test modülü** her tekil ad ve seçici için bir kontrol üretir. [SikuliX ile çalıştırma ve sonuçlar](docs/draft_matrix.md). Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
 
 **Katalog kontrolü** için Nesneler sayfasının altındaki uyarı sayısına tıklayın. Tür filtresiyle ad çakışmalarını, belirsiz seçicileri, erişilemeyen kayıtları ve liste veya tablo kapsamı sorunlarını inceleyin. **Nesneye Git** ilgili kaydı açar. Önizleme, yalnızca kapsamdaki nesnelere ait katalog uyarılarını gösterir. Bir nesne birden fazla uyarı alabilir. **Ad Öner**, eksik etiket veya geçersiz Python adı olduğunda görünür. Etiket önerisi önce bağlı etiketi ve sağlayıcı kimliğini dener. Bunlar yoksa türden ve pencere kapsamından bir katalog adı üretir.
 

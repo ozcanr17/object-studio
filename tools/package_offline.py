@@ -191,34 +191,43 @@ def main():
                         help="Package the unchanged local inventory JAR and its prebuilt companion")
     args = parser.parse_args()
     sample = args.sample
-    if sample.name != "playground_objects.py" or not sample.is_file():
-        parser.error("Provide a verified playground_objects.py fixture export.")
+    if sample.name not in ("playground_objects.py", "playground_objects_lib.py") or not sample.is_file():
+        parser.error("Provide a verified playground_objects_lib.py fixture export.")
+    if __package__:
+        from .build_fx_preloader import build
+    else:
+        from build_fx_preloader import build
+    jdk, = (TOOLS / "java11").glob("jdk-11*/")
     if args.reuse_javafx_jar:
         lab = ROOT / "playground/java/build/fx-playground.jar"
         companion = lab.with_name("inventory-preloader.jar")
         if not lab.is_file() or not companion.is_file():
             parser.error("Both the original lab and preloader JAR must be ready.")
     else:
-        if __package__:
-            from .build_fx_preloader import build
-        else:
-            from build_fx_preloader import build
         lab = build_javafx()
-        jdk, = (TOOLS / "java11").glob("jdk-11*/")
         companion = build(jdk, TOOLS / "javafx/windows/lib", lab)
+    gallery = build(jdk, TOOLS / "javafx/windows/lib", lab, gallery=True)
     shared = [(path, path.relative_to(ROOT).as_posix()) for path in deliverable_files()]
-    shared += [(sample, "examples/playground_objects.sikuli/playground_objects.py"),
+    shared += [(sample, "examples/playground_objects_lib.sikuli/playground_objects_lib.py"),
                (lab, ".runtime/javafx/playground.jar"),
+               (gallery, ".runtime/javafx/draft-gallery.jar"),
                (companion, ".runtime/javafx/inventory-preloader.jar"),
                (ROOT / "playground/java/build/playground.jar", "playground/java/build/playground.jar")]
     OUTPUT.mkdir(exist_ok=True, parents=True)
     if not __package__:
         import sys
         sys.path.insert(0, str(ROOT))
-    from object_studio.drafts import TYPES, draft_module
+    from object_studio.drafts import TYPES, catalog_draft_module, draft_module
+    from object_studio.objects import load_objects
     templates = OUTPUT / "object_studio_templates.py"
     templates.write_bytes(draft_module(TYPES, {}).encode("utf-8"))
     shared.append((templates, "examples/" + templates.name))
+    checks = OUTPUT / "object_studio_catalog_checks.py"
+    code, count, skipped = catalog_draft_module(load_objects(sample).records)
+    if not count or skipped:
+        parser.error("The packaged catalog needs a unique name and locator for each object.")
+    checks.write_bytes(code.encode("utf-8"))
+    shared.append((checks, "examples/" + checks.name))
     artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),
                  (OUTPUT / "Object-Studio-Linux-x64.tar.gz", write_linux))
     for path, writer in artifacts:

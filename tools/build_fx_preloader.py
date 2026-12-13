@@ -8,11 +8,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(jdk, sdk, lab):
+def build(jdk, sdk, lab, *, gallery=False):
     if not lab.is_file():
         raise FileNotFoundError("Missing inventory lab JAR: " + str(lab))
-    output = lab.with_name("inventory-preloader.jar")
-    source = ROOT / "playground/java/preloader/InventoryPreloader.java"
+    output = lab.with_name("draft-gallery.jar" if gallery else "inventory-preloader.jar")
+    source = ROOT / "playground/java" / ("src/DraftPlayground.java" if gallery else "preloader/InventoryPreloader.java")
     with tempfile.TemporaryDirectory(dir=str(output.parent)) as scratch:
         temp = Path(scratch)
         subprocess.check_call([str(jdk / "bin/javac"), "--release", "11", "-encoding", "UTF-8",
@@ -20,7 +20,7 @@ def build(jdk, sdk, lab):
                                "-cp", str(lab), "-d", str(temp), str(source)])
         jar = temp / "bridge.jar"
         subprocess.check_call([str(jdk / "bin/jar"), "--create", "--file", str(jar),
-                               "-C", str(temp), "InventoryPreloader.class"])
+                               "-C", str(temp), "."])
         os.replace(str(jar), str(output))
     return output
 

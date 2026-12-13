@@ -120,7 +120,9 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 
 ### Nesne türüne göre test taslakları
 
-**Dışa Aktar** içinde **Nesne kataloğu** ve **Test taslakları** bulunur. Python adlandırması ve katalog dosya biçimi korunur. 34 taslak genel nesne parametresiyle veya katalogdaki tekil adla üretilebilir. [Girişler ve örnekler](sikulix_automation.md). Windows ve CentOS'ta iki dil, önizleme, tekli ve toplu dışa aktarma, kopyalama, iptal ve mevcut dosyayı koruma sınandı. Windows Python 3.11 ile CentOS Python 3.6 ve 3.11 üzerinde 55 test geçti. CentOS'ta SikuliX 2.0.5 / Jython hazır modüldeki 34 fonksiyonu yükledi. JavaFX envanter tablosu aynı satırdaki ID 3 ve Quantity 15 ile hem genel hem katalog değişkenli biçimde doğrulandı. Her nesne türü için canlı işlem kapsamı ayrı ayrı sınanmadı.
+**Dışa Aktar → Test taslakları → Katalogdan test modülü** yoluyla her tekil nesne için `check_<python_adı>` üretilebilir. `<proje>_objects_lib.sikuli/<proje>_objects_lib.py` içindeki değişkenler seçili alanlarda da aynı adı kullanır. Özel projeksiyon sözlükteki alanları sınırlar. Canlı kullanım için Temel veya Tüm alanları seçin. [Kod örnekleri](sikulix_automation.md)
+
+CentOS’ta SikuliX 2.0.5 ile 34 genel taslak iki laboratuvarda ayrı ayrı geçti. İlk koşumda dört JavaFX öğesinde çizim zamanlaması sorunu görüldü. Test gerçek konumlar hazır olunca devam ediyor. [Kaynaklar ve tür bazında kapsam](draft_matrix.md). Önce yalnızca genel fonksiyonların içe aktarılması ve tek tablo sınanmıştı. Ek Coverage sekmesi normal kullanımda kapalıdır.
 
 ### Linux dağıtımı ve test kodu
 

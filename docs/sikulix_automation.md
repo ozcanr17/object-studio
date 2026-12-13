@@ -1,5 +1,24 @@
 # SikuliX ile sentetik nesne testleri
 
+## Katalogdaki Python adlarıyla çalışma
+
+**Dışa Aktar → Nesne kataloğu** içinde tüm kataloğu **Temel alanlar** veya **Tüm alanlar** ile kaydedin. **Test taslakları → Katalogdan test modülü** ekranında kapsam dışı nesne sayısını kontrol edin. Tekil bir adı ve tekil bir seçicisi olan her kayıt için bir fonksiyon üretilir. Kaydedilen `object_studio_catalog_checks.py` ile nesne dosyasını birlikte güncel tutun. Tek bir türün taslağında uygun tek nesne otomatik seçilir. Birden fazla aday varsa istediğiniz adı seçin.
+
+Paketin `examples` ve `examples/playground_objects_lib.sikuli` dizinleri Python arama yolundayken, açık bir Qt laboratuvar oturumunda aşağıdaki örneği kullanabilirsiniz.
+
+```python
+import playground_objects_lib as objects
+import object_studio_catalog_checks as checks
+
+name = objects.qt_settings_window_general_name_textbox
+print(name["label"])
+print(name["properties"]["value"])  # Captured value and source
+session.switch("General")
+checks.check_qt_settings_window_general_name_textbox(session, objects, u"Demo", text=u"Demo")
+```
+
+Kaydedilmiş değer tarama anına aittir. Güncel değeri `session.get(name)` okur. Özel alan seçiminde değişken adı korunur. Yalnızca seçilen veriler sözlükte bulunur. Canlı kontroller için tam seçiciyi saklayın. Eski `_objects.py` kataloglarını açıp yeni adla dışa aktarabilirsiniz. [CentOS sonuçları ve koşum komutları](draft_matrix.md)
+
 ## Nesne türüne göre test taslağı
 
 1. **Dışa Aktar → Test taslakları** yolunu açın. Bir tür seçin. Katalog olmadan da çalışır.
@@ -28,7 +47,7 @@ Her tür bir taslak sunar. Sağlayıcıdan yalnızca konum alınabilen türlerde
 Tarama durduktan sonra tekil bir nesne seçin. **Kontrol** penceresinde alanı, beklenen değeri ve süreyi ayarlayın. Tablo için aynı satırda bulunacak sütunları işaretleyin. **Test kodu** önizlemeyi açar. **Kodu kopyala** ile yalnızca gördüğünüz betik panoya gider. Kod çalıştırılmaz ve nesne katalog dosyası değişmez.
 
 - **Mevcut oturum · Seçici dahil** seçeneğinde test kendi seçicisini taşır. Kodu açık bir `with Fixture(...) as session:` bloğuna girintili yapıştırın. Nesnenin bulunduğu pencere o testte açılmış olmalıdır.
-- **Mevcut oturum · Katalog değişkeni** birden fazla testin aynı nesne tanımını paylaşmasını sağlar. Tekil, geçerli Python adı gerekir. Testlerle birlikte güncel tutacağınız kataloğu **Temel alanlar** ile dışa aktarın. Aşağıdaki örnekte proje adı `inventory`. `inventory_objects.sikuli` klasörünü Python arama yoluna ekleyin. Yalnızca kendi ürettiğiniz, doğrulanmış modülü içe aktarın.
+- **Mevcut oturum · Katalog değişkeni** birden fazla testin aynı nesne tanımını paylaşmasını sağlar. Tekil, geçerli Python adı gerekir. Testlerle birlikte güncel tutacağınız kataloğu **Temel alanlar** ile dışa aktarın. Aşağıdaki örnekte proje adı `inventory`. `inventory_objects_lib.sikuli` klasörünü Python arama yoluna ekleyin. Yalnızca kendi ürettiğiniz, doğrulanmış modülü içe aktarın.
 - **Tam betik · Yeni laboratuvar oturumu** ana pencere için tüm betiği hazırlar. Betiği çalıştırmak yeni bir laboratuvar açar. Inspector'daki elle yaptığınız işlemler tekrar oynatılmaz. Örneğin bir değeri değiştirdikten sonra sınamak için bu adımı kendi betiğinizde kontrol satırından önce uygulayın.
 
 ```python
@@ -36,9 +55,9 @@ import os
 import sys
 root = os.environ["OBJECT_STUDIO_CHECKOUT"]
 sys.path.insert(0, root)
-sys.path.insert(0, os.path.join(root, "inventory_objects.sikuli"))
+sys.path.insert(0, os.path.join(root, "inventory_objects_lib.sikuli"))
 from object_studio.fixture_client import Fixture
-import inventory_objects as objects
+import inventory_objects_lib as objects
 
 with Fixture(root, "javafx") as session:
     session.switch("Lists")
@@ -79,7 +98,7 @@ Inspector’da bu akışı proje başlatıcılarının açtığı kayıtlı sent
 
 ## Aynı işlem katmanını betikte kullanın
 
-Dışa aktarılan `<proje>_objects.sikuli/<proje>_objects.py` modülü nesne verisini taşır. İşlemler Python 2.7/Jython uyumlu `Fixture` istemcisindedir. İstemci Python 3 ile `fixture_rpc` çalıştırıcısını başlatır ve standart giriş/çıkışta JSON kullanır. Okuma ve değiştirme işlemleri Inspector ile aynı seçici ve sağlayıcı katmanından geçer. Yerel Python yolunu `python_executable` parametresiyle veya `OBJECT_STUDIO_PYTHON` ortam değişkeniyle belirtebilirsiniz. Linux’ta Qt testini grafik oturumunda, AT-SPI ile PyQt5’i yükleyebilen bir Python 3 ortamında çalıştırın. [İstemci](../object_studio/fixture_client.py) · [Çalıştırıcı](../object_studio/fixture_rpc.py)
+Dışa aktarılan `<proje>_objects_lib.sikuli/<proje>_objects_lib.py` modülü nesne verisini taşır. İşlemler Python 2.7/Jython uyumlu `Fixture` istemcisindedir. İstemci Python 3 ile `fixture_rpc` çalıştırıcısını başlatır ve standart giriş/çıkışta JSON kullanır. Okuma ve değiştirme işlemleri Inspector ile aynı seçici ve sağlayıcı katmanından geçer. Yerel Python yolunu `python_executable` parametresiyle veya `OBJECT_STUDIO_PYTHON` ortam değişkeniyle belirtebilirsiniz. Linux’ta Qt testini grafik oturumunda, AT-SPI ile PyQt5’i yükleyebilen bir Python 3 ortamında çalıştırın. [İstemci](../object_studio/fixture_client.py) · [Çalıştırıcı](../object_studio/fixture_rpc.py)
 
 | İşlem | İstemci metodu ve sonuç |
 | --- | --- |
@@ -103,7 +122,7 @@ Dışa aktarılan `<proje>_objects.sikuli/<proje>_objects.py` modülü nesne ver
 - `region=(x, y, width, height)` isteğe bağlı ekran alanı sınırıdır. Konumu test sırasında ölçün. Katalogdaki eski koordinatları ya da Python takma adını kimlik olarak kullanmayın.
 - Uygulanabilirlik için güncel sağlayıcı verisini kullanın. Erişilebilir değer ve model rengi ekran görüntüsü olmadan sınanabilir. Piksel görünümü, örtülme veya çizim doğruluğu için ayrı görsel test yazın. Çalışan örneğin sentetik modelinden gelen bir gözlemi yerel erişilebilirlik kanıtı olarak kullanmayın.
 
-Aşağıdaki betik Qt örneğinin General sekmesindeki Name ve Apply nesnelerini kullanır. `checkout` yolunu ve `playground_objects` dizinini kendi yerel klasörlerinize göre ayarlayın. Diğer okunabilir alanlar için `expect` kullanın. Inspector ve betik aynı doğrulama yordamını kullanır.
+Aşağıdaki betik Qt örneğinin General sekmesindeki Name ve Apply nesnelerini kullanır. `checkout` yolunu ve `playground_objects_lib` dizinini kendi yerel klasörlerinize göre ayarlayın. Diğer okunabilir alanlar için `expect` kullanın. Inspector ve betik aynı doğrulama yordamını kullanır.
 
 ```python
 import os
@@ -111,11 +130,11 @@ import sys
 
 checkout = r"C:\Object-Studio"
 sys.path.insert(0, checkout)
-sys.path.insert(0, os.path.join(checkout, "examples", "playground_objects.sikuli"))
+sys.path.insert(0, os.path.join(checkout, "examples", "playground_objects_lib.sikuli"))
 
 from object_studio.fixture_client import Fixture
-from playground_objects import qt_settings_window_general_name_textbox as name
-from playground_objects import qt_settings_window_general_apply_button as apply_button
+from playground_objects_lib import qt_settings_window_general_name_textbox as name
+from playground_objects_lib import qt_settings_window_general_apply_button as apply_button
 
 
 class ObjectChecks(object):
@@ -143,7 +162,7 @@ with Fixture(checkout, "qt") as session:
 | Windows’ta Qt örneği | Object Studio kaynakları veya Windows x64 arşivi, Python 3.11 ve uyumlu PyQt5. Windows UI Automation için normal etkileşimli masaüstü oturumu. |
 | EL8’de Qt örneği | Grafik masaüstü ve oturum D-Bus/AT-SPI. Aynı Python ortamında `PyQt5.QtWidgets`, `gi` ve `pyatspi`. EL8 paketleri için RPM envanterini kullanın. |
 | JavaFX örneği | Platforma uygun Java 11 ve JavaFX çalışma ortamı, hazır örnek JAR’ı. Linux’ta GTK 3 ve grafik oturumu. Bu örneğin sentetik model akışı PyAT-SPI olmadan çalışabilir. |
-| CPython 2.7 istemcisi | Python 2.7 ve yukarıdaki Python 3 çalışma ortamı. İstemci Python 3 koşucusunu başlatır. Kaynak klasörü ve `_objects.py` dosyası koşum bilgisayarında bulunmalı. |
+| CPython 2.7 istemcisi | Python 2.7 ve yukarıdaki Python 3 çalışma ortamı. İstemci Python 3 koşucusunu başlatır. Kaynak klasörü ve `_objects_lib.py` dosyası koşum bilgisayarında bulunmalı. |
 | SikuliX 2.0.5 istemcisi | SikuliX/Jython, Java 11 ve yukarıdaki Python 3 çalışma ortamı. Varsayılan seçim için Linux’ta `start.sh` koşucu tarafından çağrılır. Özel yorumlayıcı yolu gerekiyorsa `OBJECT_STUDIO_PYTHON` verin. |
 
 Linux’ta önce testin koşacağı kullanıcıyla grafik terminalinde `bash setup-linux.sh --check` çalıştırın. X11 üzerinde `su` sonrası varsayılan istemci yolu `start.sh` üzerinden ayrı oturumu hazırlar. Python yolunu elle verdiğinizde koşucu doğrudan çağrılır ve gerekli grafik oturumu test sürecinin ortamından gelmelidir. Doğrulanmış sentetik örneği ve katalog dosyasını aynı sürümden alın. RPM kurulumunu yerel onaylı kaynakla hazırlayın. [Linux kurulumu ve teşhis](offline_setup.md) · [EL8 paket envanteri](../requirements/linux-rhel8-rpm.txt)

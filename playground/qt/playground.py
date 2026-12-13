@@ -210,6 +210,13 @@ class Playground(W.QWidget):
         self.canvas.changed.connect(self.describe_canvas)
         graphics.addRow(self.canvas)
         self.button(graphics, "Reset Shapes", self.canvas.reset)
+        if self.inspector_path and os.environ.get("OBJECT_STUDIO_DRAFT_LAB") == "1":
+            from template_page import TemplatePage
+            self.coverage = TemplatePage()
+            self.tabs.addTab(self.coverage, "Coverage")
+            self.coverage_timer = C.QTimer(self, interval=150)
+            self.coverage_timer.timeout.connect(self.publish_inspector_data)
+            self.coverage_timer.start()
         self.reset()
         self.describe_collections()
         self.describe_values()
@@ -525,6 +532,8 @@ class Playground(W.QWidget):
         if nested is not None and nested.currentIndex() >= 0:
             active_tabs.append(title + " › " + nested.tabText(nested.currentIndex()))
         self.inspector_data["active_tabs"] = active_tabs
+        if hasattr(self, "coverage"):
+            self.inspector_data["coverage"] = self.coverage.snapshot() if title == "Coverage" else []
         self.inspector_data["window_ids"] = {
             window.windowTitle(): int(window.winId()) for window in (self, self.secondary) if window.isVisible()
         }

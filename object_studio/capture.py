@@ -117,6 +117,11 @@ class FixtureSession:
                     raise RuntimeError("Missing inventory lab or preloader JAR. See docs/offline_setup.md.")
                 command.extend(("-Djavafx.preloader=InventoryPreloader", "-cp",
                                 os.pathsep.join((str(jar), str(companion))), "FxPlayground"))
+            elif self.uses_fixture_model and os.environ.get("OBJECT_STUDIO_DRAFT_LAB") == "1":
+                gallery = jar.with_name("draft-gallery.jar")
+                if not gallery.is_file():
+                    raise RuntimeError("Missing test gallery JAR. Use the matching offline package.")
+                command.extend(("-cp", os.pathsep.join((str(jar), str(gallery))), "DraftPlayground"))
             elif jar.is_file():
                 command.extend(("-cp", str(jar), "FxPlayground"))
             else:
@@ -517,7 +522,10 @@ def open_fixture_tab(session, window, path, cancelled):
     if title != session.titles[0] or not isinstance(path, str):
         raise ValueError("Geçerli bir sekme seçin.")
     parts = path.split(" › ")
-    if parts[0] not in FIXTURE_TABS[session.kind] or (len(parts) > 1 and path not in NESTED_FIXTURE_TABS):
+    gallery = (path == "Coverage" and session.kind in ("qt", "javafx")
+               and os.environ.get("OBJECT_STUDIO_DRAFT_LAB") == "1")
+    if not gallery and (parts[0] not in FIXTURE_TABS[session.kind] or
+                        (len(parts) > 1 and path not in NESTED_FIXTURE_TABS)):
         raise ValueError("Uygulamada bu sekme yolu tanımlı değil.")
     send_fixture_action(session, title, "", path, "tabitem", "navigate", "", cancelled)
 
@@ -1141,6 +1149,18 @@ def scan(session, title, cancelled):
                 if len(candidates) == 1:
                     candidates[0]["fixture_tooltip"] = hints[identity]
     results, coverage = normalize(rows, session.kind, title, source)
+    if (session.kind == "qt" and title == session.titles[0] and isinstance(models, dict)
+            and os.environ.get("OBJECT_STUDIO_DRAFT_LAB") == "1" and models.get("active_tabs") == ["Coverage"]):
+        # Only the test gallery publishes these dynamic widget/item rectangles.
+        # Keep the source separate from the native AT-SPI/UIA observations.
+        for item in models.get("coverage", []):
+            props = {name: property_value(value, "supported", MODEL_SOURCE)
+                     for name, value in item["fields"].items()}
+            row = dict(window="Settings Window", tab="Coverage", label=item["label"],
+                       role=item["role"], properties=props, fixture_key="gallery-" + item["role"],
+                       observation={"bounds": item["bounds"]})
+            results.append((observed(row, "qt", MODEL_SOURCE), item["bounds"], 1))
+        coverage.add("Coverage")
     if not results and getattr(session, "independent", False):
         raise RuntimeError("Only the window is accessible. The application must expose its controls.")
     if not results and not sys.platform.startswith("linux"):
