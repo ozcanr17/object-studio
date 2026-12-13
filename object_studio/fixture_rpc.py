@@ -2,6 +2,7 @@
 
 import json
 import math
+import subprocess
 import sys
 from threading import Event
 import time
@@ -57,6 +58,51 @@ def fixture_title(session, window):
     if title not in session.titles:
         raise ValueError("The target must belong to the launched fixture.")
     return title
+
+
+def scoped_title(session, window, name=None, contains=False):
+    title = fixture_title(session, window)
+    if type(contains) is not bool or (contains and name is None):
+        raise ValueError("Use contains=True with a window name.")
+    if name is None:
+        return title
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Expected a nonempty fixture window name.")
+    suffix = " · " + capture.SUFFIX[session.kind]
+    matches = [candidate for candidate in session.titles
+               if (name in candidate if contains else name in (candidate, candidate[:-len(suffix)]))]
+    if len(matches) != 1:
+        raise ValueError("The supplied window name did not match exactly one fixture window.")
+    if matches[0] != title:
+        raise ValueError("The supplied window differs from the object's catalog window.")
+    return title
+
+
+def window_operation(session, title, operation, region, deadline):
+    if session.process.poll() is not None:
+        return False
+    if not capture.session_windows(session).get(title):
+        return False
+    if region is not None and not contained(acquire(session, title, deadline)[2], region):
+        if operation == "window_present":
+            return False
+        raise ValueError("The fixture window is outside the supplied screen region.")
+    if operation == "window_present":
+        return True
+    if getattr(session, "independent", False):
+        raise ValueError("Closing a window requires a managed fixture session.")
+    if title == session.titles[0]:
+        session.process.terminate()
+        try:
+            session.process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            raise TimeoutError("The managed fixture did not exit.")
+    else:
+        closer = getattr(capture.adapter(), "close_window", None)
+        if closer is None:
+            raise RuntimeError("Closing a secondary window is unavailable for this fixture provider.")
+        closer(session, title)
+    return True
 
 
 def acquire(session, title, deadline):
@@ -143,21 +189,26 @@ def execute(session, request):
         return mover(session, title, x, y)
     if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
                          "increment", "decrement", "verify", "component_region", "expect", "expect_all",
-                         "capabilities", "set_state", "open_tab", "expand", "collapse"):
+                         "capabilities", "set_state", "open_tab", "expand", "collapse",
+                         "window_present", "window_close"):
         raise ValueError("Unsupported fixture request.")
     locator = request.get("locator")
     if not isinstance(locator, dict) or locator.get("fixture") != session.kind:
         raise ValueError("The locator does not match the fixture.")
-    title = fixture_title(session, locator.get("window"))
+    title = scoped_title(session, locator.get("window"), request.get("window_name"), request.get("contains", False))
     region = request.get("region")
     if region is not None:
         region = rectangle(region)
+    if operation in ("window_present", "window_close"):
+        if locator.get("role") != "window":
+            raise ValueError("This operation requires a fixture window object.")
+        return window_operation(session, title, operation, region, cancelled)
     if not isinstance(locator.get("tab"), str):
         raise ValueError("The locator needs a fixture tab path.")
     try:
         snapshot, record = capture.acquire_component(session, title, {
             "fixture": session.kind, "window": locator["window"], "tab": locator["tab"], "locator": locator
-        }, cancelled)
+        }, cancelled, navigate=region is None)
     except InterruptedError:
         cancelled.check()
         raise

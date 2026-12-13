@@ -496,7 +496,7 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     return None
 
 
-def acquire_component(session, title, record, cancelled, snapshot=None, *, activate_tab=False):
+def acquire_component(session, title, record, cancelled, snapshot=None, *, activate_tab=False, navigate=True):
     """Refresh the exact selector, opening its known fixture tab when needed."""
     if record["fixture"] != session.kind or record.get("ambiguous"):
         raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
@@ -508,7 +508,7 @@ def acquire_component(session, title, record, cancelled, snapshot=None, *, activ
     needs_tab = activate_tab or not matches or (
         record.get("role", record["locator"].get("role")) != "tabitem" and
         matches[0]["properties"].get("visible", {}).get("value") is not True)
-    if needs_tab and record["tab"] and record["tab"] not in snapshot[1] and session.action_path:
+    if navigate and needs_tab and record["tab"] and record["tab"] not in snapshot[1] and session.action_path:
         open_fixture_tab(session, record["window"], record["tab"], cancelled)
         deadline = time.monotonic() + 1.2
         while True:

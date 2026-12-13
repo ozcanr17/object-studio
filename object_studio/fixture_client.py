@@ -90,12 +90,45 @@ class Fixture(object):
             if not component.get("locator"):
                 raise ValueError("Missing locator. Export Core fields or All fields for live checks.")
             request["locator"] = component["locator"]
+            if "_scope" in component:
+                for key in ("window_name", "contains", "region"):
+                    request[key] = component["_scope"][key]
         self.process.stdin.write((json.dumps(request, ensure_ascii=True) + "\n").encode("ascii"))
         self.process.stdin.flush()
         return self._response()
 
     def components(self):
         return self._request("scan")
+
+    def scope(self, component, window_name=None, contains=False, region=None):
+        """Copy a catalog object with explicit constraints for subsequent requests."""
+        if region is not None and not isinstance(region, (tuple, list)):
+            # SikuliX Region supports the same screen-coordinate convention.
+            region = (region.getX(), region.getY(), region.getW(), region.getH())
+        return dict(component, _scope=dict(window_name=window_name, contains=contains, region=region))
+
+    def window_present(self, component, timeout=None):
+        return self._request("window_present", component, timeout=timeout)
+
+    def close_scoped_window(self, component, timeout=None):
+        return self._request("window_close", component, timeout=timeout)
+
+    def open_scoped_window(self, component, opener=None, seconds=5):
+        """Use a test-supplied callback to open a closed window in this lab."""
+        import time
+        if not 0 < seconds <= 120:
+            raise ValueError("Use an opening timeout from 0 to 120 seconds.")
+        if self.window_present(component):
+            return True
+        if opener is None:
+            return False
+        opener()
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if self.window_present(component):
+                return True
+            time.sleep(0.1)
+        return False
 
     def open_tab(self, path):
         self._request("tab", path=path)
