@@ -189,7 +189,8 @@ def main():
             for block in iter(lambda: handle.read(1024 * 1024), b""):
                 digest.update(block)
         lines.append("{}  {}".format(digest.hexdigest(), path.name))
-    (OUTPUT / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="ascii")
+    # GNU sha256sum on Linux treats CR in a CRLF manifest as part of the filename.
+    (OUTPUT / "SHA256SUMS.txt").write_bytes(("\n".join(lines) + "\n").encode("ascii"))
 
 
 if __name__ == "__main__":

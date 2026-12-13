@@ -1,17 +1,22 @@
 # RPM capability inventory for the RHEL 8.10 x86_64 desktop and Python 3.6.
 # Resolve the actual NEVRAs in the destination's authorized offline repository.
+# System Python 3.6 and AT-SPI path
 python36
 python3-qt5
 python3-pyqt5-sip
+python3-gobject-base
 python3-pyatspi
 at-spi2-core
 dbus-daemon
 glib2
 libX11
-java-11-openjdk
-java-11-openjdk-devel
-# Optional GTK fixture
+# Required by JavaFX on Linux. Also needed for the GTK fixture.
 gtk3
+# Optional local Java 11. The platform archive already includes a Java runtime.
+java-11-openjdk
+# Full JDK is needed when compiling Java lab code.
+java-11-openjdk-devel
+# Optional for the GTK fixture.
 python3-gobject
 # Swing via AT-SPI requires an accessibility bridge available for the target JDK.
 # Resolve its package name and version for the target repositories and distribution.

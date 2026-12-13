@@ -12,8 +12,15 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ### Gitmeden önce
 
-- Linux x64 arşivini ve SHA-256 dosyasını alın. Arşivin içinde hazır Java 11, JavaFX 11, örnek JAR, bu devir notu ve karşılaştırma tablosu var. Arşivi açmak için en az yaklaşık 571 MiB ve çıktı dosyaları için ek alan ayırın. Java 25’i de sınayacaksanız hedef ortamda izinli Java 25 ve eşleşen **Linux OpenJFX 25 SDK** hazır olsun. [Paketler](offline_packages.md)
+- Linux x64 arşivini ve SHA-256 dosyasını alın. Linux’ta arşivle aynı dizinde `sha256sum --ignore-missing -c SHA256SUMS.txt` çalıştırın ve Linux arşivi için `OK` sonucunu görün. Arşivin içinde hazır Java 11, JavaFX 11, örnek JAR, bu devir notu ve karşılaştırma tablosu var. Arşivi açmak için en az yaklaşık 571 MiB ve çıktı dosyaları için ek alan ayırın. Java 25’i de sınayacaksanız hedef ortamda izinli Java 25 ve eşleşen **Linux OpenJFX 25 SDK** hazır olsun. [Paketler](offline_packages.md)
 - Mevcut Inspector’ın uygulama içi yardımını veya araç sahibinin verdiği kullanım belgesini erişilebilir tutun. Özellikle **açık pencereyi seçme**, **nesne özelliklerini görme** ve **dışa aktarma** komutlarını bulun. Eldeki belgede tarif edilen başlangıç gereksinimlerini not edin.
+
+| Katman | Daha önce bildirilen çevrimdışı ortam ve taşınacak çalışma ortamı |
+| --- | --- |
+| Sistem | RHEL 8.10 x86_64, X11, GTK 3.22.30, PyAT-SPI 2.26 ve AT-SPI Core 2.28. Bunlar bildirilen referans sürümlerdir. İlk açılışta `--check` ile kurulu olanı kaydedin. |
+| Python ve Qt | Sistem Python 3.6.8 birincil seçim, 3.11.7 alternatif. PyQt5 5.15.0 depoda mevcut olarak bildirilmişti. Kurulu durumunu doğrulamak için `--check` çıktısına bakın. AT-SPI taraması için **aynı** Python ortamında PyQt5, `gi` ve `pyatspi` gerekir. Paketteki Python 3.11.18, sistemdeki Python 3.6 modüllerini kullanmaz. |
+| Java | çevrimdışı ortamde Java/Javac 11.0.13 bildirildi. İlk deneme arşivdeki Java 11 ve OpenJFX 11 ile yapılır. Yerel Java 11 ile karşılaştırma için `JAVA_RELEASE` dizinini değiştirin. Java 25, geçiş seçeneği olarak bildirildi. Java 25 koşumu için yerel Java çalıştırılabilir dosyasına ek olarak OpenJFX 25 SDK gerekir. |
+| Eksik paket varsa | Hedef EL8 deposunda `python3-qt5`, `python3-pyqt5-sip`, `python3-gobject-base` ve `python3-pyatspi` sürümlerini kontrol edin. Tüm liste ve temel sistem bağımlılıkları [EL8 envanterinde](../requirements/linux-rhel8-rpm.txt). İsteğe bağlı `yum -C list --available python3-qt5 python3-pyqt5-sip python3-gobject-base python3-pyatspi` yalnız var olan depo önbelleğini okur. Önbellek yoksa depo sorumlusundan onaylı paket listesini isteyin. Yerel onaylı RPM seti için [çevrimdışı kurulum adımlarını](offline_setup.md#rhel-810-ve-centos) kullanın. |
 
 ### 1. Oturumu ve kayıt klasörünü hazırlayın
 
@@ -22,27 +29,36 @@ Arşivi çıkarın. Linux grafik masaüstündeki terminalde **Object-Studio** di
 ```bash
 SONUC="$PWD/inspector-sonuc-java11"
 mkdir -p "$SONUC"
-cp docs/inspector_comparison.csv "$SONUC/karsilastirma.csv"
+if [ ! -e "$SONUC/karsilastirma.csv" ]; then
+  cp docs/inspector_comparison.csv "$SONUC/karsilastirma.csv"
+fi
 bash setup-linux.sh --check > "$SONUC/kurulum-kontrol.txt" 2>&1
 ```
 
 `kurulum-kontrol.txt` içinde Python/PyQt, PyAT-SPI ve grafik oturumu durumuna bakın. AT-SPI devreye girmediyse Object Studio’nun AT-SPI sonucunu **oturum engeli** olarak kaydedin. Mevcut Inspector çalışabiliyorsa onun ölçümünü yine yapın. Java 25 için ayrı `inspector-sonuc-java25` klasörü kullanın.
 
+`--check` **ayrı D-Bus ve AT-SPI oturumu başlatılabiliyor** diyorsa önce ortak alt kabuğu açın. Sonraki iki terminalde ayrı ayrı başlatma yerine, hedefi ve Object Studio’yu bu alt kabuktan arka planda açın. Böylece iki süreç de aynı AT-SPI veri yolunu kullanır. Hedefi en baştan bu kabukta başlatın. [Ortak root X11 oturumunun komutları](linux_sessions.md#root-ile-ortak-x11-laboratuvar-oturumu)
+
 ### 2. JavaFX hedefini bağımsız açın
 
-İlk koşumda paket içindeki Java 11’i kullanın. `JAVA_BIN` ve `FX_LIB` değerlerini Java 25 koşumunda laboratuvar için hazırlanmış Java 25 çalıştırılabilir dosyasına ve OpenJFX 25 `lib` dizinine yönlendirin. Terminali açık bırakın.
+İlk koşumda paket içindeki Java 11’i kullanın. Java 25 koşumunda `JAVA_RELEASE` değerine Java 25 kurulum dizinini ve `FX_LIB` değerine OpenJFX 25 SDK’nın `lib` dizinini verin. Java 25’e geçince aşağıdaki komutlarda `SONUC` klasörünü de değiştirin. Java 25 hazırlığını kaydetmek için varsayımları ayarladıktan sonra `bash setup-linux.sh --check` çalıştırın. Oturum başına bir sentetik JavaFX penceresi açık tutun.
 
 ```bash
-JAVA_BIN="$PWD/.runtime/java/bin/java"
+SONUC="$PWD/inspector-sonuc-java11"
+mkdir -p "$SONUC"
+JAVA_RELEASE="$PWD/.runtime/java"
 FX_LIB="$PWD/.runtime/javafx/lib"
 LAB_JAR="$PWD/.runtime/javafx/playground.jar"
-"$JAVA_BIN" -version
+export OBJECT_STUDIO_JAVA_HOME="$JAVA_RELEASE" OBJECT_STUDIO_JAVAFX_LIB="$FX_LIB"
+"$JAVA_RELEASE/bin/java" -version
 sha256sum "$LAB_JAR"
 env -u OBJECT_STUDIO_FIXTURE_DATA -u OBJECT_STUDIO_FIXTURE_ACTION \
     -u OBJECT_STUDIO_INVENTORY_SESSION \
-    "$JAVA_BIN" --module-path "$FX_LIB" --add-modules javafx.controls \
-    -cp "$LAB_JAR" FxPlayground
+    "$JAVA_RELEASE/bin/java" --module-path "$FX_LIB" --add-modules javafx.controls \
+    -cp "$LAB_JAR" FxPlayground > "$SONUC/javafx-baslatma.log" 2>&1 &
 ```
+
+Pencere açılmazsa `javafx-baslatma.log` dosyasını inceleyin. Örneğin GTK kitaplığı yüklenemiyorsa `gtk3` kurulumunu, modül bulunamıyorsa `FX_LIB` dizinini ve Java sürümünü doğrulayın.
 
 Başlık **Settings Window · JavaFX** ve ilk sekme **General** olmalı. Bu komut standart JAR’ı açar. Karşılaştırmanın bu adımında Preloader oturumu kapalı kalsın. Araç bir yardımcıyla yeniden başlatma istiyorsa bu isteği kaydedin. Ayrı bir koşumu ancak araç sahibinin belgelenmiş laboratuvar akışı varsa planlayın. İlk koşumu **açık pencereyi okuma doğrulanmadı** diye işaretleyin.
 
@@ -58,7 +74,7 @@ Mevcut Inspector’ı **hedef açıldıktan sonra** başlatın. Açık pencereyi
 | Lists → Inventory Option ve Inventory List | Açılır listede ve bağımsız listede 40’ar öğe var. Açılır listeyi açmadan ve açtıktan sonra ne görüldüğünü yazın. Son öğenin okunması görünür bölümün ötesine geçilip geçilmediğini gösterir. |
 | Lists → Inventory Table | 40 satır, 5 sütun. Üçüncü satırdaki `Quantity` değeri `15`. Kaç satırın görüldüğünü ve doğrudan hücre değeri okunup okunmadığını yazın. |
 
-Aynı pencere açıkken başka terminalden `bash start.sh` ile Object Studio’yu açın. **Tıklayarak Seç** veya **Canlı Tarama** ile aynı hedefe tıklayın. Önceki CentOS koşumunda standart JavaFX için yalnız pencere görüldü. Bu testte de alt nesne yoksa sonucu olduğu gibi kaydedin. Pencereyi bile bulamıyorsa hata metnini ayrı not edin. Diğer Inspector hedefi değiştirebiliyorsa ilk deneme boyunca salt okunur kalın. Gerekirse her araç için aynı başlangıç değerleriyle yeniden açın.
+Aynı pencere açıkken aynı terminalden `bash start.sh &` ile Object Studio’yu açın. **Tıklayarak Seç** veya **Canlı Tarama** ile aynı hedefe tıklayın. Önceki CentOS koşumunda standart JavaFX için yalnız pencere görüldü. Bu testte de alt nesne yoksa sonucu olduğu gibi kaydedin. Pencereyi bile bulamıyorsa hata metnini ayrı not edin. Diğer Inspector hedefi değiştirebiliyorsa ilk deneme boyunca salt okunur kalın. Gerekirse her araç için aynı başlangıç değerleriyle yeniden açın.
 
 Aynı standart komutla laboratuvarı **bir kez yeniden açıp** iki `Mode` kaydını tekrar alın. Varsa seçicinin ne kadarının aynı kaldığını karşılaştırın. PID, ekran koordinatı ve pencere tanıtıcısı gibi oturuma bağlı alanları ayrı düşünün.
 
@@ -66,7 +82,7 @@ Aynı standart komutla laboratuvarı **bir kez yeniden açıp** iki `Mode` kayd�
 
 - **İlk başarı ölçütü** mevcut Inspector’ın önceden açık standart laboratuvarda `Name = Sample` ve `Enabled = işaretli` durumunu göstermesi ve aynı adlı iki `Mode` alanının farklı sekme yollarını ayırabilmesi. Alt sekmeleri açmak gerekiyorsa bu koşulu sonuca yazın.
 - **Kısa teyit** için yalnız sentetik pencerede `Name` değerini elle `LAB-42` yapın. Mevcut Inspector’da yenileyip yeni değeri kaydedin. Bu adım okumanın güncelliğini sınar. Araç belgelenmiş yazma sunuyorsa onu ayrı bir satırda sınayın. **Apply** sonrası pencerenin `Status` alanı `Applied: LAB-42` gösterirse sonucu kaydedin.
-- **Nesne bulunamazsa** hata mesajını ve hangi adımda çıktığını saklayın. Oturum sorununu ayırmak için isteğe bağlı olarak `bash start.sh --check-atspi --native-only --fixture qt --json "$SONUC/qt-atspi.json"` çalıştırın. JavaFX AT-SPI kontrolü aynı komutta `--fixture javafx` ile yapılabilir. JavaFX raporundaki `window_only` ve çıkış kodu 1, alt nesne okunmadığının geçerli bir sonucudur. Bu iki komut kendi test pencerelerini açıp kapatır.
+- **Nesne bulunamazsa** hata mesajını ve hangi adımda çıktığını saklayın. Oturum sorununu ayırmak için isteğe bağlı olarak `bash start.sh --check-atspi --native-only --fixture qt --json "$SONUC/qt-atspi.json"` çalıştırın. JavaFX AT-SPI kontrolü için `bash start.sh --check-atspi --native-only --fixture javafx --json "$SONUC/javafx-atspi.json"` çalıştırın. Kontrol, ikinci adımda dışa aktarılan Java ve OpenJFX yollarını kullanır. Komutu aynı kabukta çalıştırın. JavaFX raporundaki `window_only` ve çıkış kodu 1, alt nesne okunmadığının geçerli bir sonucudur. Bu iki komut kendi test pencerelerini açıp kapatır.
 - **İsteğe bağlı referans** olarak standart pencereyi kapatıp ayrı bir koşumda Object Studio Preloader’ını açabilirsiniz. CSV’de başlangıç biçimini `Preloader` olarak tutun. [Preloader başlatma adımları](offline_setup.md#inspector-ile-javafx-preloader)
 
 ### 5. Geri getirilecek dosyalar
@@ -78,7 +94,7 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 | **`ozet.txt`** | Diğer Inspector’ın adı ve sürümü, Linux sürümü, X11/Wayland, root/normal hesap türü, kullanılan Java ile OpenJFX sürümleri, JAR özeti, hedefi hangi komutla açtığınız, hangi Inspector özelliğiyle seçtiğiniz ve sonuç. Yardımda geçen sağlayıcı veya ek başlangıç gereksinimi varsa belge başlığını da yazın. |
 | **`karsilastirma.csv`** | İki aracın standart koşum sonuçları. Açılan sekmeleri ve başarısız adımları işaretleyin. Şablondaki eski CentOS değerleri referanstır. Kendi ölçümünüzü ayrı kaydedin. |
 | `mevcut-inspector.json`, `.csv` veya `.xml` | Araç izinli veri çıktısı sunuyorsa sentetik dört kaydın ham örneği. Name, Enabled ve iki Mode kaydında görünen alan adlarını koruyun. Dışa aktarım yoksa `ozet.txt` içine alanları elle yazın veya yalnız sentetik sonuç panelini gösteren bir ekran görüntüsü koyun. |
-| `kurulum-kontrol.txt` ve varsa `qt-atspi.json` ile `javafx-atspi.json` | Oturum ve sağlayıcı sorununu ayırmak için. Paylaşmadan önce kullanıcı ve makine adlarını, kurum yollarını ve oturum bilgilerini çıkarın. |
+| `kurulum-kontrol.txt` ve varsa `qt-atspi.json` ile `javafx-atspi.json` | Oturum ve sağlayıcı sorununu ayırmak için. Pencere açılmazsa `javafx-baslatma.log` dosyasından hata satırını ekleyin. Paylaşmadan önce kullanıcı ve makine adlarını, kurum yollarını ve oturum bilgilerini çıkarın. |
 | Varsa onaylı API veya dışa aktarım notu | Formatın sürümü, alan sözlüğü ve sorgulamanın desteklenip desteklenmediği. Veri örneği ve belge bölümü yeterli. |
 
 **İlk dönüş için** özet, doldurulmuş CSV ve araçtan gelen bir sentetik örnek çıktı yeterli. Nesne ağacı veya seçici bilgisi belgelenmiş bir veri çıktısıyla geliyorsa sonraki adım alanları mevcut katalog sözleşmesine eşlemek. Çıktı yalnız ekran metni ve konumdan oluşuyorsa bunu görsel gözlem olarak kaydedin. Veri kaynağı bilinmiyorsa araç sahibinden yalnız yöntemin adını ve desteklenen veri arayüzünü öğrenin. [Ayrıntılı karşılaştırma rehberi](inspector_comparison.md)
@@ -98,6 +114,21 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 - Qt **Graphics** sekmesindeki **Geometry canvas**, çizim yüzeyinden dört renk değeri sağlar. Daire rengini değiştirip yeniden okuyarak kontrol edin. **Reset Shapes** başlangıç görüntüsünü geri getirir. Panel içindeki şekiller ayrı erişilebilirlik düğümleri değildir.
 
 ## Doğrulama
+
+### Güncel Linux arşiviyle Preloader’sız CentOS koşumu
+
+CentOS 8.0.1905 x86_64, X11 ve root ile arşiv geçici RAM dizinine açıldı. Sistem Python 3.6.8, PyQt5 5.15.0, PyGObject 3.28.3, PyAT-SPI 2.26.0, AT-SPI Core 2.28.0 ve GTK 3.22.30 kullanıldı. Başlatıcı Python 3.6 ortamını otomatik seçti. Kurulum denetiminde paket Python 3.11.18’de PyQt5 vardı. Aynı ortamda `gi` ve `pyatspi` bulunmadı. [CentOS paket envanteri](../.evidence/native-package/centos-installation.txt) · [Kurulum çıktısı](../.evidence/native-package/inspector-sonuc-java11/kurulum-kontrol.txt)
+
+| Adım | Sonuç |
+| --- | --- |
+| Standart JavaFX JAR’ı | Paket Temurin 11.0.33.1 / OpenJFX 11.0.2 ile açıldı. Aynı JAR ayrıca Temurin 25.0.5.1 / OpenJFX 25.0.2 ile açıldı. Java 25 yerel kitaplık yükleme uyarısıyla çalıştı. |
+| Object Studio sonradan açıldı | Her iki sürümde de gerçek X11 tıklamalarıyla **Tıklayarak Seç** ve **Canlı Tarama** pencereyi buldu. Nesne listesi 0 kaldı ve alt çubukta **Yalnız pencere okunabildi** uyarısı görüldü. |
+| AT-SPI kontrol komutları | Qt, 39 alt nesne ile Name ve Enabled okumalarını doğruladı, çıkış kodu 0. JavaFX 11 ve 25 raporlarının ikisi de `window_only`, 0 alt nesne ve çıkış kodu 1 verdi. |
+| Sentetik pencerenin elle kontrolü | Name ve Enabled başlangıç değerleri görüldü. Profiles ve Defaults ayrı açıldı, yeniden başlatınca iki Mode değeri geri geldi. İki koleksiyonda Item 40 ve tablonun üçüncü satırında Quantity 15 görüldü. Name elle değiştirilip Apply sonrasında `Applied: LAB-42` doğrulandı. |
+
+[Java 11 standart AT-SPI ve başlatma](../.evidence/click/native-package.log) · [Java 11 Object Studio ekranı](../.evidence/native-package/native-mode1.png) · [Java 25 koşumu](../.evidence/click/native-package-java25.log) · [Java 25 Object Studio ekranı](../.evidence/native-package/java25/native-mode1.png)
+
+İlk arşiv kontrolünde Windows satır sonları nedeniyle GNU `sha256sum` dosya adını eşleyemedi. Paketleyici özet dosyasını Linux uyumlu satır sonlarıyla yazacak şekilde güncellendi. Ortak root oturumu ve Java 25 için kontrol komutlarına aynı çalışma ortamını aktarma adımları devir planına eklendi. Test VM’sine paket kurulumu gerekmedi. Bildirilen RHEL 8.10 ortamının depo durumu ve çevrimdışı ortamdeki ikinci Inspector, CentOS koşumunda doğrulanamadı. İkinci aracın CSV sütunu çevrimdışı ortamdeki denemede doldurulacak.
 
 ### JavaFX Preloader ve Inspector
 
