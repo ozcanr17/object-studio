@@ -83,7 +83,7 @@ def provider_name(value):
     if not meaningful_name(value):
         return False
     return (bool(re.fullmatch(r"[^\W\d][\w.-]*", value)) and bool(snake_case(value))
-            and not re.fullmatch(r"[0-9a-f-]{8,}|(?:hwnd|pid|runtime[_-]?id)[_.-]?\d+(?:[_.-]\d+)*",
+            and not re.fullmatch(r"[0-9a-f-]{8,}|(?:javafx|hwnd|pid|runtime[_-]?id)[_.-]?\d+(?:[_.-]\d+)*",
                                  value, re.IGNORECASE))
 
 
@@ -92,36 +92,54 @@ def unique_candidate(candidate):
     return type(count) is int and count == 1
 
 
+def identity_evidence(record):
+    candidates = record.get("identity_candidates", [])
+    if not isinstance(candidates, list):
+        return {}
+    return {item["field"]: item for item in candidates
+            if isinstance(item, dict) and isinstance(item.get("field"), str)}
+
+
+def technical_name(record, candidates, require_evidence=False):
+    fixture_key = record["locator"].get("fixture_key")
+    item = candidates.get("fixture_key")
+    verified = item is not None and unique_candidate(item) and item.get("value") == fixture_key
+    if provider_name(fixture_key) and (verified or (item is None and not require_evidence)):
+        return fixture_key
+    ids = {item["value"] for field, item in candidates.items() if field in PROVIDER_ID_FIELDS
+           and unique_candidate(item) and provider_name(item.get("value"))}
+    return next(iter(ids)) if len(ids) == 1 else ""
+
+
+def matched_caption(record, candidates):
+    caption_property = record["properties"].get("caption", {})
+    caption = caption_property.get("value") if caption_property.get("status") == "supported" else None
+    link = candidates.get("scoped_caption")
+    caption_scope = {field: record[field] for field in ("tab", "panel", "role")}
+    caption_scope["caption"] = caption
+    if meaningful_name(caption) and (link is None or (
+            unique_candidate(link) and link.get("value") == caption_scope)):
+        return caption
+    return ""
+
+
 def naming_label(record):
     label = record["label"]
     display_label = record.get("display_label", "")
-    if not label.strip() and display_label.strip():
+    if (not label.strip() or generic_label(label)) and display_label.strip():
         return display_label
-
-    candidates = record.get("identity_candidates", [])
-    if not isinstance(candidates, list):
-        candidates = []
-    candidates = [candidate for candidate in candidates if isinstance(candidate, dict)]
-    caption_property = record["properties"].get("caption", {})
-    caption = caption_property.get("value") if caption_property.get("status") == "supported" else None
-    scoped_captions = [candidate for candidate in candidates if candidate.get("field") == "scoped_caption"]
-    caption_scope = {field: record[field] for field in ("tab", "panel", "role")}
-    caption_scope["caption"] = caption
-    if meaningful_name(caption) and (not scoped_captions or any(
-            unique_candidate(candidate) and candidate.get("value") == caption_scope for candidate in scoped_captions)):
+    candidates = identity_evidence(record)
+    caption = matched_caption(record, candidates)
+    if caption:
         return caption
     if label.strip() and not generic_label(label):
         return label
+    return technical_name(record, candidates)
 
-    fixture_key = record["locator"].get("fixture_key")
-    keyed = [candidate for candidate in candidates if candidate.get("field") == "fixture_key"]
-    if provider_name(fixture_key) and (not keyed or any(
-            unique_candidate(candidate) and candidate.get("value") == fixture_key for candidate in keyed)):
-        return fixture_key
-    provider_ids = {candidate["value"] for candidate in candidates
-                    if candidate.get("field") in PROVIDER_ID_FIELDS and unique_candidate(candidate)
-                    and provider_name(candidate.get("value"))}
-    return next(iter(provider_ids)) if len(provider_ids) == 1 else ""
+
+def object_order(record):
+    return (record["fixture"], record["window"] != "Settings Window", record["window"],
+            tuple(record.get("tab_order", ())), record["tab"], tuple(record.get("layout_order", ())))
 
 
 def unit_target(record):
@@ -234,7 +252,13 @@ def contextual_alias(record, label):
     measurement = unit_target(record)
     if measurement:
         return suggestion(window, tab, panel, "unit_button", measurement)
-    return suggestion(window, tab, panel, display_role(record), label)
+    role = display_role(record)
+    # A fallback such as "textbox 2" already includes the type.
+    token = {"radio": "radio_button", "toggle": "switch_button", "tabitem": "tab"}.get(role, role)
+    if (not record["label"].strip() or generic_label(record["label"])) and re.fullmatch(
+            re.escape(token) + r"(?:_\d+)?", snake_case(label)):
+        return snake_case(" ".join((window, tab, panel, label)))
+    return suggestion(window, tab, panel, role, label)
 
 
 def generated_aliases(record):

@@ -19,7 +19,7 @@ Temel çıktı tam seçenek, hücre veya ham sağlayıcı listesini içermez. Ca
 | `alias`, `description` | Kullanıcının düzenleyebildiği Python adı ve açıklama. |
 | `fixture`, `window`, `tab`, `panel`, `role` | Örnek, pencere ve sekme yolu, gözlenen grup bağlamı ve ortak rol. |
 | `locator` | Aramada kullanılabilecek bileşen kapsamı, rol ve erişilebilir ad. Sağlayıcı bir sentetik anahtar verirse `fixture_key` de bulunur. |
-| `identity_candidates` | Anlık pencere görüntüsündeki kimlik adayları ve her adayın eşleşme sayısı. |
+| `identity_candidates` | Her adayın değeri ve aynı gözlemdeki eşleşme sayıları. `matches_in_window_snapshot` pencere genelini, `matches_in_scope_snapshot` aynı örnek, pencere, sekme yolu ve grubu kapsar. Eski kayıtlarda ikinci sayı yoksa ilk sayı kullanılır. Tekillik yalnızca bu gözlem için geçerlidir. |
 | `properties` | Ortak değerler ve durumlar. Uygun bileşenlerde seçenekler, seçimler, tablo başlıkları ve hücreleri. |
 | `observation.address` | Son gözleme ait sıfır tabanlı ağaç yolu. UIA için çalışma kimliği, AT-SPI sunarsa nesne yolu da bulunur. |
 | `observation.provider_properties` | Sağlayıcı alanları. UIA özellikleri ve örüntüleri, Java Access Bridge bağlam alanları ve ilişkileri veya AT-SPI nesne bilgileri burada yer alır. |

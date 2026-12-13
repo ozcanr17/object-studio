@@ -1244,8 +1244,10 @@ def fixture_window_record(session, title, source, bounds, version=None, native=N
             count = native.get("native_properties", {}).get("child_count")
             if count:
                 fields["accessible_children"] = count
-    return observed(dict(window=title.split(" · ")[0], label=title, role="window", properties=fields,
-                         observation=observation), session.kind, source)
+    window = observed(dict(window=title.split(" · ")[0], label=title, role="window", properties=fields,
+                           observation=observation), session.kind, source)
+    identity_candidates([window])
+    return window
 
 
 def session_windows(session, cancelled=None):
