@@ -229,8 +229,10 @@ def available_actions(session, record, with_tab_navigation=False):
             or session.process.poll() is not None):
         return ()
     if getattr(session, "independent", False):
-        from .platforms.atspi import lab_actions
-        return lab_actions(record, record_actions(record))
+        if sys.platform.startswith("linux") and session.kind in ("qt", "javafx"):
+            from .platforms.atspi import lab_actions
+            return lab_actions(record, record_actions(record))
+        return tuple(action for action in record_actions(record) if action == "read")
     if not session.action_path:
         return tuple(action for action in record_actions(record) if action == "read")
     return record_actions(record, with_tab_navigation)
@@ -1162,6 +1164,8 @@ def scan(session, title, cancelled):
             results.append((observed(row, "qt", MODEL_SOURCE), item["bounds"], 1))
         coverage.add("Coverage")
     if not results and getattr(session, "independent", False):
+        if sys.platform.startswith("linux") and session.kind == "javafx" and not session.java_bridge:
+            raise RuntimeError("AT-SPI exposed only the JavaFX window. Try the accessible JavaFX lab.")
         raise RuntimeError("Only the window is accessible. The application must expose its controls.")
     if not results and not sys.platform.startswith("linux"):
         raise RuntimeError("The accessibility backend returned no fixture components.")
@@ -1229,7 +1233,7 @@ def session_windows(session, cancelled=None):
         session.check()
         return {title: title for title in session.titles}
     windows = adapter().windows(session)
-    if getattr(session, "independent", False) and not any(windows.values()):
+    if sys.platform.startswith("linux") and getattr(session, "independent", False) and not any(windows.values()):
         raise RuntimeError("AT-SPI cannot see the window. Use the same desktop and accessibility session.")
     return windows
 

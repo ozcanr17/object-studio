@@ -612,6 +612,7 @@ def check_unregistered_target(studio):
     assert not studio.pick_armed and W.QWidget.mouseGrabber() is None
     studio.pick_button.click()
     studio.finish_pick((studio.x() + 30, studio.y() + 30))
+    wait_for(lambda: studio.job is None)
     assert studio.session is None and studio.live_button.isEnabled()
     assert "desteklenmiyor" in studio.statusBar().currentMessage()
     print("PASS cancel and unsupported window without disabling capture", flush=True)
@@ -656,6 +657,7 @@ def click_name(studio, session, live):
         assert window_at((x, y)).pid == session.pid, window_at((x, y))
         subprocess.check_call(["xdotool", "mousemove", str(x), str(y), "click", "1"])
     wait_for(lambda: not studio.pick_armed)
+    wait_for(lambda: studio.session and studio.session.pid == session.pid)
     assert studio.session and studio.session.pid == session.pid, studio.statusBar().currentMessage()
     assert studio.target_name.text() == title
     assert studio.live == live

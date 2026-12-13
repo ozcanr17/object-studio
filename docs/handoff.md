@@ -6,6 +6,10 @@ Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan iki Linux laboratuvarı sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
+## Doğrudan açılan laboratuvar pencereleri
+
+Windows ve CentOS 8.0.1905 X11 üzerinde Qt, JavaFX, Swing ve AWT laboratuvarları doğrudan Python veya Java ile açıldı. Başlatıcı kaydı, model dosyası ve işlem kanalı olmadan 8 Canlı Tarama ve 8 Tıklayarak Seç denemesi geçti. Windows’ta standart JavaFX UI Automation üzerinden 25 nesne sundu. CentOS’ta standart JavaFX yalnızca pencereyi yayımladı. Ayrı AccessibleFxLab örneği Java ATK Wrapper üzerinden 9 nesne sundu. Ayrıntılar, sınırlamalar ve tekrar komutları [bağımsız masaüstü rehberinde](direct_desktop.md).
+
 ## İkinci bir inceleyiciyle karşılaştırma
 
 İlk hedef, **önceden açılmış standart JavaFX laboratuvarını** mevcut Inspector’ın tıklayarak ne kadar okuyabildiğini görmek. Karşılaştırmayı deponun sentetik envanter ekranında baştan sona tamamlayın.

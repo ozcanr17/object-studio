@@ -16,6 +16,8 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
 kernel32.OpenProcess.restype = wintypes.HANDLE
 kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+kernel32.LocalFree.argtypes = (ctypes.c_void_p,)
+kernel32.LocalFree.restype = ctypes.c_void_p
 kernel32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
 kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
 kernel32.WaitForSingleObject.restype = wintypes.DWORD
@@ -44,6 +46,38 @@ if thread_dpi_context is not None:
     thread_dpi_context.restype = ctypes.c_void_p
 
 
+def process_launch(pid):
+    """Read launch arguments for a single candidate in the current session."""
+    if type(pid) is not int or pid <= 0:
+        raise ValueError("Invalid window process.")
+    system_root = os.environ.get("SystemRoot", r"C:\Windows")
+    host = Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    command = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+               "Get-CimInstance Win32_Process -Filter 'ProcessId = {}' -ErrorAction Stop | "
+               "Select-Object ExecutablePath,CommandLine | ConvertTo-Json -Compress".format(pid))
+    try:
+        raw = subprocess.check_output([str(host), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
+                                      stderr=subprocess.DEVNULL, timeout=4,
+                                      creationflags=subprocess.CREATE_NO_WINDOW)
+        info = json.loads(raw.decode("utf-8-sig"))
+        path, line = info["ExecutablePath"], info["CommandLine"]
+        if not path or not line:
+            raise ValueError("Missing launch information.")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        raise RuntimeError("Cannot verify the window process. Use the same Windows desktop and access level.")
+    parse = ctypes.WinDLL("shell32", use_last_error=True).CommandLineToArgvW
+    parse.argtypes = (wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int))
+    parse.restype = ctypes.POINTER(wintypes.LPWSTR)
+    argc = ctypes.c_int()
+    args = parse(line, ctypes.byref(argc))
+    if not args:
+        raise RuntimeError("Cannot read the window process arguments.")
+    try:
+        return Path(path).resolve(), [args[i] for i in range(argc.value)]
+    finally:
+        kernel32.LocalFree(ctypes.cast(args, ctypes.c_void_p))
+
+
 def process_identity(pid):
     current, target = wintypes.DWORD(0), wintypes.DWORD(0)
     if (not kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(current))
@@ -69,6 +103,12 @@ def owner(handle):
     return value.value
 
 
+def window_title(handle):
+    title = ctypes.create_unicode_buffer(260)
+    user32.GetWindowTextW(handle, title, len(title))
+    return title.value
+
+
 def windows(session):
     session.check()
     result = {}
@@ -76,13 +116,9 @@ def windows(session):
     @enumproc
     def collect(handle, parameter):
         if owner(handle) == session.pid and user32.IsWindowVisible(handle):
-            title = ctypes.create_unicode_buffer(260)
-            user32.GetWindowTextW(handle, title, len(title))
-            if title.value in session.titles:
-                if title.value in result:
-                    result[title.value] = None
-                else:
-                    result[title.value] = handle
+            title = window_title(handle)
+            if title in session.titles:
+                result[title] = None if title in result else handle
         return True
 
     user32.EnumWindows(collect, 0)
@@ -283,7 +319,7 @@ class UIAReader:
 
 
 def snapshot(session, title, cancelled):
-    if session.kind in ("swing", "awt"):
+    if session.kind in ("swing", "awt") or getattr(session, "java_bridge", False):
         request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
                    "dll": str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))}
         args = [sys._base_executable, "-m", "object_studio.platforms.jab"]

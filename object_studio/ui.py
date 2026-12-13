@@ -514,6 +514,25 @@ class InspectorHeading(W.QWidget):
                 row.addWidget(tool)
 
 
+class TargetJob(C.QRunnable):
+    def __init__(self, point, session, live):
+        super().__init__()
+        self.point = point
+        self.session = session
+        self.live = live
+        self.action = None
+        self.cancelled = Event()
+        self.signals = ScanSignals()
+
+    def run(self):
+        try:
+            target = clicked_target(self.point, self.session)
+        except Exception as error:
+            self.signals.failed.emit(self, str(error))
+        else:
+            self.signals.done.emit(self, target)
+
+
 class ScanJob(C.QRunnable):
     def __init__(self, session, title, action=None, live_scope=None, check_prompt=False):
         super().__init__()
@@ -2123,9 +2142,21 @@ class Studio(W.QMainWindow):
         self.pick_armed = False
 
     def finish_pick(self, point):
+        self.disarm_pick()
+        self.job = TargetJob(point, self.session, self.pick_live)
+        self.job.signals.done.connect(self.target_done)
+        self.job.signals.failed.connect(self.scan_failed)
+        self.controls()
+        C.QThreadPool.globalInstance().start(self.job)
+
+    def target_done(self, job, match):
+        if job is not self.job:
+            return
+        self.job = None
+        if job.cancelled.is_set():
+            self.controls()
+            return
         try:
-            match = clicked_target(point, self.session)
-            self.disarm_pick()
             if not match:
                 self.set_target(None)
                 self.report(tr_text("Bu pencere desteklenmiyor. Erişim sunan bir laboratuvar penceresi seçin."))
@@ -2133,15 +2164,14 @@ class Studio(W.QMainWindow):
             session, title = match
             self.set_target(session)
             self.active_title = title
-            if self.pick_live:
+            if job.live:
                 self.search.clear()
                 self.role.setCurrentIndex(0)
                 self.begin_live()
             else:
-                self.pick_point = point
+                self.pick_point = job.point
                 self.run_scan(title)
         except Exception as error:
-            self.disarm_pick()
             self.report(str(error))
         finally:
             self.controls()

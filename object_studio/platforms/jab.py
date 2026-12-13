@@ -98,7 +98,7 @@ class Bridge:
             if self.dll.getAccessibleContextFromHWND(handle, C.byref(self.vm), C.byref(root)):
                 return root.value
             time.sleep(0.025)
-        raise RuntimeError("BLOCKED · Windows Java Access Bridge did not register the harness Swing window.")
+        raise RuntimeError("Windows Java Access Bridge did not expose this window. Check the target JVM's accessibility configuration.")
 
     def properties(self, context, info, states):
         props = {"visible": value("showing" in states), "enabled": value("enabled" in states)}

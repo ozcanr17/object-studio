@@ -1,4 +1,6 @@
 """Native target resolution must never select by title or registration order."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -39,6 +41,38 @@ class ClickTargetTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Different account"):
                 registry.IndependentLab("qt", 101)
             matches.assert_not_called()
+
+    def test_direct_match_checks_the_jar_as_well_as_the_main_class(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            build = root / "playground/java/build"
+            build.mkdir(parents=True)
+            jar = build / "playground.jar"
+            jar.touch()
+            fx = build / "fx-playground.jar"
+            fx.touch()
+            exe = Path("java")
+            lab = registry.IndependentLab.__new__(registry.IndependentLab)
+            with patch.object(registry.capture, "ROOT", root):
+                lab.kind = "awt"
+                self.assertTrue(lab.matches_launch(exe, ["java", "-cp", str(jar), "AwtPlayground"]))
+                self.assertFalse(lab.matches_launch(exe, ["java", "-cp", str(jar), "Playground"]))
+                self.assertFalse(lab.matches_launch(exe, ["java", "-cp", str(root / "playground.jar"), "AwtPlayground"]))
+                lab.kind = "swing"
+                self.assertTrue(lab.matches_launch(exe, ["java", "-cp", str(jar), "Playground"]))
+                lab.kind = "javafx"
+                self.assertTrue(lab.matches_launch(exe, ["java", "-cp", str(fx), "FxPlayground"]))
+                self.assertFalse(lab.java_bridge)
+                self.assertTrue(lab.matches_launch(exe, ["java", "-cp", str(fx), "AccessibleFxLab"]))
+                self.assertTrue(lab.java_bridge)
+
+    def test_direct_qt_does_not_infer_windows_working_directory(self):
+        lab = registry.IndependentLab.__new__(registry.IndependentLab)
+        lab.kind = "qt"
+        script = "playground/qt/playground.py"
+        self.assertFalse(lab.matches_launch(Path("python.exe"), ["python.exe", script]))
+        self.assertTrue(lab.matches_launch(Path("python.exe"), ["python.exe", str(registry.capture.ROOT / script)]))
+        self.assertFalse(lab.matches_launch(Path("python.exe"), ["python.exe", str(registry.capture.ROOT / "other.py")]))
 
     def test_direct_actions_follow_interfaces_and_visibility(self):
         from object_studio.platforms import atspi

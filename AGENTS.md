@@ -18,7 +18,7 @@ Object Studio, RPA Studio'dan bağımsız, genel amaçlı masaüstü GUI incelem
 - Windows geliştirme ve birinci sınıf hedef platformdur. Windows sürümü ve mimarisi envanterle doğrulanır. RHEL 8.10 ikinci hedef; CentOS uyumluluğu ayrıca test edilir, otomatik varsayılmaz.
 - Ortak PyQt5 5.15.0 API alt kümesi. Windows Python 3.11 ile uyumlu hazır 5.15.x paketi seç; tam sürümleri platforma göre sabitle. RHEL için Python 3.6 uyumlu kod zorunlu. GTK3 sadece Linux fixture / gerektiğinde PoC, ikinci ürün UI'ı oluşturma.
 - `specs/PLATFORMS.md` önceliklidir. İşletim sistemine özgü modüller sadece ilgili platformda yüklenir. UI, model, export ortak kalır.
-- Windows'ta yalnızca harness tarafından başlatılan kendi Qt/Swing sentetik fixture'larında gerçek accessibility gözlemi yap. Windows Java erişilebilirliği ayrıca doğrulanır; mock sonuç gerçek keşif sayılmaz. Her platform ve fixture için ayrı capability/status.
+- Windows’ta projeye ait doğrulanmış sentetik Qt, JavaFX, Swing ve AWT fixture’larını başlatıcıyla veya doğrudan Python/Java ile açarak erişilebilirlik gözlemi yap. Windows Java erişilebilirliği ayrıca doğrulanır; mock sonuç gerçek keşif sayılmaz. Her platform ve fixture için ayrı capability/status.
 - Örnek fonksiyon ve katalog çıktıları yalnızca sentetik fixture'lar içindir.
 - Windows ve Linux için ayrı başlangıç komutu, test kanıtı ve offline bağımlılık manifesti üret. Windows bağımlılıklarını Linux'a taşınabilir varsayma.
 

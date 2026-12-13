@@ -20,7 +20,16 @@ from . import capture
 PREFIX = "object-studio-target-"
 PROTOCOL = "object-studio-lab/1"
 KINDS = ("qt", "javafx") + (("awt", "swing") if sys.platform.startswith("linux") else ())
+DIRECT_KINDS = ("qt", "javafx", "swing", "awt")
 MAX_REPLY = 32 * 1024 * 1024
+
+
+def lab_titles(kind):
+    suffix = capture.SUFFIX[kind]
+    titles = ["Settings Window · " + suffix]
+    if kind in ("qt", "swing"):
+        titles.append("Secondary Window · " + suffix)
+    return titles
 
 
 def process_identity(pid, parent=None):
@@ -60,10 +69,8 @@ class RegisteredFixture:
         self.kind = details["kind"]
         self.pid = details["pid"]
         self.application_id = "object_studio.{}_playground".format(self.kind)
-        self.display_title = "Settings Window · " + capture.SUFFIX[self.kind]
-        self.titles = [self.display_title]
-        if self.kind in ("qt", "swing"):
-            self.titles.append("Secondary Window · " + capture.SUFFIX[self.kind])
+        self.titles = lab_titles(self.kind)
+        self.display_title = self.titles[0]
         self.uses_fixture_model = details["model"] is True and self.kind == "javafx"
         self.action_path = directory / "action.req" if self.kind == "qt" or self.uses_fixture_model else None
         self.preloader = self.uses_fixture_model and details.get("preloader") is True
@@ -164,20 +171,28 @@ class IndependentLab:
     independent = True
 
     def __init__(self, kind, pid):
-        if not sys.platform.startswith("linux") or kind not in ("qt", "javafx") or type(pid) is not int or pid <= 0:
+        if kind not in DIRECT_KINDS or type(pid) is not int or pid <= 0:
             raise ValueError("Unsupported lab process.")
         self.kind, self.pid = kind, pid
         self.identity = process_identity(pid)
         self.process = self
         self.id = ("direct", kind, pid, self.identity)
-        self.titles = ["Settings Window · " + capture.SUFFIX[kind]]
-        if kind == "qt":
-            self.titles.append("Secondary Window · Qt")
-        proc = Path("/proc") / str(pid)
+        self.titles = lab_titles(kind)
+        self.java = None
+        self.java_bridge = False
         try:
-            if proc.stat().st_uid != os.geteuid():
-                raise RuntimeError("Different account. Start Inspector in the window owner's desktop session.")
-            if not self.identity or not self.matches(proc):
+            if sys.platform.startswith("linux"):
+                proc = Path("/proc") / str(pid)
+                if proc.stat().st_uid != os.geteuid():
+                    raise RuntimeError("Different account. Start Inspector in the window owner's desktop session.")
+                verified = self.identity and self.matches(proc)
+            elif sys.platform == "win32" and self.identity:
+                from .platforms.windows import process_launch
+                exe, argv = process_launch(pid)
+                verified = self.matches_launch(exe, argv)
+            else:
+                verified = False
+            if not verified:
                 raise RuntimeError("Unverified application. Select a supported lab window.")
         except OSError:
             raise RuntimeError("Cannot verify this process. Check that the window is still open.")
@@ -186,19 +201,36 @@ class IndependentLab:
     def matches(self, proc):
         # No process enumeration. Only the selected lab PID and known project files.
         argv = [os.fsdecode(part) for part in (proc / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")]
-        exe = (proc / "exe").resolve().name
+        return self.matches_launch((proc / "exe").resolve(), argv, proc / "cwd")
+
+    def matches_launch(self, exe, argv, cwd=None):
+        def resolve(argument):
+            path = Path(argument)
+            if not path.is_absolute():
+                if cwd is None:
+                    return None
+                path = cwd / path
+            return path.resolve()
+
+        name = exe.name.lower()
         if self.kind == "qt":
-            if not re.fullmatch(r"(?:platform-)?python3(?:[.]\d+)?", exe) or len(argv) != 2:
+            if not re.fullmatch(r"(?:platform-)?python(?:w|3(?:[.]\d+)?)?(?:[.]exe)?", name) or len(argv) != 2:
                 return False
-            script = (proc / "cwd" / argv[1]).resolve()
-            return script == (capture.ROOT / "playground/qt/playground.py").resolve()
-        if exe != "java" or len(argv) < 4 or argv[-1] not in ("AccessibleFxLab", "FxPlayground"):
+            return resolve(argv[1]) == (capture.ROOT / "playground/qt/playground.py").resolve()
+        mains = {"javafx": ("AccessibleFxLab", "FxPlayground"), "swing": ("Playground",),
+                 "awt": ("AwtPlayground",)}
+        if name not in ("java", "java.exe", "javaw.exe") or len(argv) < 4 or argv[-1] not in mains[self.kind]:
             return False
         if argv[-3] not in ("-cp", "-classpath", "--class-path"):
             return False
-        jar = (proc / "cwd" / argv[-2].split(os.pathsep)[0]).resolve()
-        return jar.is_file() and jar in ((capture.ROOT / "playground/java/build/fx-playground.jar").resolve(),
-                                         (capture.ROOT / ".runtime/javafx/playground.jar").resolve())
+        jar = resolve(argv[-2].split(os.pathsep)[0])
+        known = ("playground/java/build/fx-playground.jar", ".runtime/javafx/playground.jar") if (
+            self.kind == "javafx") else ("playground/java/build/playground.jar",)
+        if jar not in {(capture.ROOT / path).resolve() for path in known} or not jar.is_file():
+            return False
+        self.java = exe
+        self.java_bridge = self.kind != "javafx" or argv[-1] == "AccessibleFxLab"
+        return True
 
     def poll(self):
         return None if valid_process(self.pid, self.identity) else 1
@@ -208,7 +240,10 @@ class IndependentLab:
             raise RuntimeError("The selected fixture exited. Launch a new session.")
 
     def close(self):
-        pass
+        reader = getattr(self, "uia_reader", None)
+        if reader is not None:
+            reader.close()
+            self.uia_reader = None
 
 
 def clicked_target(point, current=None):
@@ -218,17 +253,20 @@ def clicked_target(point, current=None):
         window = window_at(point)
         if window is None:
             return None
-        pid = window.pid
+        pid, title = window.pid, window.title
     else:
-        pid, handle = capture.adapter().clicked_window(point)
+        platform = capture.adapter()
+        pid, handle = platform.clicked_window(point)
+        title = platform.window_title(handle) if handle else ""
     candidates = [target for target in registered_targets() if target.pid == pid]
     if current is not None and current.pid == pid and current.process.poll() is None:
         if not hasattr(current, "id"):  # In-process test harness owns its fixture.
             candidates.append(current)
-    if not candidates and sys.platform.startswith("linux"):
-        for kind, titles in (("qt", ("Settings Window · Qt", "Secondary Window · Qt")),
-                             ("javafx", ("Settings Window · JavaFX",))):
-            if window.title in titles:
+        elif not candidates and getattr(current, "independent", False):
+            candidates.append(current)
+    if not candidates:
+        for kind in DIRECT_KINDS:
+            if title in lab_titles(kind):
                 candidates.append(IndependentLab(kind, pid))
                 break
     if len(candidates) > 1:

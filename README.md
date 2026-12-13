@@ -45,7 +45,7 @@ The catalog stores a snapshot. For live reads and actions, run your test with th
 
 ## Tested scope
 
-The project uses bundled synthetic applications. Available properties and actions vary by platform, control and accessibility provider. The CentOS test matrix covers Qt with AT-SPI or fixture data and JavaFX with model or scene-graph data. It records which checks exercised values and which measured geometry. Linux graphical validation uses X11.
+The project uses bundled synthetic applications. For direct launch with Python or Java and provider-specific outcomes, see the [independent desktop guide](docs/direct_desktop.md). Available properties and actions vary by platform, control and accessibility provider. The CentOS test matrix covers Qt with AT-SPI or fixture data and JavaFX with model or scene-graph data. It records which checks exercised values and which measured geometry. Linux graphical validation uses X11.
 
 ```bash
 python -m unittest discover -s tests

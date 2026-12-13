@@ -103,12 +103,19 @@ ERRORS = {
         "Uygulama doğrulanamadı. Desteklenen bir laboratuvar penceresi seçin.",
     "Cannot verify this process. Check that the window is still open.":
         "İşlem doğrulanamadı. Pencerenin hâlâ açık olduğunu kontrol edin.",
+    "Cannot verify the window process. Use the same Windows desktop and access level.":
+        "Pencere süreci doğrulanamadı. Aynı Windows masaüstünü ve erişim düzeyini kullanın.",
+    "Cannot read the window process arguments.": "Pencere sürecinin başlatma bilgileri okunamadı.",
+    "Windows Java Access Bridge did not expose this window. Check the target JVM's accessibility configuration.":
+        "Java Access Bridge pencereyi sunmadı. Hedef JVM’nin erişilebilirlik ayarını kontrol edin.",
     "Multiple sessions match. Close duplicate windows and try again.":
         "Birden çok oturum eşleşti. Yinelenen pencereleri kapatıp tekrar deneyin.",
     "AT-SPI cannot see the window. Use the same desktop and accessibility session.":
         "AT-SPI pencereyi göremiyor. Aynı masaüstü ve erişilebilirlik oturumunu kullanın.",
     "Only the window is accessible. The application must expose its controls.":
         "Yalnız pencere okunabildi. Uygulamanın erişilebilirlik desteğini kontrol edin.",
+    "AT-SPI exposed only the JavaFX window. Try the accessible JavaFX lab.":
+        "AT-SPI yalnızca JavaFX penceresini yayımladı. Erişilebilir JavaFX laboratuvarını deneyin.",
     "The control changed. Select it again.": "Nesne değişti. Yeniden seçin.",
     "This field is read-only.": "Bu alan salt okunur.",
     "The application rejected the action.": "Uygulama işlemi reddetti.",
@@ -394,7 +401,8 @@ doğrudan seçilir. Seçimi Esc ile iptal edebilirsiniz.</p>
 <p><b>Canlı Tarama</b> (Ctrl+2) düğmesine, ardından pencerenin içine tıklayın.
 Üstte ana pencere adı, altta gözlenen nesne sayısı görünür. Sekmeleri ve bağlı pencereleri
 açarak tarama kapsamını genişletin. Durdurmak için Ctrl+2 tuşlarına tekrar basın.</p>
-<p>Tarama başlamazsa pencereyi ve Inspector’ı aynı kullanıcı ve grafik oturumunda açın.
+<p>Projeye ait sentetik Qt, JavaFX, Swing ve AWT pencereleri doğrudan Python veya Java ile açılmışken de seçilebilir.
+Tarama başlamazsa pencereyi ve Inspector’ı aynı kullanıcı ve grafik oturumunda açın.
 Linux’ta AT-SPI için aynı erişilebilirlik oturumu gerekir. <b>JavaFX Preloader</b>
 kaynağı, laboratuvar açılırken yüklenen ayrı yardımcıdan gelir. Önceden açılmış
 pencereye sonradan eklenemez. Yalnız pencere okunuyorsa
@@ -515,7 +523,8 @@ New objects enter the catalog. Existing records are selected. Press Esc to cance
 <h3>2. Explore a window</h3>
 <p>Choose <b>Live Capture</b> (Ctrl+2), then click inside the window. Its name appears at
 the top and the count appears below. Browse tabs and secondary windows. Press Ctrl+2 again to stop.</p>
-<p>If capture fails, check the account and desktop. AT-SPI requires a shared accessibility bus.
+<p>You can select the bundled Qt, JavaFX, Swing and AWT lab windows after launching them directly with Python or Java.
+If capture fails, check the account and desktop. AT-SPI requires a shared accessibility bus.
 <b>JavaFX Preloader</b> identifies a separate helper loaded at lab startup.
 It cannot connect to an already running window.
 A window without children may not publish its controls. Use <b>Highlight</b> where supported.
