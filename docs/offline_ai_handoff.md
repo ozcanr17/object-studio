@@ -10,6 +10,8 @@ Kaydı olmayan iki Linux laboratuvarında yol, `fixture_registry.IndependentLab`
 
 Standart JavaFX, kayıtlı sentetik model ve `AccessibleFxLab.java` farklı deneylerdir. Sonuncusu `FxPlayground.java` ile sahneyi paylaşır, etkin sayfanın bazı denetimlerini Java ATK Wrapper’a sunar. Tam JDK 11 ile sınandı. Java 25’te önce `jdk.unsupported.desktop` modülünü doğrulayın. Sonraki testte gerçek kontrolün durumunu bağımsız bir sonuç alanından okuyun. Bir düğmeye basılmasını iş sonucuyla eş tutmayın. Java kaynakları değişirse laboratuvar JAR’ını güncelleyin.
 
+[JAR’ı değiştirmeden açılış testi](offline_setup.md#javafx-uygulama-jarını-değiştirmeden-okuma) Java 11 ve 25’te çalıştı. Burada ayrı bir JavaFX Preloader test sınıfı başlangıçta yüklenir. Uygulama kodu ve JAR değişmese de başlatma komutu değişir. Yalnız mevcut açık pencerenin incelenmesine izin veriliyorsa bu testin sonuçlarını AT-SPI kapsamına dahil etmeyin. İlk CSS eşleşmesi açılır listenin içindeki listeyi döndürebilir. Kapsamı üst bileşen ve beklenen tür ile doğrulayın.
+
 ## İlk açılış
 
 | Platform | Inspector | Bağımsız örnekler |

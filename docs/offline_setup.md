@@ -114,6 +114,34 @@ Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3`
 
 Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Canlı Tarama**’ya, ardından JavaFX penceresinin içine tıklayın. Varsayılan **Sentetik · Uygulama modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
 
+### JavaFX uygulama JAR’ını değiştirmeden okuma
+
+**Başlangıç komutu sabitse** önce standart sağlayıcıyı ölçün. `bash start.sh --check-atspi --native-only --fixture javafx` bu projedeki standart JavaFX laboratuvarını özel model ve eylem dosyaları olmadan başlatır. `window_only` sonucu pencerenin tanındığını ama erişilebilir alt nesne bulunmadığını belirtir. Aynı komutta `--fixture qt` ile oturumu ayrıca kontrol edin. Oracle’ın [JavaFX 25.0.2 erişilebilirlik raporu](https://www.oracle.com/sa/corporate/accessibility/templates/t2-18894.html) Linux ve UNIX platformlarını kapsam dışında tutuyor. Tek bir sürümün sonucunu her dağıtıma genellemeyin.
+
+**Başlangıç komutu değişebiliyorsa** ayrı [FxStartupCheck](../tests/java/FxStartupCheck.java) testi hazır laboratuvar JAR’ını yeniden derlemeden çalışır. [JavaFX 11 Preloader](https://openjfx.io/javadoc/11/javafx.graphics/javafx/application/Preloader.html) ve [JavaFX 25 Preloader](https://openjfx.io/javadoc/25/javafx.graphics/javafx/application/Preloader.html) uygulama başlarken devreye girer. Test yalnız `FxPlayground` açılışını kabul eder. Pencere görünür olduğunda aynı JavaFX çalışma ortamında [Window.getWindows()](https://openjfx.io/javadoc/25/javafx.graphics/javafx/stage/Window.html) ve genel denetim API’lerini kullanır. Ekran görüntüsü, AT-SPI, özel işlem dosyası veya JVM’e sonradan bağlanma gerekmez. Bu yöntem başlangıçta ek kod çalıştırma izni gerektirir. Önceden açılmış bir uygulamaya Inspector üzerinden bağlanma sağlamaz.
+
+**Tekrar deneme.** Aşağıdaki test yalnız deponun kendi sentetik envanter uygulaması içindir. Grafik oturumunda proje kökünden çalıştırın. `JDK11` tam geliştirme kitini, `FX11` OpenJFX 11 SDK’nın `lib` dizinini göstermeli. `JAVA_HOME` ve `FX_LIB` koşumda kullanılacak eşleşen Java ve OpenJFX çiftini gösterir. Java 25 için de aynı test sınıfı kullanılır. Sadece test sınıfı derlenir. Derleme farklı makinede yapılırsa `FxStartupCheck` ile başlayan tüm sınıf dosyalarını birlikte taşıyın.
+
+```bash
+(
+  set -euo pipefail
+  jar=playground/java/build/fx-playground.jar
+  [[ -f "$jar" ]] || jar=.runtime/javafx/playground.jar
+  classes=$(mktemp -d)
+  before=$(sha256sum "$jar")
+  "$JDK11/bin/javac" --release 11 -encoding UTF-8 --module-path "$FX11" \
+    --add-modules javafx.controls -cp "$jar" -d "$classes" tests/java/FxStartupCheck.java
+  env -u OBJECT_STUDIO_FIXTURE_DATA -u OBJECT_STUDIO_FIXTURE_ACTION \
+    NO_AT_BRIDGE=1 AT_SPI_BUS_ADDRESS="unix:path=$classes/no-atspi" \
+    timeout 20 "$JAVA_HOME/bin/java" -Djavafx.preloader=FxStartupCheck \
+    --module-path "$FX_LIB" --add-modules javafx.controls \
+    -cp "$jar:$classes" FxPlayground
+  [[ "$before" == "$(sha256sum "$jar")" ]]
+)
+```
+
+Başarı için `PASS FxStartupCheck` satırını, sıfır çıkış kodunu ve değişmeyen JAR özetini birlikte arayın. Test kendi laboratuvarını kapatır. [OpenJFX başlatıcısının](https://github.com/openjdk/jfx/blob/jfx25/modules/javafx.graphics/src/main/java/com/sun/javafx/application/LauncherImpl.java) kullandığı `javafx.preloader` ayarı her özel başlatıcıda çalışmayabilir. Bu testte sekmelerin içeriği önceden oluşturulmuştu. Henüz oluşturulmamış, özel çizilmiş veya dışarıya sunulmayan nesnelere erişim doğrulanmadı. Test Inspector’a bir sağlayıcı eklemez.
+
 ### JavaFX sahne ağacını AT-SPI olmadan sınama
 
 JavaFX örneği kendi JVM’sinde `Scene.getRoot()`, `Parent.getChildrenUnmodifiable()` ve `Tab.getContent()` üzerinden mantıksal arayüz ağacını okuyabilir. `Label.getLabelFor()` başlığı alanla ilişkilendirir. Koleksiyon verisi, görünen hücre sayısından bağımsız olarak kontrolün modelinden okunur. `Node.queryAccessibleAttribute()` aynı JVM’de sunulan erişilebilirlik değerini verir. Bu API’lerin kullanılabilmesi için okuma kodu uygulamanın içinde çalışır veya uygulama kendi okuma kanalını sunar. Oracle Java Access Bridge, Microsoft Windows için bir köprüdür. [JavaFX 11 Parent](https://openjfx.io/javadoc/11/javafx.graphics/javafx/scene/Parent.html) · [JavaFX 25 Node](https://openjfx.io/javadoc/25/javafx.graphics/javafx/scene/Node.html#queryAccessibleAttribute(javafx.scene.AccessibleAttribute,java.lang.Object...)) · [Java Access Bridge](https://docs.oracle.com/en/java/javase/25/access/java-access-bridge-overview.html)

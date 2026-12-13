@@ -22,6 +22,23 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### Değiştirilmemiş JavaFX laboratuvar JAR’ı ile CentOS karşılaştırması
+
+CentOS Linux 8.0.1905, X11 ve UID 0. Temurin 11.0.33.1 / OpenJFX 11.0.2 ve Temurin 25.0.5.1 / OpenJFX 25.0.2 kullanıldı. [Deneyi tekrarlama](offline_setup.md#javafx-uygulama-jarını-değiştirmeden-okuma)
+
+| Ölçüm | Java 11 | Java 25 |
+| --- | --- | --- |
+| Standart FxPlayground, AT-SPI | window_only, 0 alt nesne | window_only, 0 alt nesne |
+| Ham AT-SPI pencere kökü, varsayılan / Java ATK Wrapper talep edilerek | Her koşulda 12/12 kez frame, 0 çocuk | Her koşulda 12/12 kez frame, 0 çocuk |
+| Ayrı FxStartupCheck, AT-SPI açık | Geçti | Geçti |
+| Aynı açılış testi, AT-SPI kapalı | 3/3 geçti | 3/3 geçti |
+
+- Özel model ve işlem dosyaları yoktu. Qt pozitif kontrolü 39 alt nesneyle Name ve Enabled doğrulamalarını geçti. Ham ağaçta da çocuk bulunmaması, bu denemede kaybın Inspector filtrelerinden önce gerçekleştiğini gösterir. Wrapper seçeneği isteği köprünün etkinleştiğine dair kanıt sayılmaz.
+- Başlangıç testi Name=Sample, Enabled=true, Scale=100, iki açılır listede 3 ve 40 seçenek, 40 liste öğesi, 40×5 tablo, üçüncü satır Quantity=15 ve Advanced altındaki iki ayrı Mode değerini doğruladı. İlk denemede pencere henüz açılmamıştı. Görünür pencere olayı bekleniyor. İlk CSS liste eşleşmesi açılır listenin iç kontrolünü buldu. Test gerçek listeyi SplitPane içindeki doğrudan öğelerden ayırıyor.
+- Aynı JAR’ın önceki ve sonraki SHA-256 değeri `7c4fcbc6c2f38225aa168796864678765068d4926a45028d76211d2de170c1d0`. Standart ana sınıf kullanıldı. AccessibleFxLab, JavaFX Swing modülü ve önceki sahne ağacı testinin yardımcı metotları kullanılmadı. Ayrı test kodu başlangıçta aynı JVM içinde çalıştı. Mevcut Inspector’a yeni erişim yolu eklenmedi. Başka başlatıcılar, RHEL 8.10 ve üçüncü taraf uygulamalar doğrulanmadı.
+- Belgede verilen Linux derleme ve çalıştırma komutları ayrıca her iki sürümde geçti. Java 25, OpenJFX yerel kitaplığının yüklenmesi için uyarı verdi. Bu koşumda okumayı engellemedi. [Komut doğrulaması](../.evidence/click/fxdoccheck.log)
+- Yerel kanıtlar [standart test](../.evidence/click/openfx.log), [ham AT-SPI](../.evidence/click/fxraw.log), [açılış](../.evidence/click/fxstartup.log), [AT-SPI’siz tekrarlar ve Qt kontrolü](../.evidence/click/fx-nobus.log).
+
 ### Linux’ta menüden başlatma ve bağımsız laboratuvarlar
 
 - [Hesap seçimi ve ortak oturum](linux_sessions.md) menü komutunu, normal kullanıcı ve root ayrımını, VMware kontrolünü ve sorun gidermeyi içerir. Yönetim terminalinin hesabıyla menünün hesabı farklı olabilir. Kullanıcı menüsü, sistem izinleri ve oturum ayarları değiştirilmedi. Kurulum çıktısı güncel tıklama akışını gösterir.
