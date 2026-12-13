@@ -1,5 +1,28 @@
 # SikuliX ile sentetik nesne testleri
 
+## Nesne türüne göre test taslağı
+
+1. **Dışa Aktar → Test taslakları** yolunu açın. Bir tür seçin. Katalog olmadan da çalışır.
+2. Genel taslakta fonksiyona `target` olarak nesne değişkenini verin. Katalog açıksa üstteki listeden benzersiz bir Python adı seçin. Bu seçimde fonksiyonun ikinci parametresi `objects` olur. Seçici veya ad belirsizse önce katalog uyarılarını çözün.
+3. **Kodu kopyala** ekrandaki kodu alır. **Dışa Aktar** yeni bir `<tür>_template.py` oluşturur. **Tüm taslaklar** ile her tür için bir blok içeren `object_studio_templates.py` dosyasını hazırlayabilirsiniz. Her türde en son bağladığınız değişken kullanılır. Kalan türler genel taslak olarak kalır. Var olan dosyanın üzerine yazılmaz.
+4. Paketle gelen genel dosyayı da doğrudan `examples/object_studio_templates.py` altında bulabilirsiniz. Değiştirmeden önce çalışma klasörünüze kopyalayın. İçe aktarmak işlem başlatmaz. Taslakları Python 2.7 veya Jython uyumlu test betiğinizden çağırın.
+
+Örneğin `objects` güncel katalog modülü, `session` açık laboratuvar oturumu ve taslak dosyaları Python yolundayken aşağıdaki iki çağrı aynı kontrolü yapar. İkinci çağrı için tablonun Python adını seçerek tek türü dışa aktarın.
+
+```python
+import object_studio_templates as templates
+import table_template
+
+session.switch("Lists")
+row = {"ID": "3", "Quantity": "15"}
+templates.check_table(session, objects.javafx_settings_window_lists_table_inventory_table, row)
+table_template.check_table(session, objects, row)
+```
+
+**Girdi sözleşmesi** gereği seçimlerde `expected` metin listesidir. Boş seçim `[]`, tek seçim `[u"Books"]` olur. Ağaçta tam dal yolunu, tablo satırında görünür sütun adlarını ve metinleri, tarihte ISO tarihini, açık/kapalı durumlarında `True` veya `False` kullanın. `combobox_item` için üst açılır listeyi ve seçenek metnini verin. Özellikle düzenleme, seçim ve tıklama adımları isteğe bağlıdır. Düğme kontrolü tıklamadan önce etkinliği sınar. Sonuç için ilgili nesneyi ayrıca doğrulayın.
+
+Her tür bir taslak sunar. Sağlayıcıdan yalnızca konum alınabilen türlerde genel bölge veya özellik okuması vardır. Bir taslağın bulunması o türde tüm işlemlerin doğrulandığı anlamına gelmez. `seconds` kontrolün bekleme süresidir. İşlem desteği çalışma anında seçici ve özelliklerle yeniden denetlenir.
+
 ## Inspector'dan kontrol kopyalama
 
 Tarama durduktan sonra tekil bir nesne seçin. **Kontrol** penceresinde alanı, beklenen değeri ve süreyi ayarlayın. Tablo için aynı satırda bulunacak sütunları işaretleyin. **Test kodu** önizlemeyi açar. **Kodu kopyala** ile yalnızca gördüğünüz betik panoya gider. Kod çalıştırılmaz ve nesne katalog dosyası değişmez.

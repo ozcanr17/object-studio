@@ -118,6 +118,10 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız p
 
 ## Doğrulama
 
+### Nesne türüne göre test taslakları
+
+**Dışa Aktar** içinde **Nesne kataloğu** ve **Test taslakları** bulunur. Python adlandırması ve katalog dosya biçimi korunur. 34 taslak genel nesne parametresiyle veya katalogdaki tekil adla üretilebilir. [Girişler ve örnekler](sikulix_automation.md). Windows ve CentOS'ta iki dil, önizleme, tekli ve toplu dışa aktarma, kopyalama, iptal ve mevcut dosyayı koruma sınandı. Windows Python 3.11 ile CentOS Python 3.6 ve 3.11 üzerinde 55 test geçti. CentOS'ta SikuliX 2.0.5 / Jython hazır modüldeki 34 fonksiyonu yükledi. JavaFX envanter tablosu aynı satırdaki ID 3 ve Quantity 15 ile hem genel hem katalog değişkenli biçimde doğrulandı. Her nesne türü için canlı işlem kapsamı ayrı ayrı sınanmadı.
+
 ### Linux dağıtımı ve test kodu
 
 CentOS'ta paket içindeki Python 3.11 ve sistem Python 3.6 ile 51 testin tamamı geçti. Çalıştırma sonrasındaki ikinci dosya denetiminde yorumlayıcının yenilediği dört önbellek dosyası değişiklik olarak göründü. Paketleyici artık çalışma ortamının yeniden üretilen `__pycache__` dizinlerini dağıtımın dışında tutuyor. Her yeni dağıtımda `--verify` komutunu ilk kullanımdan önce ve sonra tekrar çalıştırın.

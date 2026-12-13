@@ -35,6 +35,10 @@ Bir şey eksikse
 
 Çevrimdışı yardım
 
+Test taslaklarını Dışa Aktar → Test taslakları bölümünde bulabilirsiniz.
+Hazır Python dosyası examples/object_studio_templates.py içindedir.
+Değişiklik yapmak için kendi çalışma klasörünüze bir kopya alın.
+
 F1                             Uygulama içi yardım
 docs/offline_setup.md          EL8 bağımlılıkları ve yerel kurulum
 docs/linux_sessions.md         Masaüstü, root ve D-Bus

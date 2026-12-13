@@ -61,6 +61,8 @@ Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratu
 
 Python 2.7/Jython istemcisi sentetik testler için `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Görünürlük, ekran sınırı ve sağlayıcının bildirdiği renkler görüntü kaydetmeden doğrulanabilir. [SikuliX işlemleri ve @staticmethod örneği](docs/sikulix_automation.md) · [Mimari](docs/architecture.md)
 
+**Dışa Aktar → Test taslakları** her tür için düzenlenebilir bir Python fonksiyonu sunar. Tarama yapmadan da kullanabilirsiniz. Türü veya **Tüm taslaklar** seçeneğini seçip kopyalayın ya da yeni bir `.py` dosyasına aktarın. Katalog açıkken mevcut Python adını seçebilirsiniz. Hazır genel taslaklar dağıtımın `examples/object_studio_templates.py` dosyasında bulunur.
+
 **Kontrol → Test kodu** seçilen koşulu ve süreyi Python veya SikuliX betiğine taşır. Bir test oturumu için seçiciyi ya da katalog değişkenini kullanabilir, ana pencere için tam betik kopyalayabilirsiniz. [Kullanım ve sonuçlar](docs/sikulix_automation.md)
 
 ## JavaFX Preloader ile laboratuvar

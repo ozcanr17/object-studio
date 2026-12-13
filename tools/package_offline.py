@@ -212,6 +212,13 @@ def main():
                (companion, ".runtime/javafx/inventory-preloader.jar"),
                (ROOT / "playground/java/build/playground.jar", "playground/java/build/playground.jar")]
     OUTPUT.mkdir(exist_ok=True, parents=True)
+    if not __package__:
+        import sys
+        sys.path.insert(0, str(ROOT))
+    from object_studio.drafts import TYPES, draft_module
+    templates = OUTPUT / "object_studio_templates.py"
+    templates.write_bytes(draft_module(TYPES, {}).encode("utf-8"))
+    shared.append((templates, "examples/" + templates.name))
     artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),
                  (OUTPUT / "Object-Studio-Linux-x64.tar.gz", write_linux))
     for path, writer in artifacts:
