@@ -193,6 +193,8 @@ def main():
     sample = args.sample
     if sample.name not in ("playground_objects.py", "playground_objects_lib.py") or not sample.is_file():
         parser.error("Provide a verified playground_objects_lib.py fixture export.")
+    if b"coding: utf-8" not in b"\n".join(sample.read_bytes().splitlines()[:2]):
+        parser.error("Use the catalog file saved by Object Studio. Jython needs its UTF-8 header.")
     if __package__:
         from .build_fx_preloader import build
     else:

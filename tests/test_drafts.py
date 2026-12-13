@@ -79,7 +79,11 @@ class DraftTests(unittest.TestCase):
         data = {}
         exec(objects_content(records[:3], core=True), data)
         objects = SimpleNamespace(**data)
-        session = Mock(spec=Fixture(".", "qt"))
+        session = Fixture(".", "qt")
+        session.get = Mock()
+        session.select = Mock()
+        session.assert_matches = Mock()
+        session.component_region = Mock()
         session.get.return_value = ["Books"]
         namespace["check_inventory"](session, objects, ["Books"], choose="Books")
         session.get.assert_called_once_with(objects.inventory, "options", timeout=2)

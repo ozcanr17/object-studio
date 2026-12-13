@@ -3,7 +3,7 @@
 Windows + Linux için `PLATFORMS.md` ekini uygula. Ortak PyQt5 UI ve ayrı platform fixture doğrulamaları bu sürümde zorunlu hedeflerdir.
 
 ## 1. Amaç
-Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masaüstü test uygulamalarında erişilebilir nesneleri keşfetme, inceleme, kataloglama ve okunabilir örnek test tanımları üretme. Bir IDE veya kapsamlı test orchestrator değildir. 
+Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masaüstü test uygulamalarında erişilebilir nesneleri keşfetme, inceleme, kataloglama ve okunabilir örnek test tanımları üretme. Bir IDE veya kapsamlı test orchestrator değildir.
 
 ## 2. Arayüz / UI-UX
 - Sakin, profesyonel masaüstü görünümü, koyu tema, okunabilir font, dengeli boşluk ve yüksek kontrast. Temel işlemler 1280×720’de erişilebilir, arayüz DPI ölçeklemeyi destekler.
