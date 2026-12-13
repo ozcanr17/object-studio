@@ -125,6 +125,20 @@ TYPES = tuple(_blocks)
 
 def draft(kind, record=None, *, per_object=False):
     args, code = _blocks[kind]
+    extras = ""
+    if kind in ("radio_button", "switch_button"):
+        extras = "change=False"
+        code = """if change and click:
+    raise ValueError("Choose a desired state or a click")
+if change:
+    session.set_checked(target, expected)
+""" + code
+    elif kind == "slider":
+        extras = "tolerance=None"
+        code = code.replace('return session.assert_matches', '''if tolerance is not None:
+    actual = session.assert_all(target, {"value": expected}, seconds=seconds, tolerances={"value": tolerance})
+    return actual["value"]
+return session.assert_matches''')
     if kind == "unit_button" and record and record["role"] == "button":
         args, code = _blocks["button"]
     if record:
@@ -133,10 +147,14 @@ def draft(kind, record=None, *, per_object=False):
             args, code = _read_value
         if props.get("enabled", {}).get("value") is False:
             args, code = _region
+        if code in (_read_value[1], _region[1]):
+            extras = ""
     params = ["session", "target" if record is None else "objects"]
     if args:
         params.append(args)
     params.append("seconds=2")
+    if extras:
+        params.append(extras)
     alias = None
     if record is not None:
         alias = record["alias"]

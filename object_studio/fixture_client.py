@@ -12,10 +12,12 @@ except NameError:
 
 
 class Fixture(object):
-    def __init__(self, checkout, kind, python_executable=None, existing_pid=None):
+    def __init__(self, checkout, kind, python_executable=None, existing_pid=None, preloader=False):
         self.existing_pid = existing_pid
         if kind not in ("qt", "swing", "javafx"):
             raise ValueError("Choose a bundled Qt, Swing or JavaFX fixture.")
+        if preloader and (kind != "javafx" or existing_pid is not None):
+            raise ValueError("The preloader is available only at startup of the managed JavaFX lab.")
         self.checkout = os.path.abspath(checkout)
         self.kind = kind
         runtime = os.environ.get("OBJECT_STUDIO_RUNTIME_DIR") or os.path.join(self.checkout, ".runtime")
@@ -29,6 +31,8 @@ class Fixture(object):
                                   or (bundled if os.path.isfile(bundled) else local))
         self.use_linux_launcher = not windows and not (python_executable or os.environ.get("OBJECT_STUDIO_PYTHON"))
         self.environment = os.environ.copy()
+        if preloader:
+            self.environment["OBJECT_STUDIO_JAVAFX_PRELOADER"] = "1"
         if self.python_executable == bundled:
             self.environment["PYTHONPATH"] = os.path.join(runtime, "qt")
             self.environment["JAVA_HOME"] = os.path.join(runtime, "java")
@@ -46,7 +50,7 @@ class Fixture(object):
         if self.existing_pid is not None:
             command.extend(["--lab-pid", str(self.existing_pid)])
         self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        env=os.environ.copy() if self.use_linux_launcher else self.environment)
+                                        env=self.environment)
         try:
             self._response()
         except Exception:
@@ -81,6 +85,8 @@ class Fixture(object):
             raise RuntimeError("Open the fixture with a 'with Fixture(...)' block.")
         request = dict(parameters, operation=operation)
         if component is not None:
+            if component.get("ambiguous"):
+                raise ValueError("Ambiguous fixture locator")
             if not component.get("locator"):
                 raise ValueError("Missing locator. Export Core fields or All fields for live checks.")
             request["locator"] = component["locator"]
@@ -130,6 +136,9 @@ class Fixture(object):
                 return cell["label"]
         raise ValueError("Fixture cell unavailable (coordinates are zero-based).")
 
+    def capabilities(self, component, region=None, timeout=None):
+        return self._request("capabilities", component, region=region, timeout=timeout)
+
     def set_text(self, component, text, region=None, timeout=None):
         self.operate(component, "text", text, region, timeout)
 
@@ -167,10 +176,36 @@ class Fixture(object):
                 alias, field, seconds, result["expected"], actual))
         return actual
 
+    def expect_all(self, component, expected, seconds=2, tolerances=None, region=None, timeout=None):
+        return self._request("expect_all", component, expected=expected, tolerances=tolerances,
+                             seconds=seconds, region=region, timeout=timeout)
+
+    def assert_all(self, component, expected, seconds=2, tolerances=None, region=None, timeout=None):
+        """Require the expected properties to agree in the same live observation."""
+        result = self.expect_all(component, expected, seconds, tolerances, region, timeout)
+        observations = result["observed"]
+        unavailable = [name for name in expected if observations.get(name, {}).get("status") != "supported"]
+        alias = component.get("alias") or component["locator"].get("accessible_name")
+        if unavailable:
+            raise RuntimeError("%r unavailable after %ss: %s" % (alias, seconds, ", ".join(sorted(unavailable))))
+        actual = {name: observations[name]["value"] for name in expected}
+        if not result["matched"]:
+            raise AssertionError("%r after %ss: expected %r, observed %r" % (alias, seconds, expected, actual))
+        return actual
+
     def set_checked(self, component, checked, region=None, timeout=None):
         if not isinstance(checked, bool):
             raise ValueError("Use True or False for checked.")
-        self.operate(component, "check" if checked else "uncheck", region=region, timeout=timeout)
+        self._request("set_state", component, value=checked, region=region, timeout=timeout)
+
+    def increment(self, component, region=None, timeout=None):
+        self.operate(component, "increment", region=region, timeout=timeout)
+
+    def decrement(self, component, region=None, timeout=None):
+        self.operate(component, "decrement", region=region, timeout=timeout)
+
+    def activate_tab(self, component, region=None, timeout=None):
+        self._request("open_tab", component, region=region, timeout=timeout)
 
     def set_value(self, component, value, region=None, timeout=None):
         self.operate(component, "value", value, region, timeout)
@@ -182,7 +217,7 @@ class Fixture(object):
         role = component["role"]
         if role == "textbox":
             return self.set_text(component, value, region, timeout)
-        if role == "checkbox":
+        if role in ("checkbox", "radio", "toggle"):
             return self.set_checked(component, value, region, timeout)
         if role in ("list", "combobox", "tree"):
             return self.select(component, value, region, timeout)

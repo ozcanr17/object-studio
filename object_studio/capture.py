@@ -285,12 +285,15 @@ def wait_for_applied(session, title, record, expected, timeout, cancelled):
                              require_confirmed=True)
 
 
-def check_fields(record):
+def check_fields(record, *, extended=False):
     props = record["properties"]
     candidates = ("value", "selected", "selection", "measurement_unit", "display_text", "foreground", "background",
                   "border", "validation_state")
     if record["role"] == "button":
         candidates += ("enabled",)
+    if extended:
+        candidates += ("enabled", "visible", "read_only", "options", "options_coverage", "headers", "rows", "columns")
+    candidates = dict.fromkeys(candidates)
     fields = [name for name in candidates if props.get(name, {}).get("status") == "supported"]
     if props.get("apply_confirmation") and record["role"] == "textbox":
         fields.append("applied_value")
@@ -393,7 +396,27 @@ class PropertyCheckTimeout(TimeoutError):
 
 
 def wait_for_property(session, title, record, field, expected, timeout, cancelled, *, require_confirmed=False):
+    try:
+        return wait_for_properties(session, title, record, {field: expected}, timeout, cancelled,
+                                   require_confirmed=require_confirmed)[0]
+    except PropertyCheckTimeout as error:
+        raise PropertyCheckTimeout(str(error), error.observation.get(field))
+
+
+def matches_property(evidence, expected, tolerance=None):
+    if evidence.get("status") != "supported" or "value" not in evidence:
+        return False
+    actual = evidence["value"]
+    if tolerance is not None:
+        return type(actual) in (int, float) and abs(actual - expected) <= tolerance
+    return isinstance(actual, bool) == isinstance(expected, bool) and actual == expected
+
+
+def wait_for_properties(session, title, record, expected, timeout, cancelled, *, tolerances=None,
+                        require_confirmed=False):
+    """Verify all conditions in one observation of the same object."""
     deadline = time.monotonic() + timeout
+    tolerances = tolerances or {}
     class VerificationScan:
         def is_set(self):
             return cancelled.is_set() or time.monotonic() >= deadline
@@ -402,7 +425,7 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             return cancelled.wait(max(0, min(interval, deadline - time.monotonic()))) or self.is_set()
 
     verification = VerificationScan()
-    last_observation = None
+    last_observation = {}
     while not verification.is_set():
         try:
             snapshot = scan(session, title, verification)
@@ -410,7 +433,8 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
             if verification.is_set():
                 break
             raise
-        evidence = snapshot_observation(snapshot, record, field, expected)
+        evidence = {name: snapshot_observation(snapshot, record, name, value)
+                    for name, value in expected.items()}
         confirmed = not require_confirmed
         if require_confirmed:
             candidate = next((row for row, _, _ in snapshot[0] if row["locator"] == record["locator"]), None)
@@ -418,12 +442,10 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
                 raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
             state = candidate["properties"].get("apply_confirmation", {})
             confirmed = state.get("status") == "supported" and state.get("value") == "confirmed"
-        if evidence.get("status") == "supported":
-            last_observation = evidence
-            actual = evidence.get("value")
-            same_type = isinstance(actual, bool) == isinstance(expected, bool)
-            if same_type and actual == expected and confirmed and not verification.is_set():
-                return snapshot
+        last_observation = evidence
+        if confirmed and all(matches_property(evidence[name], value, tolerances.get(name))
+                             for name, value in expected.items()) and not verification.is_set():
+            return snapshot, evidence
         verification.wait(0.20)
     if cancelled.is_set():
         raise InterruptedError("Capture canceled.")

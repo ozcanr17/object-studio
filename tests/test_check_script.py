@@ -1,7 +1,9 @@
 import unittest
-from unittest.mock import Mock
+from threading import Event
+from unittest.mock import Mock, patch
 
-from object_studio.catalog import observed
+from object_studio import capture
+from object_studio.catalog import observed, property_value
 from object_studio.fixture_client import Fixture
 from object_studio.objects import check_script
 
@@ -61,3 +63,25 @@ class CheckScriptTests(unittest.TestCase):
         client.expect.return_value = {"matched": False, "observed": None, "expected": False}
         with self.assertRaisesRegex(RuntimeError, "unavailable"):
             client.assert_matches(self.record, "selected", True)
+
+    def test_all_checks_use_one_observation_and_numeric_tolerance(self):
+        def snapshot(value, enabled):
+            props = dict(value=property_value(value, "supported"), enabled=property_value(enabled, "supported"))
+            return [(dict(self.record, properties=props), None, None)], [], None, "synthetic"
+
+        data = [snapshot(0, True), snapshot(3, False), snapshot(3.08, True)]
+        wanted = {"value": 3, "enabled": True}
+        with patch.object(capture, "scan", side_effect=data) as scan:
+            result, evidence = capture.wait_for_properties(
+                None, "Settings Window", self.record, wanted, 2, Event(), tolerances={"value": 0.1})
+        self.assertEqual(scan.call_count, 3)
+        self.assertIs(result, data[2])
+        self.assertEqual(evidence["value"]["value"], 3.08)
+        self.assertFalse(capture.matches_property(property_value(True, "supported"), 1, 0.1))
+
+    def test_client_rejects_ambiguous_locator_for_any_action(self):
+        client = Fixture(".", "qt")
+        client.process = Mock()
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            client.select(dict(self.record, ambiguous=True), "Any")
+        client.process.stdin.write.assert_not_called()

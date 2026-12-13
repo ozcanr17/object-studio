@@ -1,4 +1,4 @@
-"""Stdio test runner for the bundled, harness-owned Qt and Swing fixtures."""
+"""Stdio test runner for verified desktop labs."""
 
 import json
 import math
@@ -7,6 +7,7 @@ from threading import Event
 import time
 
 from . import capture
+from .recognition import assess
 
 
 class Acquisition(Event):
@@ -69,6 +70,46 @@ def acquire(session, title, deadline):
     return snapshot
 
 
+def verify(session, title, record, request, region):
+    single = request["operation"] == "expect"
+    field = request.get("field")
+    if single and not isinstance(field, str):
+        raise ValueError("Provide the name of a readable fixture property.")
+    expected = {field: request.get("expected")} if single else request.get("expected")
+    seconds = request.get("seconds")
+    tolerances = request.get("tolerances") or {}
+    if (not isinstance(expected, dict) or not expected
+            or not set(expected).issubset(capture.check_fields(record, extended=True))):
+        raise ValueError("Provide expected values for supported fixture properties.")
+    if not isinstance(tolerances, dict) or not set(tolerances).issubset(expected):
+        raise ValueError("Numeric tolerances must name expected properties.")
+    for name, tolerance in tolerances.items():
+        if not finite(expected[name]) or not finite(tolerance) or tolerance < 0:
+            raise ValueError("A tolerance requires a finite number and a non-negative margin.")
+    if not finite(seconds) or not 0 < seconds <= 120:
+        raise ValueError("Use a verification timeout from 0 to 120 seconds.")
+    if "table_row" in expected:
+        row = expected["table_row"]
+        if (not isinstance(row, dict) or not row or not set(row).issubset(capture.table_columns(record["properties"]))
+                or not all(isinstance(value, str) for value in row.values())):
+            raise ValueError("Provide visible column names and expected text from a single row.")
+    try:
+        snapshot, observations = capture.wait_for_properties(
+            session, title, record, expected, seconds, Event(), tolerances=tolerances,
+            require_confirmed="applied_value" in expected)
+    except capture.PropertyCheckTimeout as error:
+        matched, observations = False, error.observation
+    else:
+        matched = True
+        if region is not None:
+            bounds, = (rect for row, rect, _ in snapshot[0] if row["locator"] == record["locator"])
+            if not contained(bounds, region):
+                raise ValueError("The fixture target moved outside the supplied screen region.")
+    if single:
+        return {"matched": matched, "expected": expected[field], "observed": observations.get(field)}
+    return {"matched": matched, "expected": expected, "observed": observations}
+
+
 def execute(session, request):
     if not isinstance(request, dict):
         raise ValueError("Invalid fixture request.")
@@ -101,7 +142,8 @@ def execute(session, request):
             raise ValueError("Window coordinates must be whole, signed 32-bit screen coordinates.")
         return mover(session, title, x, y)
     if operation not in ("read", "text", "clear", "click", "select", "check", "uncheck", "value",
-                         "increment", "decrement", "verify", "component_region", "expect", "expand", "collapse"):
+                         "increment", "decrement", "verify", "component_region", "expect", "expect_all",
+                         "capabilities", "set_state", "open_tab", "expand", "collapse"):
         raise ValueError("Unsupported fixture request.")
     locator = request.get("locator")
     if not isinstance(locator, dict) or locator.get("fixture") != session.kind:
@@ -131,23 +173,26 @@ def execute(session, request):
         if "read" not in capture.available_actions(session, record):
             raise ValueError("No readable property is currently available.")
         return record
-    if operation == "expect":
-        field, expected, seconds = (request.get(name) for name in ("field", "expected", "seconds"))
-        if not isinstance(field, str) or field not in capture.check_fields(record):
-            raise ValueError("The fixture cannot check this property.")
-        if not finite(seconds) or not 0 < seconds <= 120:
-            raise ValueError("Use a verification timeout from 0 to 120 seconds.")
-        if field == "table_row":
-            headers = capture.table_columns(record["properties"])
-            if (not isinstance(expected, dict) or not expected or not set(expected).issubset(headers)
-                    or not all(isinstance(value, str) for value in expected.values())):
-                raise ValueError("Provide visible column names and expected text from a single row.")
-        try:
-            result = capture.wait_for_property(session, title, record, field, expected, seconds, Event())
-        except capture.PropertyCheckTimeout as error:
-            return {"matched": False, "expected": expected, "observed": error.observation}
-        return {"matched": True, "expected": expected,
-                "observed": capture.snapshot_observation(result, record, field, expected)}
+    if operation in ("expect", "expect_all"):
+        return verify(session, title, record, request, region)
+    if operation == "capabilities":
+        return {"operations": capture.available_actions(session, record),
+                "checks": capture.check_fields(record, extended=True),
+                "source": record["source"], "identity": assess(record)._asdict()}
+    if operation == "set_state":
+        desired = request.get("value")
+        selected = record["properties"].get("selected", {})
+        role = record["role"]
+        if type(desired) is not bool or role not in ("checkbox", "radio", "toggle"):
+            raise ValueError("A checkbox, radio or switch requires a Boolean state.")
+        if selected.get("status") != "supported" or type(selected.get("value")) is not bool:
+            raise ValueError("The fixture does not expose the current Boolean state.")
+        if selected["value"] is desired:
+            return None
+        if role == "radio" and not desired:
+            raise ValueError("Select another radio in the group to clear this radio.")
+        operation = ("check" if desired else "uncheck") if role == "checkbox" else "click"
+        request = dict(request, value="")
     value = request.get("value", "")
     if not isinstance(value, str):
         raise ValueError("The fixture value must be text.")

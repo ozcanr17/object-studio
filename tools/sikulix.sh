@@ -35,8 +35,9 @@ case "${1:-}" in
     --independent) bundle=independent_lab ;;
     --drafts) bundle=draft_checks; export OBJECT_STUDIO_DRAFT_LAB=1 ;;
     --catalog-drafts) bundle=draft_checks; export OBJECT_STUDIO_DRAFT_LAB=1 OBJECT_STUDIO_CATALOG_CHECKS=1 ;;
+    --contract) bundle=automation_contract; export OBJECT_STUDIO_CONTRACT_PRELOADER=1 ;;
     "") ;;
-    *) echo 'Usage: bash tools/sikulix.sh [--independent|--drafts|--catalog-drafts]' >&2; exit 2 ;;
+    *) echo 'Usage: bash tools/sikulix.sh [--independent|--drafts|--catalog-drafts|--contract]' >&2; exit 2 ;;
 esac
 exec "$java" --add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
     --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED \
