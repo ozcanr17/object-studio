@@ -66,7 +66,9 @@ class RegisteredFixture:
             self.titles.append("Secondary Window · " + capture.SUFFIX[self.kind])
         self.uses_fixture_model = details["model"] is True and self.kind == "javafx"
         self.action_path = directory / "action.req" if self.kind == "qt" or self.uses_fixture_model else None
-        self.inspector_path = directory / "model.json" if self.action_path else None
+        self.preloader = self.uses_fixture_model and details.get("preloader") is True
+        model_file = "preloader.json" if self.preloader else "model.json"
+        self.inspector_path = directory / model_file if self.action_path else None
         self.reader_socket = directory / "reader.sock" if sys.platform.startswith("linux") and not self.uses_fixture_model else None
         self.launcher_pid = details["launcher_pid"]
         self._launcher = (self.launcher_pid, details["launcher_identity"])
@@ -294,7 +296,8 @@ def launch(kind):
                 server = reader_server(directory / "reader.sock", session)
             manifest = dict(protocol=PROTOCOL, root=str(capture.ROOT), desktop=desktop(), kind=kind, pid=session.pid,
                             launcher_pid=os.getpid(), launcher_identity=process_identity(os.getpid()),
-                            identity=process_identity(session.pid), model=session.uses_fixture_model)
+                            identity=process_identity(session.pid), model=session.uses_fixture_model,
+                            preloader=session.preloader)
             temporary = directory / "target.tmp"
             temporary.write_text(json.dumps(manifest), encoding="utf-8")
             os.replace(str(temporary), str(directory / "target.json"))

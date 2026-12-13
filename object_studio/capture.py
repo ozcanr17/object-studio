@@ -20,6 +20,7 @@ from .catalog import FIXTURE_TABS, generic_label, is_qt_tab_scroll, key, observe
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_SOURCE = "Local fixture model"
 FX_SOURCE = "JavaFX fixture model"
+FX_PRELOADER = "JavaFX inventory preloader"
 FX_SCENE_SOURCE = "JavaFX scene graph"
 SUFFIX = {"qt": "Qt", "swing": "Swing", "awt": "AWT", "gtk": "GTK", "javafx": "JavaFX"}
 NESTED_FIXTURE_TABS = ("Advanced › Defaults", "Advanced › Profiles")
@@ -90,6 +91,7 @@ class FixtureSession:
         self.action_path = None
         self.uses_fixture_model = (not native_only and kind == "javafx"
                                    and os.environ.get("OBJECT_STUDIO_JAVAFX_NATIVE") != "1")
+        self.preloader = self.uses_fixture_model and os.environ.get("OBJECT_STUDIO_JAVAFX_PRELOADER") == "1"
         environment = None
         if kind == "javafx":
             runtime = Path(os.environ.get("OBJECT_STUDIO_RUNTIME_DIR", str(ROOT / ".runtime")))
@@ -109,7 +111,13 @@ class FixtureSession:
             local = ROOT / "playground/java/build/fx-playground.jar"
             jar = local if local.is_file() else runtime / "javafx/playground.jar"
             command = [str(self.java), "--module-path", str(sdk), "--add-modules", "javafx.controls"]
-            if jar.is_file():
+            if self.preloader:
+                companion = jar.with_name("inventory-preloader.jar")
+                if not jar.is_file() or not companion.is_file():
+                    raise RuntimeError("Missing inventory lab or preloader JAR. See docs/offline_setup.md.")
+                command.extend(("-Djavafx.preloader=InventoryPreloader", "-cp",
+                                os.pathsep.join((str(jar), str(companion))), "FxPlayground"))
+            elif jar.is_file():
                 command.extend(("-cp", str(jar), "FxPlayground"))
             else:
                 compiler = self.java.with_name("javac.exe" if os.name == "nt" else "javac")
@@ -162,10 +170,17 @@ class FixtureSession:
                 self.inspector_directory = tempfile.TemporaryDirectory(prefix="object-studio-fixture-")
                 directory = Path(self.inspector_directory.name)
             self.action_path = directory / "action.req"
-            environment["OBJECT_STUDIO_FIXTURE_ACTION"] = str(self.action_path)
-            if kind == "qt" or self.uses_fixture_model:
-                self.inspector_path = directory / "model.json"
-                environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
+            if self.preloader:
+                # Leave the original application's publisher and command handler off.
+                environment.pop("OBJECT_STUDIO_FIXTURE_ACTION", None)
+                environment.pop("OBJECT_STUDIO_FIXTURE_DATA", None)
+                environment["OBJECT_STUDIO_INVENTORY_SESSION"] = str(directory)
+                self.inspector_path = directory / "preloader.json"
+            else:
+                environment["OBJECT_STUDIO_FIXTURE_ACTION"] = str(self.action_path)
+                if kind == "qt" or self.uses_fixture_model:
+                    self.inspector_path = directory / "model.json"
+                    environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
         try:
             self.stderr = tempfile.TemporaryFile() if self.java is not None else None
             self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment, stderr=self.stderr,
@@ -229,7 +244,7 @@ def record_actions(record, with_tab_navigation=False):
         read_fields += ("enabled",)
     readable = ("read",) if any(props.get(name, {}).get("status") == "supported"
                                 for name in read_fields) else ()
-    if record["fixture"] == "javafx" and record["source"] != FX_SOURCE:
+    if record["fixture"] == "javafx" and record["source"] not in (FX_SOURCE, FX_PRELOADER):
         # A read takes another provider snapshot and never needs a clickable point.
         return readable if record["availability"] == "observed" else ()
     if not hidden_tab and (record["availability"] != "observed" or props.get("visible", {}).get("value") is not True):
@@ -417,7 +432,10 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
     if title not in session.titles:
         raise ValueError("İşlem için geçerli bir pencere seçin.")
     before, fresh = acquire_component(session, title, record, cancelled, snapshot)
-    if action not in available_actions(session, fresh):
+    nested_navigation = (action == "open_tab" and fresh["role"] == "tabitem"
+                         and getattr(session, "preloader", False)
+                         and fresh["properties"]["enabled"].get("value") is True)
+    if action not in available_actions(session, fresh, with_tab_navigation=nested_navigation):
         if fresh["properties"].get("enabled", {}).get("value") is False and action != "read":
             raise RuntimeError("Nesne uygulamada devre dışı.")
         if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
@@ -1229,9 +1247,12 @@ def scan_javafx_model(session, title, cancelled):
         if cancelled.wait(0.05):
             raise InterruptedError("Capture canceled.")
         if time.monotonic() >= deadline:
+            if getattr(session, "preloader", False):
+                raise RuntimeError("No preloader data. Restart the inventory lab with --preloader.")
             raise RuntimeError("The JavaFX fixture did not publish its model.")
     session.check()
     rows = json.loads(session.inspector_path.read_text(encoding="utf-8"))
+    provider = FX_PRELOADER if getattr(session, "preloader", False) else FX_SOURCE
     results, coverage = [], {""}
     bounds, version = None, None
     siblings = {"Profiles": 0, "Defaults": 1}
@@ -1248,7 +1269,7 @@ def scan_javafx_model(session, title, cancelled):
         top_level = FIXTURE_TABS["javafx"]
         order = ([top_level.index(parts[0]) if parts[0] in top_level else len(top_level)]
                  + [siblings.get(part, len(siblings)) for part in parts[1:]] if parts else [])
-        source = FX_SCENE_SOURCE if row.get("scene_graph") is True else FX_SOURCE
+        source = FX_SCENE_SOURCE if row.get("scene_graph") is True else provider
         record = observed(dict(row, window="Settings Window", layout_order=[index], tab_order=order,
                                observation={"bounds": control_bounds},
                                properties={name: property_value(value, "supported", source)
@@ -1257,8 +1278,8 @@ def scan_javafx_model(session, title, cancelled):
             coverage.add(parts[0])
             coverage.add(row["tab"])
         results.append((record, control_bounds, len(parts)))
-    results.insert(0, (fixture_window_record(session, title, FX_SOURCE, bounds, version), bounds, 0))
-    return results, coverage, bounds, FX_SOURCE
+    results.insert(0, (fixture_window_record(session, title, provider, bounds, version), bounds, 0))
+    return results, coverage, bounds, provider
 
 
 def pick(results, point):

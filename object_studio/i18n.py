@@ -2,6 +2,8 @@
 
 ENGLISH = {
     "Doğrudan erişilebilir alt nesne sayısı": "Direct accessible children",
+    "Adın kaynağı": "Name source",
+    "Laboratuvar · JavaFX Preloader": "Lab · JavaFX Preloader",
     "Sentetik · Sahne ağacı": "Synthetic · Scene graph",
     "Hedef pencere": "Target window",
     "Pencere seçilmedi": "No window selected",

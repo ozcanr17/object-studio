@@ -534,10 +534,14 @@ class ScanJob(C.QRunnable):
             if self.action:
                 record, action, value = self.action
                 if action == "highlight":
-                    if self.session.kind in ("qt", "javafx") and self.session.action_path:
+                    if (self.session.kind in ("qt", "javafx") and self.session.action_path
+                            and not getattr(self.session, "preloader", False)):
                         result = capture.reveal_in_fixture(self.session, self.title, record, value, self.cancelled)
                         self.fixture_highlight = True
                     else:
+                        if getattr(self.session, "preloader", False) and not capture.focus_fixture(
+                                self.session, self.title, self.cancelled):
+                            raise RuntimeError(tr_text("Pencere öne getirilemedi."))
                         result = capture.highlight_snapshot(self.session, self.title, record, self.cancelled)
                 elif action == "navigate":
                     capture.open_fixture_tab(self.session, record["window"], value, self.cancelled)
@@ -3104,7 +3108,8 @@ class Studio(W.QMainWindow):
             return
         platform = capture.adapter()
         try:
-            if not platform.show_window(self.session, title) and platform.pick_scope(self.session)[0] != title:
+            if (not getattr(self.session, "preloader", False) and not platform.show_window(self.session, title)
+                    and platform.pick_scope(self.session)[0] != title):
                 self.notify(tr_text("Pencere öne getirilemedi."))
                 return
             self.highlight.timer.setInterval(self.highlight_ms)

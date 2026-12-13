@@ -58,6 +58,7 @@ SOURCES = {
     "Fixture launch settings": "Uygulamanın başlatma bilgileri",
     "Local fixture window API": "Pencerenin yerel API’si",
     "Accessible label": "Erişilebilir etiket",
+    "JavaFX inventory preloader": "Laboratuvar · JavaFX Preloader",
     "JavaFX fixture model": "Sentetik · Uygulama modeli",
     "JavaFX scene graph": "Sentetik · Sahne ağacı",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
@@ -78,6 +79,7 @@ FIELDS = {
     "accessible_children": "Doğrudan erişilebilir alt nesne sayısı",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
+    "label_source": "Adın kaynağı",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Nesne ipucu",
     "rendered_colors": "Çizimden okunan renkler", "foreground": "Ön plan rengi",
     "background": "Arka plan rengi", "border": "Kenarlık",
@@ -93,6 +95,8 @@ FIELDS = {
     "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
+    "No preloader data. Restart the inventory lab with --preloader.":
+        "Preloader verisi yok. Laboratuvarı --preloader ile yeniden açın.",
     "Different account. Start Inspector in the window owner's desktop session.":
         "Pencere başka kullanıcıya ait. Inspector’ı o kullanıcının masaüstünde açın.",
     "Unverified application. Select a supported lab window.":
@@ -163,6 +167,8 @@ ERRORS = {
         "Dosya seçili alanları içeriyor. Katalog açmak için Temel alanlar veya Tüm alanlar ile dışa aktarılmış bir dosya seçin.",
 }
 ALIAS_ERRORS = {
+    "No preloader data. Restart the inventory lab with --preloader.":
+        "Preloader verisi yok. Laboratuvarı --preloader ile yeniden açın.",
     "locator matches multiple elements": "seçici birden fazla nesneyle eşleşiyor",
     "enter a valid snake_case alias": "küçük harf, rakam ve alt çizgiyle geçerli bir Python adı yazın",
     "invalid option alias": "seçeneğin Python adı geçersiz",
@@ -293,6 +299,8 @@ EXPORT_FIELD_TIPS = {
                 "Label associated with the object. It helps explain the field's purpose."),
     "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
                        "How the relationship between the label and the control was established."),
+    "label_source": ("Adın etiketten, erişilebilir addan, ipucundan, kimlikten veya sınıftan geldiğini gösterir.",
+                     "Shows whether the name came from a label, accessible text, a prompt, an ID or a class."),
     "caption_tooltip": ("İlişkili etiketin uygulamadan okunan ipucu.",
                         "Tooltip read from the associated label in the application."),
     "tooltip": ("Nesnenin ipucu. Girdi biçimi veya izin verilen değerler burada açıklanabilir.",
@@ -387,7 +395,9 @@ doğrudan seçilir. Seçimi Esc ile iptal edebilirsiniz.</p>
 Üstte ana pencere adı, altta gözlenen nesne sayısı görünür. Sekmeleri ve bağlı pencereleri
 açarak tarama kapsamını genişletin. Durdurmak için Ctrl+2 tuşlarına tekrar basın.</p>
 <p>Tarama başlamazsa pencereyi ve Inspector’ı aynı kullanıcı ve grafik oturumunda açın.
-Linux’ta aynı erişilebilirlik veri yolunu kullanmaları gerekir. Yalnız pencere okunuyorsa
+Linux’ta AT-SPI için aynı erişilebilirlik oturumu gerekir. <b>JavaFX Preloader</b>
+kaynağı, laboratuvar açılırken yüklenen ayrı yardımcıdan gelir. Önceden açılmış
+pencereye sonradan eklenemez. Yalnız pencere okunuyorsa
 uygulama iç denetimlerini yayımlamıyor olabilir. Desteklenen nesnelerde <b>Göster</b>
 ilgili nesneyi vurgular. Ayarlar’dan vurgu süresini değiştirebilirsiniz.</p>
 
@@ -497,7 +507,9 @@ New objects enter the catalog. Existing records are selected. Press Esc to cance
 <h3>2. Explore a window</h3>
 <p>Choose <b>Live Capture</b> (Ctrl+2), then click inside the window. Its name appears at
 the top and the count appears below. Browse tabs and secondary windows. Press Ctrl+2 again to stop.</p>
-<p>If capture fails, check that both applications share an account, desktop and accessibility bus.
+<p>If capture fails, check the account and desktop. AT-SPI requires a shared accessibility bus.
+<b>JavaFX Preloader</b> identifies a separate helper loaded at lab startup.
+It cannot connect to an already running window.
 A window without children may not publish its controls. Use <b>Highlight</b> where supported.
 Change the highlight duration in Settings.</p>
 <h3>3. Inspect and name a record</h3>

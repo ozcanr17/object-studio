@@ -146,13 +146,29 @@ def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sample", type=Path)
+    parser.add_argument("--reuse-javafx-jar", action="store_true",
+                        help="Package the unchanged local inventory JAR and its prebuilt companion")
     args = parser.parse_args()
     sample = args.sample
     if sample.name != "playground_objects.py" or not sample.is_file():
         parser.error("Provide a verified playground_objects.py fixture export.")
+    if args.reuse_javafx_jar:
+        lab = ROOT / "playground/java/build/fx-playground.jar"
+        companion = lab.with_name("inventory-preloader.jar")
+        if not lab.is_file() or not companion.is_file():
+            parser.error("Both the original lab and preloader JAR must be ready.")
+    else:
+        if __package__:
+            from .build_fx_preloader import build
+        else:
+            from build_fx_preloader import build
+        lab = build_javafx()
+        jdk, = (TOOLS / "java11").glob("jdk-11*/")
+        companion = build(jdk, TOOLS / "javafx/windows/lib", lab)
     shared = [(path, path.relative_to(ROOT).as_posix()) for path in deliverable_files()]
     shared += [(sample, "examples/playground_objects.sikuli/playground_objects.py"),
-               (build_javafx(), ".runtime/javafx/playground.jar"),
+               (lab, ".runtime/javafx/playground.jar"),
+               (companion, ".runtime/javafx/inventory-preloader.jar"),
                (ROOT / "playground/java/build/playground.jar", "playground/java/build/playground.jar")]
     OUTPUT.mkdir(exist_ok=True, parents=True)
     artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),
