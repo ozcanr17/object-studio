@@ -442,7 +442,7 @@ def main():
         assert "Python adı" in studio.help_text.toPlainText()
         assert "Klavye kısayolları" in studio.help_text.toPlainText()
         assert "Ctrl+1" in studio.help_text.toPlainText() and "Ctrl+2" in studio.help_text.toPlainText()
-        assert "open-qt.bat" in studio.help_text.toPlainText() and "open-javafx.sh" in studio.help_text.toPlainText()
+        assert "open-qt.bat" not in studio.help_text.toPlainText() and "open-javafx.sh" not in studio.help_text.toPlainText()
         assert 0.75 <= studio.help_text.width() / studio.help_page.width() <= 0.85
         capture_image(studio, evidence, "windows-turkish-help{}.png".format("-150" if scaled_layout else ""))
         switch_page(studio, studio.components_page)

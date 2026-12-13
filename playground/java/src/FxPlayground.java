@@ -28,7 +28,7 @@ public class FxPlayground extends Application {
     private static final int NUMBER_MAX = 100;
     private final TabPane tabs = new TabPane();
     private final TabPane nested = new TabPane();
-    private final List<Entry> controls = new ArrayList<>();
+    final List<Entry> controls = new ArrayList<>();
     private TextField draft;
     private TextField status;
     private TextField number;
@@ -47,6 +47,27 @@ public class FxPlayground extends Application {
     @Override
     public void start(Stage stage) {
         this.stage = stage;
+        Scene scene = createScene();
+        stage.setTitle(TITLE);
+        stage.setScene(scene);
+        stage.show();
+
+        String modelPath = System.getenv("OBJECT_STUDIO_FIXTURE_DATA");
+        String actionPath = System.getenv("OBJECT_STUDIO_FIXTURE_ACTION");
+        if (modelPath != null && actionPath != null) {
+            model = Paths.get(modelPath);
+            actions = Paths.get(actionPath);
+            publish();
+            polling = new Timeline(new KeyFrame(Duration.millis(120), event -> {
+                handleRequest();
+                publish();
+            }));
+            polling.setCycleCount(Animation.INDEFINITE);
+            polling.play();
+        }
+    }
+
+    Scene createScene() {
         tabs.getTabs().addAll(tab("General", general()), tab("Lists", lists()),
                 tab("Validation", validation()), tab("Advanced", advanced()), tab("Temperature", temperature()));
         Label heading = new Label("Studio Inventory Lab");
@@ -71,23 +92,7 @@ public class FxPlayground extends Application {
         Scene scene = new Scene(new StackPane(layout, overlay), 870, 620);
         java.net.URL style = getClass().getResource("/inventory.css");
         if (style != null) scene.getStylesheets().add(style.toExternalForm());
-        stage.setTitle(TITLE);
-        stage.setScene(scene);
-        stage.show();
-
-        String modelPath = System.getenv("OBJECT_STUDIO_FIXTURE_DATA");
-        String actionPath = System.getenv("OBJECT_STUDIO_FIXTURE_ACTION");
-        if (modelPath != null && actionPath != null) {
-            model = Paths.get(modelPath);
-            actions = Paths.get(actionPath);
-            publish();
-            polling = new Timeline(new KeyFrame(Duration.millis(120), event -> {
-                handleRequest();
-                publish();
-            }));
-            polling.setCycleCount(Animation.INDEFINITE);
-            polling.play();
-        }
+        return scene;
     }
 
     private Node general() {
@@ -359,7 +364,7 @@ public class FxPlayground extends Application {
         return tab;
     }
 
-    private String currentTab() {
+    String currentTab() {
         String tab = tabs.getSelectionModel().getSelectedItem().getText();
         return "Advanced".equals(tab) ? tab + " \u203a " + nested.getSelectionModel().getSelectedItem().getText() : tab;
     }
@@ -821,7 +826,7 @@ public class FxPlayground extends Application {
         return String.valueOf(value);
     }
 
-    private static class Entry {
+    static class Entry {
         final String tab, role, label;
         final Control control;
 

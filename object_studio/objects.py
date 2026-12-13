@@ -108,7 +108,7 @@ def objects_file(name, records, fields=None, *, core=False):
 
 def objects_content(records, fields=None, *, core=False):
     if not records:
-        raise ValueError("Önce örnek penceresini tarayın veya kayıtlı bir katalog açın.")
+        raise ValueError("Önce bir pencere tarayın veya kayıtlı bir katalog açın.")
     def visual_order(row):
         order = (row["fixture"], row["window"], row.get("tab_order", []), row["tab"], row.get("layout_order", []))
         # A reopened core catalog already stores components in screen order.

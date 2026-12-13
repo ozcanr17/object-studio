@@ -155,8 +155,62 @@ def registered_targets():
     return result
 
 
+class IndependentLab:
+    """A directly launched checkout fixture. Never owns or terminates the process."""
+    action_path = inspector_path = reader_socket = None
+    uses_fixture_model = False
+    independent = True
+
+    def __init__(self, kind, pid):
+        if not sys.platform.startswith("linux") or kind not in ("qt", "javafx") or type(pid) is not int or pid <= 0:
+            raise ValueError("Unsupported lab process.")
+        self.kind, self.pid = kind, pid
+        self.identity = process_identity(pid)
+        self.process = self
+        self.id = ("direct", kind, pid, self.identity)
+        self.titles = ["Settings Window · " + capture.SUFFIX[kind]]
+        if kind == "qt":
+            self.titles.append("Secondary Window · Qt")
+        proc = Path("/proc") / str(pid)
+        try:
+            if proc.stat().st_uid != os.geteuid():
+                raise RuntimeError("Different account. Start Inspector in the window owner's desktop session.")
+            if not self.identity or not self.matches(proc):
+                raise RuntimeError("Unverified application. Select a supported lab window.")
+        except OSError:
+            raise RuntimeError("Cannot verify this process. Check that the window is still open.")
+        self.check()
+
+    def matches(self, proc):
+        # No process enumeration. Only the selected lab PID and known project files.
+        argv = [os.fsdecode(part) for part in (proc / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")]
+        exe = (proc / "exe").resolve().name
+        if self.kind == "qt":
+            if not re.fullmatch(r"(?:platform-)?python3(?:[.]\d+)?", exe) or len(argv) != 2:
+                return False
+            script = (proc / "cwd" / argv[1]).resolve()
+            return script == (capture.ROOT / "playground/qt/playground.py").resolve()
+        if exe != "java" or len(argv) < 4 or argv[-1] not in ("AccessibleFxLab", "FxPlayground"):
+            return False
+        if argv[-3] not in ("-cp", "-classpath", "--class-path"):
+            return False
+        jar = (proc / "cwd" / argv[-2].split(os.pathsep)[0]).resolve()
+        return jar.is_file() and jar in ((capture.ROOT / "playground/java/build/fx-playground.jar").resolve(),
+                                         (capture.ROOT / ".runtime/javafx/playground.jar").resolve())
+
+    def poll(self):
+        return None if valid_process(self.pid, self.identity) else 1
+
+    def check(self):
+        if self.poll() is not None:
+            raise RuntimeError("The selected fixture exited. Launch a new session.")
+
+    def close(self):
+        pass
+
+
 def clicked_target(point, current=None):
-    """Resolve only a uniquely registered process, never a title or coordinates alone."""
+    """Resolve a unique verified lab process, never a title or coordinates alone."""
     if sys.platform.startswith("linux"):
         from .platforms.x11_windows import window_at
         window = window_at(point)
@@ -169,7 +223,15 @@ def clicked_target(point, current=None):
     if current is not None and current.pid == pid and current.process.poll() is None:
         if not hasattr(current, "id"):  # In-process test harness owns its fixture.
             candidates.append(current)
-    if len(candidates) != 1:
+    if not candidates and sys.platform.startswith("linux"):
+        for kind, titles in (("qt", ("Settings Window · Qt", "Secondary Window · Qt")),
+                             ("javafx", ("Settings Window · JavaFX",))):
+            if window.title in titles:
+                candidates.append(IndependentLab(kind, pid))
+                break
+    if len(candidates) > 1:
+        raise RuntimeError("Multiple sessions match. Close duplicate windows and try again.")
+    if not candidates:
         return None
     session = candidates[0]
     if sys.platform.startswith("linux"):

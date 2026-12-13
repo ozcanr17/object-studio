@@ -28,4 +28,28 @@ class ClickTargetTests(unittest.TestCase):
         self.assertEqual(self.resolve(targets, 12, "Secondary"), (targets[1], "Secondary"))
         self.assertIsNone(self.resolve(targets, 13, "Main"))
         self.assertIsNone(self.resolve(targets, 11, "Other"))
-        self.assertIsNone(self.resolve(targets + targets, 11, "Main"))
+        with self.assertRaisesRegex(RuntimeError, "Multiple sessions"):
+            self.resolve(targets + targets, 11, "Main")
+
+    def test_different_account_rejected_before_command_lookup(self):
+        with patch.object(registry.sys, "platform", "linux"), patch.object(
+                registry.os, "geteuid", return_value=0, create=True), patch.object(
+                registry.Path, "stat", return_value=SimpleNamespace(st_uid=1000)), patch.object(
+                registry.IndependentLab, "matches") as matches:
+            with self.assertRaisesRegex(RuntimeError, "Different account"):
+                registry.IndependentLab("qt", 101)
+            matches.assert_not_called()
+
+    def test_direct_actions_follow_interfaces_and_visibility(self):
+        from object_studio.platforms import atspi
+        props = {"enabled": {"value": True}, "visible": {"value": True}, "read_only": {"value": False}}
+        native = {"interfaces": {"value": ["Text"]}}
+        row = dict(role="textbox", source=atspi.SOURCE, availability="observed", properties=props,
+                   observation={"provider_properties": native})
+        self.assertEqual(atspi.lab_actions(row, ("read", "text")), ("read",))
+        native["interfaces"]["value"].append("EditableText")
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read", "text", "clear"))
+        props["read_only"]["value"] = True
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read",))
+        row["availability"] = "hidden"
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ())

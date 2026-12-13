@@ -193,6 +193,76 @@ def snapshot(session, title, cancelled):
     return rows, SOURCE
 
 
+def lab_actions(record, defaults):
+    """Only expose actions with a measured interface on the visible lab control."""
+    if record.get("ambiguous") or record["source"] != SOURCE or record["availability"] != "observed":
+        return ()
+    actions = ("read",) if "read" in defaults else ()
+    props = record["properties"]
+    if not props.get("enabled", {}).get("value") or not props.get("visible", {}).get("value"):
+        return actions
+    native = record.get("observation", {}).get("provider_properties", {})
+    interfaces = native.get("interfaces", {}).get("value", [])
+    role = record["role"]
+    if role == "textbox" and "EditableText" in interfaces and props.get("read_only", {}).get("value") is False:
+        actions += ("text", "clear")
+    if "Action" in interfaces and role in ("checkbox", "button", "radio", "toggle"):
+        actions += ("click",)
+        if role in ("checkbox", "toggle") and props.get("selected", {}).get("status") == "supported":
+            actions += ("check", "uncheck")
+    return actions
+
+
+def lab_action(session, title, record, action, value, cancelled):
+    from ..fixture_registry import IndependentLab
+    if not isinstance(session, IndependentLab) or action not in lab_actions(record, ()):
+        raise RuntimeError("This action is not exposed by the application.")
+    session.check()
+    observation = record["observation"]
+    address = observation["address"]
+    node = fixture_windows(session).get(title)
+    try:
+        for index in address["tree_path"]:
+            node = node[index]
+        if (not address.get("object_path") or node.path != address["object_path"]
+                or node.get_process_id() != session.pid or node.name != observation["label"]):
+            raise RuntimeError("The control changed. Select it again.")
+    except (IndexError, AttributeError, TypeError):
+        raise RuntimeError("The control changed. Select it again.")
+    states = node.getState()
+    spi = api()
+    if cancelled.is_set() or not states.contains(spi.STATE_SHOWING) or not states.contains(spi.STATE_ENABLED):
+        raise RuntimeError("The control changed. Select it again.")
+    if action in ("text", "clear"):
+        if not states.contains(spi.STATE_EDITABLE):
+            raise RuntimeError("This field is read-only.")
+        expected = value if action == "text" else ""
+        accepted = node.queryEditableText().setTextContents(expected)
+        def matched():
+            return node.queryText().getText(0, -1) == expected
+    else:
+        if action in ("check", "uncheck") and states.contains(spi.STATE_CHECKED) == (action == "check"):
+            return
+        actions = node.queryAction()
+        choices = [i for i in range(actions.nActions) if actions.getName(i).lower() in ("click", "press", "toggle")]
+        if not choices and actions.nActions == 1:
+            choices = [0]
+        if len(choices) != 1:
+            raise RuntimeError("This action is not exposed by the application.")
+        accepted = actions.doAction(choices[0])
+        def matched():
+            return node.getState().contains(spi.STATE_CHECKED) == (action == "check")
+    if not accepted:
+        raise RuntimeError("The application rejected the action.")
+    if action != "click":
+        for _ in range(20):
+            if cancelled.wait(0.05):
+                raise InterruptedError("Capture canceled.")
+            if matched():
+                return
+        raise RuntimeError("The change could not be confirmed by reading it back.")
+
+
 class X11:
     def __init__(self):
         library = find_library("X11")

@@ -208,6 +208,9 @@ def available_actions(session, record, with_tab_navigation=False):
     if (not session or not record or record["fixture"] != session.kind
             or session.process.poll() is not None):
         return ()
+    if getattr(session, "independent", False):
+        from .platforms.atspi import lab_actions
+        return lab_actions(record, record_actions(record))
     if not session.action_path:
         return tuple(action for action in record_actions(record) if action == "read")
     return record_actions(record, with_tab_navigation)
@@ -315,7 +318,7 @@ def snapshot_observation(snapshot, record, field, expected):
     locator = record["locator"]
     candidates = [row for row, _, _ in snapshot[0] if row["locator"] == locator]
     if len(candidates) > 1:
-        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
     if (field == "selected" and record["role"] == "tabitem" and record["window"] == "Settings Window"
             and record["tab"] in NESTED_FIXTURE_TABS):
         parent_path = record["tab"].rsplit(" › ", 1)[0]
@@ -392,7 +395,7 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
         if require_confirmed:
             candidate = next((row for row, _, _ in snapshot[0] if row["locator"] == record["locator"]), None)
             if candidate is None:
-                raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+                raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
             state = candidate["properties"].get("apply_confirmation", {})
             confirmed = state.get("status") == "supported" and state.get("value") == "confirmed"
         if evidence.get("status") == "supported":
@@ -412,18 +415,20 @@ def wait_for_property(session, title, record, field, expected, timeout, cancelle
 def perform_action(session, record, action, value, cancelled, snapshot=None):
     title = record["window"] + " · " + SUFFIX[session.kind]
     if title not in session.titles:
-        raise ValueError("İşlem için geçerli bir örnek pencere seçin.")
+        raise ValueError("İşlem için geçerli bir pencere seçin.")
     before, fresh = acquire_component(session, title, record, cancelled, snapshot)
     if action not in available_actions(session, fresh):
         if fresh["properties"].get("enabled", {}).get("value") is False and action != "read":
-            raise RuntimeError("Nesne örnek uygulamada devre dışı.")
+            raise RuntimeError("Nesne uygulamada devre dışı.")
         if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
-            raise RuntimeError("Nesne örnek uygulamada salt okunur.")
-        raise RuntimeError("Örnek uygulama bu nesnede seçilen işlemi şu anda desteklemiyor.")
+            raise RuntimeError("Nesne uygulamada salt okunur.")
+        raise RuntimeError("Uygulama bu nesnede seçilen işlemi şu anda desteklemiyor.")
     if action in ("select", "expand", "collapse") and fresh["properties"]["options"]["value"].count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
         return before
+    if getattr(session, "independent", False):
+        return adapter().lab_action(session, title, fresh, action, value, cancelled)
     if action == "open_tab":
         open_fixture_tab(session, record["window"], record["tab"], cancelled)
         return None
@@ -449,12 +454,12 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
 def acquire_component(session, title, record, cancelled, snapshot=None, *, activate_tab=False):
     """Refresh the exact selector, opening its known fixture tab when needed."""
     if record["fixture"] != session.kind or record.get("ambiguous"):
-        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
     if snapshot is None:
         snapshot = scan(session, title, cancelled)
     matches = [row for row, _, _ in snapshot[0] if key(row) == key(record)]
     if len(matches) > 1:
-        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
     needs_tab = activate_tab or not matches or (
         record.get("role", record["locator"].get("role")) != "tabitem" and
         matches[0]["properties"].get("visible", {}).get("value") is not True)
@@ -470,7 +475,7 @@ def acquire_component(session, title, record, cancelled, snapshot=None, *, activ
             if cancelled.wait(0.05):
                 raise InterruptedError("Capture canceled.")
     if len(matches) != 1:
-        raise RuntimeError("Nesne seçicisi bu örnekte tekil olarak doğrulanamadı.")
+        raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
     return snapshot, matches[0]
 
 
@@ -489,13 +494,13 @@ def highlight_snapshot(session, title, record, cancelled):
 
 def open_fixture_tab(session, window, path, cancelled):
     if session.kind not in ("qt", "swing", "javafx") or not session.action_path:
-        raise ValueError("Bu örnekte sekme açma desteklenmiyor.")
+        raise ValueError("Bu hedefte sekme açma desteklenmiyor.")
     title = window + " · " + SUFFIX[session.kind]
     if title != session.titles[0] or not isinstance(path, str):
-        raise ValueError("Geçerli bir örnek sekmesi seçin.")
+        raise ValueError("Geçerli bir sekme seçin.")
     parts = path.split(" › ")
     if parts[0] not in FIXTURE_TABS[session.kind] or (len(parts) > 1 and path not in NESTED_FIXTURE_TABS):
-        raise ValueError("Örnek uygulamada bu sekme yolu tanımlı değil.")
+        raise ValueError("Uygulamada bu sekme yolu tanımlı değil.")
     send_fixture_action(session, title, "", path, "tabitem", "navigate", "", cancelled)
 
 
@@ -505,7 +510,7 @@ def send_fixture_action(session, title, panel, label, role, action, value, cance
     session.check()
     request = session.action_path
     if request.exists():
-        raise RuntimeError("Örnek uygulama önceki işlemi henüz almadı.")
+        raise RuntimeError("Uygulama önceki işlemi henüz almadı.")
     token = uuid.uuid4().hex
     reply = request.with_name(token + ".reply")
     temporary = request.with_name(token + ".tmp")
@@ -521,7 +526,7 @@ def send_fixture_action(session, title, panel, label, role, action, value, cance
             status = reply.read_text(encoding="utf-8").strip()
             reply.unlink()
             if status != "ok":
-                raise RuntimeError("Örnek uygulama işlemi reddetti. Nesneyi ve değeri kontrol edin.")
+                raise RuntimeError("Uygulama işlemi reddetti. Nesneyi ve değeri kontrol edin.")
             return
         time.sleep(0.025)
     raise RuntimeError("İşlemin sonucu doğrulanamadı. Yeniden denemeden önce pencereyi tarayın.")
@@ -1118,6 +1123,8 @@ def scan(session, title, cancelled):
                 if len(candidates) == 1:
                     candidates[0]["fixture_tooltip"] = hints[identity]
     results, coverage = normalize(rows, session.kind, title, source)
+    if not results and getattr(session, "independent", False):
+        raise RuntimeError("Only the window is accessible. The application must expose its controls.")
     if not results and not sys.platform.startswith("linux"):
         raise RuntimeError("The accessibility backend returned no fixture components.")
     if session.kind == "qt" and title == session.titles[0] and isinstance(models, dict):
@@ -1183,7 +1190,10 @@ def session_windows(session, cancelled=None):
     if getattr(session, "uses_fixture_model", False):
         session.check()
         return {title: title for title in session.titles}
-    return adapter().windows(session)
+    windows = adapter().windows(session)
+    if getattr(session, "independent", False) and not any(windows.values()):
+        raise RuntimeError("AT-SPI cannot see the window. Use the same desktop and accessibility session.")
+    return windows
 
 
 def focus_fixture(session, title, cancelled):

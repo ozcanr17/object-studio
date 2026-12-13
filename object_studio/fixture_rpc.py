@@ -77,6 +77,8 @@ def execute(session, request):
     if operation == "scan":
         return [row for title, handle in capture.session_windows(session).items() if handle
                 for row, _, _ in capture.scan(session, title, cancelled)[0]]
+    if getattr(session, "independent", False) and operation in ("tab", "close_window", "move_window"):
+        raise ValueError("This operation requires a managed session.")
     if operation == "tab":
         capture.open_fixture_tab(session, "Settings Window", request.get("path"), cancelled)
         return None
@@ -162,11 +164,16 @@ def send(response):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("qt", "swing", "javafx"):
+    existing = len(sys.argv) == 4 and sys.argv[2] == "--lab-pid"
+    if (not existing and len(sys.argv) != 2) or sys.argv[1] not in ("qt", "swing", "javafx"):
         return 2
     session = None
     try:
-        session = capture.FixtureSession(sys.argv[1], quiet=True)
+        if existing:
+            from .fixture_registry import IndependentLab
+            session = IndependentLab(sys.argv[1], int(sys.argv[3]))
+        else:
+            session = capture.FixtureSession(sys.argv[1], quiet=True)
         deadline = time.monotonic() + 12
         while not capture.session_windows(session).get(session.titles[0]):
             if time.monotonic() >= deadline:

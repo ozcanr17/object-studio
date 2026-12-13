@@ -22,8 +22,14 @@ for jar in "$ide" "$opencv"; do
 done
 home="${XDG_CACHE_HOME:-$HOME/.cache}/object-studio/sikulix-2.0.5"
 mkdir -p -- "$home/.Sikulix/SikulixStore"
+bundle=collections_demo
+case "${1:-}" in
+    --independent) bundle=independent_lab ;;
+    "") ;;
+    *) echo 'Usage: bash tools/sikulix.sh [--independent]' >&2; exit 2 ;;
+esac
 exec "$java" --add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
     --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED \
     -Duser.home="$home" -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 \
     -Dpython.cachedir.skip=true -Dsikuli.IDE_should_run -cp "$ide:$opencv" \
-    org.sikuli.ide.SikulixIDE -r "$PWD/examples/collections_demo.sikuli"
+    org.sikuli.ide.SikulixIDE -r "$PWD/examples/$bundle.sikuli"

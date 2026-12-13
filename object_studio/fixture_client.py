@@ -12,7 +12,8 @@ except NameError:
 
 
 class Fixture(object):
-    def __init__(self, checkout, kind, python_executable=None):
+    def __init__(self, checkout, kind, python_executable=None, existing_pid=None):
+        self.existing_pid = existing_pid
         if kind not in ("qt", "swing", "javafx"):
             raise ValueError("Choose a bundled Qt, Swing or JavaFX fixture.")
         self.checkout = os.path.abspath(checkout)
@@ -42,6 +43,8 @@ class Fixture(object):
         command = (["bash", os.path.join(cwd, "start.sh"), "--fixture-rpc", self.kind]
                    if self.use_linux_launcher
                    else [self.python_executable, "-u", "-m", "object_studio.fixture_rpc", self.kind])
+        if self.existing_pid is not None:
+            command.extend(["--lab-pid", str(self.existing_pid)])
         self.process = subprocess.Popen(command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         env=os.environ.copy() if self.use_linux_launcher else self.environment)
         try:

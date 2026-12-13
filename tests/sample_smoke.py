@@ -592,7 +592,7 @@ def main():
         assert studio.header_title.hasFocus() and not studio.open_button.hasFocus()
         assert not studio.windowIcon().pixmap(24, 24).isNull()
         helper = studio.help_page.findChild(W.QTextBrowser)
-        assert helper and "qt_settings_window_advanced_tab_profiles" in helper.toPlainText()
+        assert helper and "settings_window_advanced_tab_profiles" in helper.toPlainText()
         try:
             if sys.platform.startswith("linux"):
                 check_unregistered_target(studio)
@@ -613,7 +613,7 @@ def check_unregistered_target(studio):
     studio.pick_button.click()
     studio.finish_pick((studio.x() + 30, studio.y() + 30))
     assert studio.session is None and studio.live_button.isEnabled()
-    assert "open-javafx" in studio.statusBar().currentMessage()
+    assert "desteklenmiyor" in studio.statusBar().currentMessage()
     print("PASS cancel and unsupported window without disabling capture", flush=True)
 
 

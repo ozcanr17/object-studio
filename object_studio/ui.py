@@ -561,7 +561,7 @@ class ScanJob(C.QRunnable):
                 else:
                     snapshots.append((title, snapshot))
             if not snapshots:
-                raise RuntimeError(tr_text("Açık bir örnek pencere bulunamadı."))
+                raise RuntimeError(tr_text("Açık bir pencere bulunamadı."))
             self.signals.done.emit(self, snapshots)
         except Exception as error:
             self.signals.failed.emit(self, str(error))
@@ -651,7 +651,7 @@ class Studio(W.QMainWindow):
         self.target_timer.start()
         self.rebuild()
         W.QApplication.instance().installEventFilter(self)
-        self.notify(tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından örnek pencereye tıklayın."))
+        self.notify(tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından pencereye tıklayın."))
 
     def build_workspace(self):
         shell = W.QWidget(objectName="shell")
@@ -803,11 +803,11 @@ class Studio(W.QMainWindow):
         capture_bar.setContentsMargins(0, 0, 0, 0)
         capture_bar.setSpacing(8)
         self.live_button = button(tr_text("Canlı Tarama"), self.toggle_live,
-                                  tr_text("Canlı taramayı başlatmak için örnek pencereye tıklayın. Ctrl+2"), True)
+                                  tr_text("Canlı taramayı başlatmak için pencereye tıklayın. Ctrl+2"), True)
         capture_bar.addWidget(self.live_button)
 
         self.pick_button = button(tr_text("Tıklayarak Seç"), self.arm_pick,
-                                  tr_text("Açık örnekte tıkladığınız nesneyi kataloğa ekleyin veya seçin. Ctrl+1"))
+                                  tr_text("Açık hedefte tıkladığınız nesneyi kataloğa ekleyin veya seçin. Ctrl+1"))
         capture_bar.addWidget(self.pick_button)
         capture_bar.addSpacing(6)
         self.target_name = label("", "muted")
@@ -834,8 +834,8 @@ class Studio(W.QMainWindow):
         self.role.setToolTip(tr_text("Yalnızca seçtiğiniz türdeki nesneleri gösterin."))
         self.role.currentIndexChanged.connect(self.rebuild)
         self.flat_view = False
-        self.repository_button = W.QCheckBox(tr_text("Tüm örnekleri göster"))
-        self.repository_button.setToolTip(tr_text("Katalogdaki tüm örnek uygulamaların nesnelerini listeleyin."))
+        self.repository_button = W.QCheckBox(tr_text("Tüm hedefleri göster"))
+        self.repository_button.setToolTip(tr_text("Katalogdaki tüm uygulamaların nesnelerini listeleyin."))
         self.repository_button.toggled.connect(self.rebuild)
         browse.addWidget(self.search)
         type_row = W.QHBoxLayout()
@@ -886,7 +886,7 @@ class Studio(W.QMainWindow):
             self.table.setColumnWidth(column, width)
         headers.setSectionResizeMode(ALIAS_COLUMN, W.QHeaderView.Stretch)
         for column, hint in enumerate([
-            tr_text("Örnek uygulamanın bildirdiği özgün etiket"), tr_text("Nesnenin türü"), tr_text("Nesnenin bulunduğu pencere"),
+            tr_text("Uygulamanın bildirdiği özgün etiket"), tr_text("Nesnenin türü"), tr_text("Nesnenin bulunduğu pencere"),
             tr_text("Pencerenin içindeki sekme"), tr_text("Sekme içindeki grup"), tr_text(ALIAS_HINT), tr_text("Son gözlemdeki erişilebilirlik durumu"),
         ]):
             self.table.horizontalHeaderItem(column).setToolTip(hint)
@@ -965,7 +965,7 @@ class Studio(W.QMainWindow):
         for action, title in ACTION_TITLES.items():
             tool = W.QToolButton(self.action_header, objectName="inspectorAction")
             tool.setText(tr_text(title))
-            tool.setToolTip(tr_text(title) + tr_text(" · seçili örnek nesneyi"))
+            tool.setToolTip(tr_text(title) + tr_text(" · seçili nesneyi"))
             tool.setToolButtonStyle(C.Qt.ToolButtonTextBesideIcon)
             tool.setIconSize(C.QSize(16, 16))
             tool.clicked.connect(lambda checked, name=action: self.choose_action(name))
@@ -1019,10 +1019,10 @@ class Studio(W.QMainWindow):
         self.action_choice.setMaxVisibleItems(10)
         self.action_choice.view().setVerticalScrollBarPolicy(C.Qt.ScrollBarAsNeeded)
         self.action_choice.view().setVerticalScrollMode(W.QAbstractItemView.ScrollPerItem)
-        self.action_choice.setAccessibleName(tr_text("Örnek uygulamada seçilecek seçenek"))
+        self.action_choice.setAccessibleName(tr_text("Uygulamada seçilecek seçenek"))
         self.action_choice.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Fixed)
         action_row.addWidget(self.action_choice, 1)
-        self.action_button = button(tr_text("Uygula"), self.run_component_action, tr_text("Seçili örnek nesnesinde işlemi uygula."), True)
+        self.action_button = button(tr_text("Uygula"), self.run_component_action, tr_text("Seçili nesnede işlemi uygula."), True)
         action_row.addWidget(self.action_button)
         layout.addWidget(self.action_panel)
         self.action_panel.hide()
@@ -1076,13 +1076,13 @@ class Studio(W.QMainWindow):
                                           tr_text("Aramayla eşleşen seçenekleri satır satır kopyala."))
         options_toolbar.addWidget(self.copy_options_button)
         self.apply_option_button = button(tr_text("Seçimi Uygula"), self.apply_list_option,
-                                          tr_text("İşaretlediğiniz seçeneği örnekte seçin. Çift tıklama veya Enter da uygular."))
+                                          tr_text("İşaretlediğiniz seçeneği hedefte seçin. Çift tıklama veya Enter da uygular."))
         options_toolbar.addWidget(self.apply_option_button)
         options_layout.addLayout(options_toolbar)
         self.option_source = label("", "muted")
         options_layout.addWidget(self.option_source)
         self.options = W.QListWidget()
-        self.options.setAccessibleName(tr_text("Örnek uygulamadan okunan seçenekler"))
+        self.options.setAccessibleName(tr_text("Uygulamadan okunan seçenekler"))
         self.options.itemActivated.connect(lambda item: self.apply_list_option())
         self.options.currentItemChanged.connect(self.update_option_button)
         self.options.itemSelectionChanged.connect(self.update_option_button)
@@ -1090,7 +1090,7 @@ class Studio(W.QMainWindow):
         self.inspector.addTab(self.options_page, tr_text("Seçenekler"))
         self.target_tree = W.QTreeWidget()
         self.target_tree.setHeaderHidden(True)
-        self.target_tree.setAccessibleName(tr_text("Örnek uygulamanın ağacı"))
+        self.target_tree.setAccessibleName(tr_text("Uygulamanın ağacı"))
         self.target_tree.setUniformRowHeights(True)
         self.target_tree.setItemsExpandable(False)
         self.target_tree.setExpandsOnDoubleClick(False)
@@ -1222,7 +1222,7 @@ class Studio(W.QMainWindow):
         self.history = W.QTabWidget()
         self.log, self.validation = editor(), editor()
         self.validation.setLineWrapMode(W.QPlainTextEdit.WidgetWidth)
-        self.log.setPlaceholderText(tr_text("Örnek açma, tarama ve kaydetme işlemleri burada görünür."))
+        self.log.setPlaceholderText(tr_text("Hedef seçimi, tarama ve kaydetme işlemleri burada görünür."))
         self.validation.setPlaceholderText(tr_text("Tarama uyarıları ve canlı tarama değişiklikleri burada görünür."))
         self.history.addTab(self.log, tr_text("İşlemler"))
         self.history.addTab(self.validation, tr_text("Uyarılar ve Değişiklikler"))
@@ -1870,7 +1870,7 @@ class Studio(W.QMainWindow):
                     self.rebuild()
                     self.notify(tr_text("Canlı tarama · {} kayıt güncellendi.").format(len(changes)))
                 else:
-                    self.notify(tr_text("Canlı tarama sürüyor. Örnek pencerede gezinmeye devam edin."))
+                    self.notify(tr_text("Canlı tarama sürüyor. Pencerede gezinmeye devam edin."))
             else:
                 self.catalog = catalog
                 self.rebuild()
@@ -1928,8 +1928,8 @@ class Studio(W.QMainWindow):
             self.pick_armed = True
             self.pages.setCurrentWidget(self.components_page)
             self.controls()
-            self.notify(tr_text("Örnek pencereye tıklayın. İptal etmek için Esc’ye basın.") if live else
-                        tr_text("Örnek penceredeki nesneye tıklayın. İptal etmek için Esc’ye basın."))
+            self.notify(tr_text("Pencereye tıklayın. İptal etmek için Esc’ye basın.") if live else
+                        tr_text("Penceredeki nesneye tıklayın. İptal etmek için Esc’ye basın."))
             if sys.platform.startswith("linux"):
                 # Receive even a very brief click, without invoking the control underneath.
                 if W.QApplication.platformName() != "xcb":
@@ -1976,7 +1976,7 @@ class Studio(W.QMainWindow):
             self.disarm_pick()
             if not match:
                 self.set_target(None)
-                self.report(tr_text("Örnek oturumu bulunamadı. Aynı kullanıcı ve klasörden open-javafx veya open-qt ile yeniden açın."))
+                self.report(tr_text("Bu pencere desteklenmiyor. Erişim sunan bir laboratuvar penceresi seçin."))
                 return
             session, title = match
             self.set_target(session)
@@ -2007,7 +2007,7 @@ class Studio(W.QMainWindow):
         self.clear_export()
         self.live_log = []
         self.live_seen.clear()
-        self.notify(tr_text("Canlı tarama başladı. Sekmeleri ve açılan örnek pencereleri gezinebilirsiniz."), True)
+        self.notify(tr_text("Canlı tarama başladı. Sekmeleri ve açılan pencereleri gezinebilirsiniz."), True)
         self.live_timer.start()
         self.live_tick()
 
@@ -2106,11 +2106,11 @@ class Studio(W.QMainWindow):
             if query or role:
                 title, message = tr_text("Eşleşen nesne yok"), tr_text("Aramayı temizleyin veya tür filtresini değiştirin.")
             elif self.session:
-                title, message = tr_text("Bu örnek henüz taranmadı"), tr_text("Canlı Tarama’yı başlatın veya tıklayarak bir nesne ekleyin.")
+                title, message = tr_text("Bu hedef henüz taranmadı"), tr_text("Canlı Tarama’yı başlatın veya tıklayarak bir nesne ekleyin.")
             elif self.catalog.records:
-                title, message = tr_text("Bu örnek için kayıt yok"), tr_text("Tüm örnekleri göster seçeneğiyle katalogdaki diğer nesnelere bakın.")
+                title, message = tr_text("Bu hedef için kayıt yok"), tr_text("Tüm hedefleri göster seçeneğiyle katalogdaki diğer nesnelere bakın.")
             else:
-                title, message = tr_text("Nesne listesi boş"), tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından örnek pencereye tıklayın.")
+                title, message = tr_text("Nesne listesi boş"), tr_text("Canlı Tarama veya Tıklayarak Seç ile başlayın, ardından pencereye tıklayın.")
             self.empty_title.setText(title)
             self.empty_message.setText(message)
         for control in (self.collapse_button, self.expand_button):
@@ -2572,7 +2572,7 @@ class Studio(W.QMainWindow):
                     font = item.font()
                     font.setBold(True)
                     item.setFont(font)
-                    status = tr_text("Örnek uygulamada seçili.")
+                    status = tr_text("Uygulamada seçili.")
                     selected_item = item
                 else:
                     status = (tr_text("Son taramada görünüyordu.") if title in visible
@@ -3100,12 +3100,12 @@ class Studio(W.QMainWindow):
         bottom = min(rect[1] + rect[3], window_rect[1] + window_rect[3])
         bounds = tuple(round(value) for value in (left, top, right - left, bottom - top))
         if min(bounds[2:]) <= 0:
-            self.notify(tr_text("Nesne örnek pencerenin görünür alanında bulunamadı."))
+            self.notify(tr_text("Nesne pencerenin görünür alanında bulunamadı."))
             return
         platform = capture.adapter()
         try:
             if not platform.show_window(self.session, title) and platform.pick_scope(self.session)[0] != title:
-                self.notify(tr_text("Örnek pencere öne getirilemedi."))
+                self.notify(tr_text("Pencere öne getirilemedi."))
                 return
             self.highlight.timer.setInterval(self.highlight_ms)
             self.highlight.show_bounds(bounds, platform)

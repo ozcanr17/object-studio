@@ -4,7 +4,7 @@ from html import escape
 import re
 import unicodedata
 
-from .catalog import observed, option_names, property_value, suggestion
+from .catalog import option_names, property_value, suggestion
 from .i18n import language, translate
 
 
@@ -53,19 +53,19 @@ REVIEW = {
 SOURCES = {
     "AWT render buffer": "Piksel · AWT çizim tamponu",
     "AWT AccessibleComponent": "Erişilebilirlik · AWT",
-    "AWT Choice": "Örnek modeli · AWT Choice",
-    "Local fixture model": "Örnek uygulamanın yerel veri modeli",
-    "Fixture launch settings": "Örnek uygulamanın başlatma bilgileri",
-    "Local fixture window API": "Örnek pencerenin yerel API’si",
+    "AWT Choice": "Uygulama modeli · AWT Choice",
+    "Local fixture model": "Uygulamanın yerel veri modeli",
+    "Fixture launch settings": "Uygulamanın başlatma bilgileri",
+    "Local fixture window API": "Pencerenin yerel API’si",
     "Accessible label": "Erişilebilir etiket",
-    "JavaFX fixture model": "Sentetik · JavaFX örnek modeli",
-    "JavaFX scene graph": "Sentetik · JavaFX sahne ağacı",
+    "JavaFX fixture model": "Sentetik · Uygulama modeli",
+    "JavaFX scene graph": "Sentetik · Sahne ağacı",
     "real · Windows UI Automation": "Canlı · Windows UI Automation",
     "real · Windows Java Access Bridge": "Canlı · Windows Java Access Bridge",
     "real · Linux AT-SPI": "Canlı · Linux AT-SPI",
     "No accessible color value": "Erişilebilirlik kaynağı renk değeri sunmadı.",
     "Approximate sRGB color family": "Yaklaşık sRGB renk ailesi",
-    "Rendered fixture canvas": "Örnek çizim yüzeyinden okundu",
+    "Rendered fixture canvas": "Çizim yüzeyinden okundu",
     "Painted shapes have no accessible nodes": "Çizilen şekiller ayrı nesne olarak okunamıyor.",
     "Accumulated accessibility observations": "Tarama sırasında gözlemlenen seçenekler",
     "Indeterminate toggle": "Anahtarın durumu belirsiz",
@@ -73,7 +73,7 @@ SOURCES = {
 FIELDS = {
     "window_title": "Kaynak pencere başlığı", "window_x": "Sol konum (X)", "window_y": "Üst konum (Y)",
     "window_width": "Pencere genişliği", "window_height": "Pencere yüksekliği",
-    "pid": "Örnek işlem kimliği (PID)", "window_pid": "Pencere işlem kimliği", "window_id": "Yerel pencere kimliği",
+    "pid": "İşlem kimliği (PID)", "window_pid": "Pencere işlem kimliği", "window_id": "Yerel pencere kimliği",
     "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
     "accessible_children": "Doğrudan erişilebilir alt nesne sayısı",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
@@ -93,25 +93,42 @@ FIELDS = {
     "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
-    "This host has no fixture accessibility adapter.": "Bu sistemde örnek uygulamaları tarama desteği bulunamadı.",
-    "Unavailable fixture for this host.": "Bu örnek uygulama bu sistemde kullanılamıyor.",
+    "Different account. Start Inspector in the window owner's desktop session.":
+        "Pencere başka kullanıcıya ait. Inspector’ı o kullanıcının masaüstünde açın.",
+    "Unverified application. Select a supported lab window.":
+        "Uygulama doğrulanamadı. Desteklenen bir laboratuvar penceresi seçin.",
+    "Cannot verify this process. Check that the window is still open.":
+        "İşlem doğrulanamadı. Pencerenin hâlâ açık olduğunu kontrol edin.",
+    "Multiple sessions match. Close duplicate windows and try again.":
+        "Birden çok oturum eşleşti. Yinelenen pencereleri kapatıp tekrar deneyin.",
+    "AT-SPI cannot see the window. Use the same desktop and accessibility session.":
+        "AT-SPI pencereyi göremiyor. Aynı masaüstü ve erişilebilirlik oturumunu kullanın.",
+    "Only the window is accessible. The application must expose its controls.":
+        "Yalnız pencere okunabildi. Uygulamanın erişilebilirlik desteğini kontrol edin.",
+    "The control changed. Select it again.": "Nesne değişti. Yeniden seçin.",
+    "This field is read-only.": "Bu alan salt okunur.",
+    "The application rejected the action.": "Uygulama işlemi reddetti.",
+    "The change could not be confirmed by reading it back.": "Değişiklik tekrar okunarak doğrulanamadı.",
+    "This action is not exposed by the application.": "Uygulama bu işlem için erişim sunmuyor.",
+    "This host has no fixture accessibility adapter.": "Bu sistemde uygulamaları tarama desteği bulunamadı.",
+    "Unavailable fixture for this host.": "Bu uygulama bu sistemde kullanılamıyor.",
     "Build the Swing fixture with playground/java/build first.":
-        "Swing örneğini önce playground/java/build komut dosyasıyla hazırlayın.",
-    "Java 11 is required for the Swing fixture.": "Swing örneğini açmak için Java 11 gerekiyor.",
-    "Java 11 is required to launch the Java samples.": "Java örneklerini açmak için Java 11 gerekiyor.",
+        "Swing uygulamasını önce playground/java/build komut dosyasıyla hazırlayın.",
+    "Java 11 is required for the Swing fixture.": "Swing uygulamasını açmak için Java 11 gerekiyor.",
+    "Java 11 is required to launch the Java samples.": "Java uygulamalarını açmak için Java 11 gerekiyor.",
     "JAVA_HOME does not point to a Java runtime.": "JAVA_HOME geçerli bir Java çalışma ortamını göstermiyor.",
     "Set OBJECT_STUDIO_JAVAFX_LIB to the JavaFX SDK lib directory.":
         "OBJECT_STUDIO_JAVAFX_LIB değişkenini JavaFX SDK içindeki lib klasörüne ayarlayın.",
-    "The JavaFX sample requires a JDK with javac.": "JavaFX örneği için javac içeren bir JDK gerekiyor.",
+    "The JavaFX sample requires a JDK with javac.": "JavaFX uygulaması için javac içeren bir JDK gerekiyor.",
     "JavaFX runtime is missing. Open the platform archive or set OBJECT_STUDIO_RUNTIME_DIR.":
         "JavaFX çalışma ortamı eksik. Platform arşivini açın veya OBJECT_STUDIO_RUNTIME_DIR değişkenini ayarlayın.",
-    "The selected fixture exited. Launch a new session.": "Örnek uygulama kapandı. Örneği yeniden açın.",
+    "The selected fixture exited. Launch a new session.": "Uygulama kapandı. Uygulamayı yeniden açın.",
     "The accessibility backend returned no fixture components.": "Erişilebilir nesne bulunamadı.",
     "No accessible fixture element is present at this point.": "Tıklanan konumda erişilebilir nesne yok.",
     "Multiple accessible elements overlap this point. Scan the window to inspect them.":
         "Bu konumda birden fazla nesne var. Nesneleri ayırt etmek için pencereyi tarayın.",
-    "The backend did not expose a fixture accessibility tree.": "Örnek pencerenin nesneleri okunamadı.",
-    "The JavaFX fixture did not publish its model.": "JavaFX örneği veri modelini zamanında yayınlamadı.",
+    "The backend did not expose a fixture accessibility tree.": "Pencerenin nesneleri okunamadı.",
+    "The JavaFX fixture did not publish its model.": "Veri modeli zamanında yayımlanmadı. Pencereyi yeniden açın.",
     "Fixture window is closed, unavailable or ambiguous.": "Seçilen pencere kapalı, erişilemiyor veya ayırt edilemiyor.",
     "Accessibility scan timed out.": "Tarama zaman aşımına uğradı. Yeniden deneyin.",
     "Accessibility scan failed.": "Pencere taranamadı.",
@@ -121,21 +138,21 @@ ERRORS = {
     "An AT-SPI node disappeared during scan. Scan again.": "Tarama sırasında bir nesne kayboldu. Yeniden tarayın.",
     "An AT-SPI child became unavailable.": "AT-SPI bir alt nesneyi okuyamadı.",
     "X11 pointer is unavailable.": "X11 işaretçisinin konumu okunamadı.",
-    "The fixture process no longer owns this window.": "Pencere artık örnek uygulamaya ait değil.",
-    "Fixture PID did not match the window.": "Pencere örnek uygulamanın işlemiyle eşleşmedi.",
+    "The fixture process no longer owns this window.": "Pencere artık uygulamaya ait değil.",
+    "Fixture PID did not match the window.": "Pencere uygulamanın işlemiyle eşleşmedi.",
     "BLOCKED · the 64-bit Java Access Bridge DLL is unavailable in the fixture JDK.":
-        "Örnek uygulamanın JDK’sında 64 bit Java Access Bridge DLL dosyası bulunamadı.",
+        "Uygulamanın JDK’sında 64 bit Java Access Bridge DLL dosyası bulunamadı.",
     "BLOCKED · Windows Java Access Bridge did not register the harness Swing window.":
-        "Java Access Bridge, Swing örneğinin penceresini kaydetmedi.",
+        "Java Access Bridge, Swing uygulamasının penceresini kaydetmedi.",
     "BLOCKED · PyAT-SPI is unavailable for the active Python interpreter.":
         "Kullanılan Python ortamında PyAT-SPI bulunamadı. bash setup-linux.sh --check ile denetleyin.",
     "BLOCKED · the AT-SPI desktop registry is unavailable.": "AT-SPI masaüstü kaydına erişilemiyor.",
-    "BLOCKED · AT-SPI did not expose a unique harness fixture window.": "AT-SPI, örnek pencereyi tekil olarak bulamadı.",
+    "BLOCKED · AT-SPI did not expose a unique harness fixture window.": "AT-SPI, pencereyi tekil olarak bulamadı.",
     "BLOCKED · fixture picking requires an X11 display.": "Tıklayarak seçim yapmak için X11 oturumu gerekiyor.",
     "BLOCKED · the X11 display could not be opened.": "X11 ekranına erişilemedi.",
     "Unsupported Object Studio catalog format.": "Bu dosya desteklenen bir Object Studio kataloğu değil.",
     "Catalog components must be a list.": "Katalogdaki nesneler bir liste olmalıdır.",
-    "Invalid fixture component in catalog.": "Katalogda geçersiz bir örnek nesne var.",
+    "Invalid fixture component in catalog.": "Katalogda geçersiz bir nesne var.",
     "Select at least one fixture component.": "En az bir nesne seçin.",
     "The existing Python file needs one intact Object Studio generated section.":
         "Mevcut Python dosyasında Object Studio’nun oluşturduğu bölüm veya bölüm işaretleri eksik.",
@@ -153,10 +170,10 @@ ALIAS_ERRORS = {
 
 EXPORT_FIELD_NAMES = {
     "alias": "Python adı", "label": "Etiket", "display_label": "Katalog etiketi",
-    "fixture": "Örnek uygulama", "description": "Katalog açıklaması", "window": "Pencere",
+    "fixture": "Uygulama", "description": "Katalog açıklaması", "window": "Pencere",
     "tab": "Sekme", "panel": "Grup", "role": "Tür", "source": "Kaynak", "observed_at": "Gözlem zamanı",
     "ambiguous": "Eşleşme belirsizliği", "identity_candidates": "Kimlik adayları",
-    "accessible_name": "Erişilebilir ad", "ancestor_names": "Üst öğelerin adları", "fixture_key": "Örnek anahtarı",
+    "accessible_name": "Erişilebilir ad", "ancestor_names": "Üst öğelerin adları", "fixture_key": "Uygulama anahtarı",
     "bounds": "Ekran sınırları", "provider_bounds": "Sağlayıcı sınırları", "runtime_id": "Oturum kimliği",
     "tree_path": "Ağaç yolu", "ancestors": "Üst nesneler", "child_count": "Alt öğe sayısı", "focused": "Odak",
     "options": "Seçenekler", "cells": "Tablo hücreleri", "headers": "Sütun başlıkları",
@@ -169,7 +186,7 @@ EXPORT_FIELD_TIPS = {
                      "Text displayed by the control, which may change with its state."),
     "validation_state": ("Geçersiz, geçerli taslak veya uygulanmış girdi durumu.",
                          "Invalid, valid draft or applied input state."),
-    "window_title": ("Örnek pencerenin özgün başlığı. Katalogda görünen ad ayrı saklanır.",
+    "window_title": ("Pencerenin özgün başlığı. Katalogda görünen ad ayrı saklanır.",
                      "Original fixture window title. The catalog display name is stored separately."),
     "window_x": ("Son gözlenen pencerenin sol ekran konumu.", "Last observed left screen coordinate."),
     "window_y": ("Son gözlenen pencerenin üst ekran konumu.", "Last observed top screen coordinate."),
@@ -177,15 +194,15 @@ EXPORT_FIELD_TIPS = {
     "window_height": ("Son gözlenen pencere yüksekliği.", "Last observed window height."),
     "accessible_children": ("Sağlayıcının doğrudan pencere altında bildirdiği alt nesne sayısı.",
                             "Number of immediate children reported by the window's accessibility provider."),
-    "application_id": ("Kayıtlı sentetik örneğin sabit kimliği.", "Stable identity of the registered sample."),
-    "pid": ("Başlatıcının doğruladığı örnek süreç kimliği. Oturum boyunca geçerlidir.",
-            "Sample process ID verified by the launcher. Valid for the current session."),
+    "application_id": ("Kayıtlı sentetik uygulamanın sabit kimliği.", "Stable identity of the application."),
+    "pid": ("Başlatıcının doğruladığı süreç kimliği. Oturum boyunca geçerlidir.",
+            "Process ID verified for this window. Valid for the current session."),
     "window_pid": ("Pencere sağlayıcısının bildirdiği sahip süreç kimliği. Oturuma göre değişebilir.",
                    "Owner process ID reported by the window provider. May change between sessions."),
     "window_id": ("Pencere sağlayıcısının bildirdiği anlık kimlik. Linux’ta X11 XID, Windows’ta pencere tanıtıcısı olabilir.",
                   "Transient window identifier reported by the provider, such as an X11 XID or Windows window handle."),
-    "app_version": ("Sentetik örneğin bildirdiği uygulama sürümü.", "Application version reported by the fixture."),
-    "root_directory": ("Örneğin başlatıldığı yerel çalışma dizini.",
+    "app_version": ("Sentetik uygulamanın bildirdiği uygulama sürümü.", "Application version reported by the fixture."),
+    "root_directory": ("Uygulamanın başlatıldığı yerel çalışma dizini.",
                        "Local working directory used to launch the fixture."),
     "alias": ("Kodda nesneyi adlandırır. Erişilebilirlik seçicisinden ayrıdır.",
               "Names the object in code. It is separate from the accessibility locator."),
@@ -194,8 +211,8 @@ EXPORT_FIELD_TIPS = {
     "display_label": ("Katalogda gösterilen etiket. Eski kataloglardan gelebilir.",
                       "Display label carried by some older catalogs."),
     "description": ("Katalogda eklenen kullanıcı notu.", "User-authored note in the catalog."),
-    "fixture": ("Nesnenin geldiği örnek ve araç takımı. Aynı ada sahip kayıtları ayırmaya yardım eder.",
-                "Identifies the sample and toolkit. It helps distinguish records with the same name."),
+    "fixture": ("Nesnenin geldiği uygulama ve araç takımı. Aynı ada sahip kayıtları ayırmaya yardım eder.",
+                "Identifies the application and toolkit. It helps distinguish records with the same name."),
     "window": ("Nesnenin ait olduğu pencere. Seçici kapsamını daraltır.",
                "Window that owns the object. It narrows the locator's scope."),
     "tab": ("Nesnenin görüldüğü sekme yolu. İç içe sekmeler sırasıyla gösterilir.",
@@ -215,8 +232,8 @@ EXPORT_FIELD_TIPS = {
                             "Candidate identifiers and match counts at capture time. Use them to assess the locator."),
     "accessible_name": ("Sağlayıcının nesne için verdiği erişilebilir ad. Seçici girdisi olarak kullanılabilir.",
                         "Provider-assigned accessible name. It can be an input to locator matching."),
-    "fixture_key": ("Sentetik örneğin bildirdiği teknik anahtar. Tekil eşleşme kontrolüne yardımcı olur.",
-                    "Technical key published by the sample. It helps verify a unique match."),
+    "fixture_key": ("Sentetik uygulamanın bildirdiği teknik anahtar. Tekil eşleşme kontrolüne yardımcı olur.",
+                    "Technical key published by the application. It helps verify a unique match."),
     "tree_path": ("Anlık erişilebilirlik ağacındaki sıra yolu. Yeni oturumlarda değişebilir.",
                   "Index path in the captured accessibility tree. It can change in a new session."),
     "runtime_id": ("Sağlayıcının çalışma oturumuna ait geçici kimlik. Kalıcı seçici olarak kullanılmaz.",
@@ -250,8 +267,8 @@ EXPORT_FIELD_TIPS = {
                  "Observed state of a selectable element or checkbox."),
     "selection": ("Liste veya açılır listede gözlemlenen seçili seçenekler.",
                   "Observed selected options in a list or combo box."),
-    "control_variant": ("Açılır listenin kaydırılabilir türü, örnek tarafından doğrulanabildiğinde bildirilir.",
-                        "Scrollable combo box variant when verified by the sample."),
+    "control_variant": ("Açılır listenin kaydırılabilir türü, uygulama tarafından doğrulanabildiğinde bildirilir.",
+                        "Scrollable combo box variant when verified by the application."),
     "options": ("Sağlayıcıdan okunan liste seçenekleri. Kapsam bilgisi ayrı alandadır.",
                 "List options read from the provider. Coverage is recorded separately."),
     "visible_options": ("Tarama sırasında görünür listede gözlemlenen seçenekler.",
@@ -270,22 +287,22 @@ EXPORT_FIELD_TIPS = {
     "border": ("Okunabilen kenarlık renk kodu.", "Readable border color code."),
     "foreground_family": ("Ön plan renginin yaklaşık renk ailesi.", "Approximate foreground color family."),
     "background_family": ("Arka plan renginin yaklaşık renk ailesi.", "Approximate background color family."),
-    "rendered_colors": ("Örnek çizim yüzeyinden ölçülen piksel renkleri.",
-                        "Pixel colors sampled from the rendered sample canvas."),
+    "rendered_colors": ("Çizim yüzeyinden ölçülen piksel renkleri.",
+                        "Pixel colors sampled from the rendered canvas."),
     "caption": ("Nesneyle ilişkilendirilen etiket. Alanın ne anlama geldiğini açıklamaya yarar.",
                 "Label associated with the object. It helps explain the field's purpose."),
     "caption_method": ("Etiket ile denetim arasındaki ilişkinin nasıl bulunduğu.",
                        "How the relationship between the label and the control was established."),
-    "caption_tooltip": ("İlişkili etiketin örnek uygulamadan okunan ipucu.",
-                        "Tooltip read from the associated label in the sample application."),
+    "caption_tooltip": ("İlişkili etiketin uygulamadan okunan ipucu.",
+                        "Tooltip read from the associated label in the application."),
     "tooltip": ("Nesnenin ipucu. Girdi biçimi veya izin verilen değerler burada açıklanabilir.",
                 "Control tooltip. It may describe the input format or allowed values."),
     "option_aliases": ("Özgün açılır liste seçeneklerini benzersiz Python adlarıyla eşler.",
                        "Maps original combo-box choices to unique Python names."),
-    "apply_confirmation": ("Düzenlenen değerin örnek tarafından uygulandığına dair gözlem durumu.",
-                           "Observed confirmation that the sample applied an edited value."),
-    "applied_value": ("Örneğin uyguladığını ayrı bir kaynaktan doğruladığı son değer.",
-                      "Last value the sample independently confirmed was applied."),
+    "apply_confirmation": ("Düzenlenen değerin uygulama tarafından uygulandığına dair gözlem durumu.",
+                           "Observed confirmation that the applied an edited value."),
+    "applied_value": ("Uygulamanın uyguladığını ayrı bir kaynaktan doğruladığı son değer.",
+                      "Last value the application independently confirmed was applied."),
     "shapes": ("Çizim alanında ayrı erişilebilir şekillerin bulunup bulunmadığını gösterir.",
               "Indicates whether individual shapes are exposed as accessible elements."),
     "tab_order": ("Gözlemdeki sekme sırası. Liste sunumunu düzenler.", "Observed tab order used to arrange listings."),
@@ -335,7 +352,7 @@ def error_text(message):
     lines = []
     for line in message.splitlines():
         if line in ERRORS:
-            lines.append(line if language() == "en" else ERRORS[line])
+            lines.append(line.replace("fixture", "application").replace("sample", "application") if language() == "en" else ERRORS[line])
             continue
         name, separator, issue = line.rpartition(" · ")
         if separator and issue in ALIAS_ERRORS:
@@ -362,29 +379,17 @@ HELP = """
 bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini saklar.</p>
 
 <h3>1. İlk nesnenizi bulun</h3>
-<p>Qt örneğini proje dizininden başlatın. Windows’ta <code>open-qt.bat</code>, Linux’ta
-<code>bash open-qt.sh</code> komutunu kullanın. Inspector ile örneği aynı kullanıcı, masaüstü ve proje klasöründe açın.
-Üst çubuktan işlemi seçip örnek pencerenin görünen kısmına tıklayın.
-Sağda ana pencere adı görünür. Beklerken Esc ile iptal edebilirsiniz.</p>
-<p><b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
-sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
-eklenir, kaydı zaten varsa doğrudan seçilir. <b>Göster</b> düğmesi açık Qt
-penceresinde ilgili sekmeyi açar ve doğrulanan nesneyi sarı çerçeveyle işaretler.
-Pencerenin tamamını işaretlemek için ağaçta pencerenin adını seçip <b>Göster</b>’e basın.
-Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
-değiştirebilirsiniz.</p>
-
-<h3>2. Bir pencereyi keşfedin</h3>
-<p><b>Canlı Tarama</b>’ya (Ctrl+2), ardından örnek pencereye tıklayın. <b>Lists</b>, <b>Advanced</b> gibi
-sekme ve iç sekmeleri açın. Tarama, örneğin açık ikincil pencerelerini de izler.
-Qt’de <b>General</b> sekmesindeki <b>Open Secondary Window</b> ile bunu deneyin.
-Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İşiniz bitince
-<b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
-<p>JavaFX örneğini Windows’ta <code>open-javafx.bat</code>, Linux’ta <code>bash open-javafx.sh</code>
-ile başlatın. <b>Canlı Tarama</b>’ya, ardından JavaFX penceresinin içine tıklayın.
-Örnek, kayıtlı nesnelerin yanı sıra sahne ağacında bulduğu standart denetimleri de bildirir.
-Örneğin <b>Temperature</b> sekmesindeki <b>Temperature progress</b> değerini <b>Oku</b> ile yenileyebilirsiniz.
-<b>Göster</b> desteklenen kayıtlı nesnelerde ilgili sekmeyi açıp sarı çerçeve çizer.</p>
+<p>İnceleyeceğiniz laboratuvar penceresini görünür bırakın. <b>Tıklayarak Seç</b> (Ctrl+1)
+ile başlayıp bir nesneye tıklayın. Yeni bir nesne kataloğa eklenir, kayıtlı bir nesne
+doğrudan seçilir. Seçimi Esc ile iptal edebilirsiniz.</p>
+<h3>2. Pencereyi tarayın</h3>
+<p><b>Canlı Tarama</b> (Ctrl+2) düğmesine, ardından pencerenin içine tıklayın.
+Üstte ana pencere adı, altta gözlenen nesne sayısı görünür. Sekmeleri ve bağlı pencereleri
+açarak tarama kapsamını genişletin. Durdurmak için Ctrl+2 tuşlarına tekrar basın.</p>
+<p>Tarama başlamazsa pencereyi ve Inspector’ı aynı kullanıcı ve grafik oturumunda açın.
+Linux’ta aynı erişilebilirlik veri yolunu kullanmaları gerekir. Yalnız pencere okunuyorsa
+uygulama iç denetimlerini yayımlamıyor olabilir. Desteklenen nesnelerde <b>Göster</b>
+ilgili nesneyi vurgular. Ayarlar’dan vurgu süresini değiştirebilirsiniz.</p>
 
 <h3>3. Kaydı inceleyin ve adlandırın</h3>
 <p>Aramada etiket, değer, Python adı veya pencere ve sekme adını kullanın. <b>Tüm türler</b>
@@ -394,7 +399,7 @@ gibi teknik adlarla görünür. Tür seçicisinin yanındaki oklarla ağaçtaki 
 daraltın veya genişletin. Sol alttaki <b>Tablo Görünümü</b> ve
 <b>Ağaç Görünümü</b> düğmesiyle düzeni değiştirin. Ayırıcı konumu her görünüm için saklanır. Ctrl ile ayrı
 kayıtlar, Shift ile aralık seçebilirsiniz.</p>
-<p><b>Etiket</b> örnekten okunan addır. <b>Seçici</b> nesneyi tekrar bulmak için pencere,
+<p><b>Etiket</b> uygulamadan okunan addır. <b>Seçici</b> nesneyi tekrar bulmak için pencere,
 sekme, tür ve erişilebilirlik bilgilerini kullanır. <b>Python adı</b> ise katalogda
 seçtiğiniz takma addır. F2 ile ad alanına geçin. Turuncu metin kaydedilmemiş değişikliği
 gösterir. Onay simgesi veya Enter kaydeder, geri alma simgesi veya Esc taslağı bırakır.
@@ -410,12 +415,12 @@ o bilgiyi sunmadığını gösterir.</p>
 <p>Tarama bittikten sonra <b>Name</b> nesnesine dönün. Sağ üstteki <b>Yaz</b> ile
 bir metin girip <b>Metni Uygula</b>’ya basın. <b>Oku</b> ile kutunun güncel değerini
 nesne başlığının altında görün. <b>Apply</b> düğmesini seçip <b>Tıkla</b>’yı kullanın,
-sonra <b>Status</b> alanını okuyun. <b>Applied:</b> ile başlayan sonuç örneğin
-değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değiştirir, örnekteki
+sonra <b>Status</b> alanını okuyun. <b>Applied:</b> ile başlayan sonuç uygulamanın
+değeri uyguladığını doğrular. <b>Metni Uygula</b> kutudaki metni değiştirir, hedefteki
 <b>Apply</b> düğmesi ise ayarı onaylar. Beklediğiniz bir sonucu sınamak için nesneyi
 seçip <b>Kontrol</b>’e basın. Okunacak alanı ve beklenen değeri yazın. Süre varsayılan
 olarak 2 saniyedir. Uygulanan değeri sınamak için <b>Doğrulanan son değer</b> alanını
-seçin. Kontrol sürerken hedef örnekte değişiklik yapabilir veya Inspector’da başka
+seçin. Kontrol sürerken hedefte değişiklik yapabilir veya Inspector’da başka
 bir nesneyi inceleyebilirsiniz. Sonuç, eşleşen değeri veya süre dolduğunda beklenen
 ve son okunan değerleri gösterir. <b>İptal Et</b> ya da yeni bir işlem beklemeyi sonlandırır.</p>
 <p>Girdi alanında <b>Enter</b> değişikliği uygular. <b>Shift+Enter</b> yeni satır ekler.
@@ -432,15 +437,15 @@ parça yazıp eşleşen öğeleri ve sayısını görün. Arama yalnızca bu bö
 filtreler. <b>Seç</b> komutunun açılır menüsünde aynı anda en fazla 10 seçenek görünür.
 Diğerlerine fare tekerleği, kaydırma çubuğu veya yön tuşlarıyla ulaşın. Aramada
 bulduğunuz öğeye çift tıklayın veya <b>Seçimi Uygula</b>’ya basın. <b>Kontrol</b>,
-örnekteki güncel seçenekleri gösterir.</p>
+hedefteki güncel seçenekleri gösterir.</p>
 <p><b>Tablo Verisi</b> sekmesinde sütun başlığına tıklamak Inspector’daki görünümü sıralar.
 <b>Satır</b> ve <b>Sütun</b> alanlarına 1’den başlayan özgün kaynak numaralarını girip
 <b>Git</b>’e basın. Hücre değerini veya tablo verisini CSV ve JSON olarak panoya
 kopyalayabilirsiniz. <b>Kontrol</b> ile karşılaştıracağınız görünür sütunları
 işaretleyin. Değerler aynı satırda eşleşmelidir. İç içe ağaç için <b>Advanced → Defaults</b>
 içindeki <b>Deployment Tree</b> nesnesini seçin. Ayrıntılardaki <b>Ağaç</b> sekmesi tüm
-dalları açık gösterir. Bir düğümü örnekte seçmek için çift tıklayın veya <b>Seç</b>’e
-basın. <b>Dalı Aç</b> ve <b>Dalı Kapat</b> örnekteki ilgili dalı değiştirir.
+dalları açık gösterir. Bir düğümü hedefte seçmek için çift tıklayın veya <b>Seç</b>’e
+basın. <b>Dalı Aç</b> ve <b>Dalı Kapat</b> hedefteki ilgili dalı değiştirir.
 Nesne ağacında <b>group</b> kaydını seçerek grubun ekran bölgesini okuyabilirsiniz.</p>
 
 <h3>6. Kataloğu kaydedin ve yeniden açın</h3>
@@ -454,7 +459,7 @@ yalnızca dışa aktaracağınız nesneleri gösterir. Düzeltmeden sonra önizl
 Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
 dosyasını oluşturur. Her nesne kendi Python değişkenine atanır. Alanlar girintili satırlarda
 yer alır. <b>Nesneye git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
-ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile örnek pencereyi açmadan
+ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
 <p>Açtığınız JSON veya Object Studio Python kataloğundaki değişiklikleri aynı dosyaya yazmak için
 <b>Kataloğu Kaydet</b> (Ctrl+S) düğmesini kullanın. Önceki sürüm aynı klasörde yedeklenir.</p>
@@ -465,24 +470,14 @@ katalog hazırlar. Tam liste seçenekleri ve ham sağlayıcı alanları için <b
 
 <h3>7. Değişikliği bir referansla karşılaştırın</h3>
 <p><b>İşlem Geçmişi → Karşılaştırma</b> altında <b>Referans Al</b>’ı kullanın veya
-önceden kaydedilmiş bir kataloğu <b>Referans Aç…</b> ile seçin. Örnekte değişiklik yapıp
+önceden kaydedilmiş bir kataloğu <b>Referans Aç…</b> ile seçin. Hedefte değişiklik yapıp
 yeni durumu tarayın. <b>Karşılaştır</b>’a basınca önceki ve sonraki değerleri görebilirsiniz.
-Qt <b>Graphics</b> sekmesindeki <b>Geometry canvas</b>, dört renk örneğini çizimin
-kendisinden bildirir. Daire rengini değiştirip farkı incelemek için çizim alanına tıklayın.</p>
-
+</p>
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
-<p>Qt nesneleri Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okunur.
-Linux’ta Java ATK Wrapper hazırsa <code>bash open-awt.sh</code> ve
-<code>bash open-swing.sh</code> ile AWT ve Swing örneklerini açıp nesnelerini okuyabilirsiniz.
-JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir. Linux’ta sınanan
-JavaFX sürümleri AT-SPI üzerinden yalnızca pencereyi yayımladı.</p>
-<p><b>Oku</b> güncel bir tarama yapar. Değiştirme işlemlerinde Object Studio önce
-tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
-Qt veya JavaFX örneği kendi nesnesini değiştirir. Object Studio ardından açık örnek
-pencerelerini yeniden okuyarak sonuçları günceller. Uygun bağımlılıklar hazırlandığında
-bu akış ağsız makinede çalışır. Canlı okuma ve değiştirme proje başlatıcılarının kaydettiği
-sentetik örneklerle çalışır.</p>
-
+<p><b>Oku</b> geçerli durumu tekrar alır. Sağ üstte yalnız kullanılabilen işlemler görünür.
+Erişilebilirlik verisi, uygulamanın paylaştığı model ve ekran ölçümü farklı kaynaklardır.
+Bir alanı düzenlemek tek başına kalıcı kayıt anlamına gelmez. Uygulamanın onayını kontrol edin.
+Canlı erişim yalnızca desteklenen sentetik laboratuvar uygulamalarıyla sınırlıdır.</p>
 <h3>Klavye kısayolları</h3>
 <p><b>Ctrl+1</b> Tıklayarak seç &nbsp; · &nbsp; <b>Ctrl+2</b> Canlı taramayı başlat veya durdur<br>
 <b>Ctrl+F</b> Aramaya geç &nbsp; · &nbsp; <b>Ctrl+O</b> Katalog aç &nbsp; · &nbsp;
@@ -497,32 +492,21 @@ HELP_EN = """
 object's data, available actions and locator. Change the interface language from the
 gear icon in the title bar.</p>
 <h3>1. Find your first object</h3>
-<p>Start the Qt sample from the project directory with <code>open-qt.bat</code> on Windows
-or <code>bash open-qt.sh</code> on Linux. Use the same account, desktop and project folder for both programs.
-Choose an action, then click the visible part of the sample. The toolbar shows the main window name.
-Press Esc to cancel selection.</p>
-<p>Choose <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
-The catalog adds it or selects its existing record. In an open Qt sample,
-<b>Highlight</b> opens the corresponding tab and outlines the verified match.
-Select the window in the tree and click <b>Highlight</b> to outline the entire window.
-You can change the highlight duration in Settings.</p>
-<h3>2. Explore sample windows</h3>
-<p>Choose <b>Live Capture</b> (Ctrl+2), click the sample window and browse <b>Lists</b>, <b>Advanced</b>
-and their nested tabs. Capture also watches the sample’s open secondary windows.
-To try this in Qt, use <b>Open Secondary Window</b> on <b>General</b>. The footer counts distinct objects
-observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
-<p>Start JavaFX with <code>open-javafx.bat</code> on Windows or <code>bash open-javafx.sh</code>
-on Linux. Choose <b>Live Capture</b>, then click inside the JavaFX window.
-The sample also reports standard controls discovered in its scene graph. For example, use
-<b>Read</b> to refresh <b>Temperature progress</b> on the <b>Temperature</b> tab.
-<b>Highlight</b> opens the relevant tab and outlines supported registered objects.</p>
+<p>Keep the lab window visible. Choose <b>Pick Element</b> (Ctrl+1), then click an object.
+New objects enter the catalog. Existing records are selected. Press Esc to cancel.</p>
+<h3>2. Explore a window</h3>
+<p>Choose <b>Live Capture</b> (Ctrl+2), then click inside the window. Its name appears at
+the top and the count appears below. Browse tabs and secondary windows. Press Ctrl+2 again to stop.</p>
+<p>If capture fails, check that both applications share an account, desktop and accessibility bus.
+A window without children may not publish its controls. Use <b>Highlight</b> where supported.
+Change the highlight duration in Settings.</p>
 <h3>3. Inspect and name a record</h3>
 <p>Search by label, value, Python name or scope. Use <b>All types</b> to narrow results
 by technical type, such as <code>textbox</code>, <code>combobox</code>, <code>comboboxlist</code>
 or <code>tab</code>. Use the adjacent arrows to collapse or expand every branch. Choose
 <b>Table View</b> or <b>Tree View</b> in the lower-left panel to switch layouts. Drag the
 divider to resize either panel. Hold Ctrl or Shift to select multiple objects.</p>
-<p>The <b>label</b> comes from the sample. The <b>locator</b> identifies the object in
+<p>The <b>label</b> comes from the application. The <b>locator</b> identifies the object in
 its observed scope. The <b>Python name</b> is its catalog alias. Press F2 to edit, Enter
 to save or Esc to discard a draft. Orange text marks a draft and a brief red highlight
 explains an invalid or duplicate name. Use the copy icon to copy the saved name. Right-click
@@ -532,26 +516,26 @@ a window or tab in the tree to rename it in the catalog.</p>
 could not be verified. <b>Unsupported</b> means the provider does not expose the data.</p>
 <h3>4. Read, change and verify</h3>
 <p>After capture stops, choose <b>Name</b>. Use <b>Write</b> and <b>Apply Text</b>, then
-<b>Read</b> to confirm the current edit. Select the sample's separate <b>Apply</b> button
+<b>Read</b> to confirm the current edit. Select the application's separate <b>Apply</b> button
 and use <b>Click</b>. Read <b>Status</b> and check that its value starts with <b>Applied:</b>
 and includes your text. Use <b>Check</b> on an object and enter the property, expected
 value and timeout. The default timeout is two seconds. Choose <b>Last confirmed value</b>
-to check what the sample committed. While the check runs, you can edit the sample or
+to check what the application committed. While the check runs, you can edit the application or
 browse other objects. The result shows the matching value or, at timeout, the expected
 and last read values. Cancel or start another action to stop waiting.
 Open <b>Activity</b> to investigate warnings.</p>
 <p>Press <b>Enter</b> to submit an edit and <b>Shift+Enter</b> to insert a line break.
 Temporary warnings clear after five seconds. The Activity tab keeps the details.</p>
 <h3>5. Inspect options and table cells</h3>
-<p>Search captured values in <b>Options</b>. To change the sample's selection, use the
+<p>Search captured values in <b>Options</b>. To change the application's selection, use the
 <b>Apply Selection</b> button or double-click a search result. The selector shows up to ten
 rows. <b>Check</b> refreshes the available options. In <b>Table Data</b>, click a column heading to sort locally or
 enter the original one-based row and column and click <b>Go</b>. Copy individual cells or
 the displayed table as CSV or JSON. To verify a row, choose visible columns and enter the expected
 values. All values must match the same row. Select <b>Deployment Tree</b> under
 <b>Advanced → Defaults</b> to see all branches in the Inspector's <b>Tree</b> tab.
-Double-click a node or use <b>Select</b> to select it in the sample. The branch actions
-expand or collapse that branch in the sample. Select a <b>group</b> record in the
+Double-click a node or use <b>Select</b> to select it in the application. The branch actions
+expand or collapse that branch in the application. Select a <b>group</b> record in the
 object tree to read its screen region.</p>
 <h3>6. Export and reopen a catalog</h3>
 <p>Click the <b>warning count</b> at the bottom and filter by warning type.
@@ -572,19 +556,13 @@ fields you need. Search by name or key path and hover over a field to read its p
 status and observed colors in a compact catalog. Use <b>All fields</b> for complete option lists and native provider data.</p>
 <h3>7. Compare against a reference</h3>
 <p>Open <b>Activity → Comparison</b> and choose <b>Take Reference</b> or open a previously
-saved catalog with <b>Open Reference…</b>. Change the sample, capture its new state and
-click <b>Compare</b> to review the previous and current values. The Qt sample's
-<b>Geometry canvas</b> under <b>Graphics</b> reports four sampled colors from its rendered
-surface. Click the canvas to change the circle color and compare the new observation.</p>
+saved catalog with <b>Open Reference…</b>. Change the application, capture its new state and
+click <b>Compare</b> to review the previous and current values.</p>
 <h3>How reads and changes work</h3>
-<p>Qt uses UI Automation on Windows and AT-SPI on Linux. With Java ATK Wrapper configured
-on Linux, use <code>bash open-awt.sh</code> and <code>bash open-swing.sh</code> to inspect the AWT
-and Swing samples. The JavaFX model is identified as a separate source. The JavaFX versions
-tested on Linux published only the window over AT-SPI. <b>Read</b> refreshes the observation.
-For changes, Object Studio first
-verifies a unique target, then sends a local request to the launched sample.
-The sample applies the change and Object Studio reads the current state again. This works
-offline with the required dependencies. Live reads and changes work with synthetic samples registered by the project launchers.</p>
+<p><b>Read</b> refreshes the observation. Available operations appear at the top right.
+Accessibility, application models and screen measurements are distinct sources.
+Editing a field does not confirm persistence. Check the application’s acknowledgement.
+Live access is limited to supported synthetic lab applications.</p>
 <h3>Keyboard shortcuts</h3>
 <p><b>Ctrl+1</b> Pick element &nbsp; · &nbsp; <b>Ctrl+2</b> Start or stop live capture<br>
 <b>Ctrl+F</b> Search &nbsp; · &nbsp; <b>Ctrl+O</b> Open catalog &nbsp; · &nbsp; <b>Ctrl+E</b> Preview export<br>
@@ -604,38 +582,35 @@ def naming_guide():
         ("slider", "Appearance", "Preview scale"), ("spinbox", "Appearance", "Font Size"),
         ("date", "Appearance", "Delivery Date"), ("canvas", "Graphics", "Geometry canvas"),
     )
-    window = observed(dict(window="Settings Window", label="Settings Window · Qt", role="window"), "qt", "example")
-    inventory = observed(dict(window="Settings Window", tab="Lists", label="Inventory Option", role="combobox",
-                              properties={"control_variant": property_value("comboboxlist", "supported"),
-                                          "options": property_value(["Örnek 04 · Long multi word inventory option"], "supported")}),
-                         "qt", "example")
-    entries = [(translate("Pencere"), window["alias"])]
-    entries.extend((translate(ROLES[role]), suggestion("qt Settings Window", tab, "", role, name))
+    inventory = dict(role="combobox", alias=suggestion("Settings Window", "Lists", "", "comboboxlist", "Inventory Option"),
+                     properties={"options": property_value(["Örnek 04 · Long multi word inventory option"], "supported")})
+    entries = [(translate("Pencere"), "settings_window")]
+    entries.extend((translate(ROLES[role]), suggestion("Settings Window", tab, "", role, name))
                    for role, tab, name in examples)
     entries.extend((translate("Açılır liste öğesi"), name) for name in option_names(inventory).values())
     lines = "".join("<li>{} · <tt>{}</tt></li>".format(escape(title), escape(name)) for title, name in entries)
     if language() == "en":
         intro = ("<h3>Window details and Python names</h3>"
-                 "<p>Select a window at the top of the tree to see its title, last position, size, sample identity and "
+                 "<p>Select a window at the top of the tree to see its title, last position, size, application identity and "
                  "available process and native window IDs. The latter IDs apply to the current session. "
                  "Rename a window or tab from its details to update its scope and generated names. Custom aliases are preserved.</p>"
                  "<p>The window's Python name is the prefix for every generated name in that window. Tab, group and label add scope. An associated label or a stable identifier "
                  "can supply the name. Current values and snapshot coordinates stay separate.</p>"
                  "<p>A control with a reported measurement relationship gets a <code>_unit_button</code> name, "
-                 "such as <code>javafx_settings_window_temperature_temperature_unit_button</code>. "
+                 "such as <code>settings_window_temperature_temperature_unit_button</code>. "
                  "The recorded type continues to describe the control, for example <code>combobox</code>.</p>"
                  "<p>In Validation, enter a value from 10 to 100. Red marks invalid input, green a valid draft and "
                  "the normal theme color a value accepted by Apply.</p>")
     else:
         intro = ("<h3>Pencere ayrıntıları ve Python adları</h3>"
-                 "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu, örnek kimliğini ve biliniyorsa "
+                 "<p>Ağaçtaki pencereyi seçerek başlığını, son konumunu, boyutunu, uygulama kimliğini ve biliniyorsa "
                  "süreç ve yerel pencere kimliklerini görün. Süreç ve pencere kimlikleri oturuma özeldir. "
                  "Pencere veya sekmeyi ayrıntılardan yeniden adlandırınca kapsam ve otomatik adlar güncellenir. "
                  "El ile verilen özel Python adları korunur.</p>"
                  "<p>Pencerenin Python adı, o penceredeki tüm otomatik adların başına gelir. Sekme, grup ve etiket kapsamı tamamlar. İlişkili etiket veya "
                  "sağlayıcının sabit kimliği de adlandırmaya yardımcı olur. Güncel değer ve anlık koordinatlar ayrı kalır.</p>"
                  "<p>Bir ölçümle ilişkisi bildirilen birim seçicinin adı <code>_unit_button</code> ile biter. "
-                 "Örnek ad <code>javafx_settings_window_temperature_temperature_unit_button</code>. "
+                 "Örnek ad <code>settings_window_temperature_temperature_unit_button</code>. "
                  "Kayıttaki tür, örneğin <code>combobox</code>, denetimin davranışını göstermeye devam eder.</p>"
                  "<p>Validation alanına 10 ile 100 arasında bir değer girin. Kırmızı geçersiz girdiyi, "
                  "yeşil geçerli taslağı ve normal tema rengi Apply ile kabul edilen değeri gösterir.</p>")

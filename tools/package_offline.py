@@ -58,8 +58,8 @@ def build_javafx():
     classes = output / "fx-classes"
     classes.mkdir(parents=True, exist_ok=True)
     subprocess.check_call([str(java / "bin/javac.exe"), "--release", "11", "-encoding", "UTF-8",
-                           "--module-path", str(sdk / "lib"), "--add-modules", "javafx.controls",
-                           "-d", str(classes), str(source / "FxPlayground.java")])
+                           "--module-path", str(sdk / "lib"), "--add-modules", "javafx.controls,javafx.swing",
+                           "-d", str(classes), str(source / "FxPlayground.java"), str(source / "AccessibleFxLab.java")])
     jar = output / "fx-playground.jar"
     subprocess.check_call([str(java / "bin/jar.exe"), "--create", "--file", str(jar),
                            "-C", str(classes), ".", "-C", str(source), "inventory.css"])
