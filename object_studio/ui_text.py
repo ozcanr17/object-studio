@@ -474,8 +474,8 @@ Belirsiz seçicide pencere, sekme ve grup bilgisini inceleyin. Önizlemedeki uya
 yalnızca dışa aktaracağınız nesneleri gösterir. Düzeltmeden sonra önizlemeyi yenileyin.</p>
 <p><b>Dışa Aktar</b> sayfasında kapsamı seçin. <b>Önizle</b> ile proje adını girin,
 <b>Klasör Seç</b> ile dosya değişikliklerini inceleyin ve <b>Kaydet</b>’e basın.
-Örneğin <b>deneme</b> projesi <tt>deneme_objects.sikuli/deneme_objects.py</tt>
-dosyasını oluşturur. Her nesne kendi Python değişkenine atanır. Alanlar girintili satırlarda
+Örneğin <b>deneme</b> projesi <tt>deneme_objects_lib.sikuli/deneme_objects_lib.py</tt>
+dosyasını oluşturur. Her nesnenin sözlüğü kendi Python adına atanır. Alan seçimi değişken adını değiştirmez. Alanlar girintili satırlarda
 yer alır. <b>Nesneye git…</b> ile önizlemede ilgili bölümü açın. Kayıttan sonra dosya yolu
 ve <b>Kayıt Klasörünü Aç</b> düğmesi görünür. <b>Katalog Aç</b> (Ctrl+O) ile pencereyi açmadan
 bu dosyayı inceleyebilirsiniz.</p>
@@ -571,8 +571,8 @@ Use <b>Suggest Name</b> to fill a missing label or Python name from the object's
 For ambiguous locators, compare windows, tabs and groups. Preview warnings list only objects
 included in the export. Refresh the preview after editing.</p>
 <p>In <b>Export</b>, choose the scope, preview the data, review the destination and save.
-A project named <b>sample</b> produces <tt>sample_objects.sikuli/sample_objects.py</tt>.
-Each object is assigned to a Python variable with indented fields. Choose <b>Go to object…</b>
+A project named <b>sample</b> produces <tt>sample_objects_lib.sikuli/sample_objects_lib.py</tt>.
+Each dictionary uses the object’s Python name, even when you select only some fields. Choose <b>Go to object…</b>
 to jump to its block in the preview. After saving, the file path and <b>Open Saved Folder</b> appear.
 Use <b>Open Catalog</b> (Ctrl+O) to inspect the file offline.</p>
 <p>Use <b>Save Catalog</b> (Ctrl+S) to write changes to the opened JSON or Object Studio

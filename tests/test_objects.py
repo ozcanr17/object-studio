@@ -183,7 +183,7 @@ class ObjectExportTests(unittest.TestCase):
             files = objects_file("test", [first, second], selected)
             Preview(root, files).write()
             path = root / next(iter(files))
-            self.assertNotIn("original_name", path.read_text(encoding="utf-8"))
+            self.assertIn("original_name = {", path.read_text(encoding="utf-8"))
             module = runpy.run_path(str(path))
             document = module["OBJECTS"]
             self.assertEqual(document["format"], "object-studio-field-selection")
@@ -193,7 +193,8 @@ class ObjectExportTests(unittest.TestCase):
                 "properties": {"selected": {"status": "supported", "source": "Example", "value": False}},
                 "observation": {"caption": {"provider_properties": {"UIA.Foo": {"status": "unsupported"}}}},
             }, {"label": ""}])
-            self.assertIs(document["components"][0], module["component_001"])
+            self.assertIs(document["components"][0], module["original_name"])
+            self.assertIs(document["components"][1], module["other_name"])
             with self.assertRaisesRegex(ValueError, "selected fields"):
                 load_objects(path)
             with self.assertRaisesRegex(ValueError, "at least one"):
@@ -219,7 +220,7 @@ class ObjectExportTests(unittest.TestCase):
         record["display_label"] = "Özel alan"
         record["ambiguous"] = True
         files = objects_file("playground", [record])
-        relative = Path("playground_objects.sikuli/playground_objects.py")
+        relative = Path("playground_objects_lib.sikuli/playground_objects_lib.py")
         self.assertEqual(list(files), [relative])
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

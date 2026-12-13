@@ -1590,7 +1590,7 @@ class Studio(W.QMainWindow):
 
     def open_catalog_path(self):
         return self.file_picker(tr_text("Katalog Aç"), "", W.QFileDialog.ExistingFile,
-                                tr_text("Object Studio kataloğu (*_objects.py components.json)"))
+                                tr_text("Object Studio kataloğu (*_objects_lib.py *_objects.py components.json)"))
 
     def confirm_dialog(self, title, message):
         dialog = StudioDialog(self, title)

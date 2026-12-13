@@ -66,4 +66,4 @@ Aşağıdaki metni çevrimdışı AI’ya çalışma isteği olarak verin.
 1. Önce `python -m unittest discover -s tests -q` çalıştırın. Hedefte kullanılan Python yorumlayıcısını belirtin.
 2. Grafik oturumunda `python -m tests.sample_smoke qt javafx --evidence .evidence/samples` ile pencere, sekme, kontrol ve sonuçları gerçek örneklerde sınayın. Linux’ta `setup-linux.sh --check` sonucunu da kaydedin. Paketi doğrularken arşivden çıkan başlatıcıları ayrıca çalıştırın.
 3. **Kontrol** için eşleşme, zaman aşımı ve gereken yerde iptal senaryosu kullanın. Apply testi için taslak değerden ayrı, örneğin yayımladığı uygulanan değeri okuyun. Renk değişimini tek başına kabul kanıtı saymayın.
-4. Dışa aktarım değiştiyse `<proje>_objects.sikuli/<proje>_objects.py` dosyasını önizleyin, kaydedin ve tekrar açın. Temel alanların ve el ile düzenlenmiş verinin korunduğunu doğrulayın. [SikuliX ve Jython test akışı](sikulix_automation.md)
+4. Dışa aktarım değiştiyse `<proje>_objects_lib.sikuli/<proje>_objects_lib.py` dosyasını önizleyin, kaydedin ve tekrar açın. Temel alanların ve el ile düzenlenmiş verinin korunduğunu doğrulayın. [SikuliX ve Jython test akışı](sikulix_automation.md)

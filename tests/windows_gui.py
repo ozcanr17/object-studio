@@ -246,11 +246,11 @@ def check_export_fields(studio, destination, listed, evidence):
     with patch.object(studio, "prompt_text", return_value=("inventory_fields", True)):
         click(studio.preview_button)
     assert "object-studio-field-selection" in studio.code_payload
-    assert "component_001 = " in studio.code_payload and listed["alias"] not in studio.code_payload
+    assert listed["alias"] + " = " in studio.code_payload
     accept_destination(studio, destination)
     with patch.object(studio, "confirm_dialog", return_value=True):
         click(studio.write_button)
-    saved = destination / "inventory_fields_objects.sikuli" / "inventory_fields_objects.py"
+    saved = destination / "inventory_fields_objects_lib.sikuli" / "inventory_fields_objects_lib.py"
     document = runpy.run_path(str(saved))["OBJECTS"]
     assert {tuple(path) for path in document["selected_fields"]} == paths
     record, = document["components"]
@@ -923,7 +923,7 @@ def main():
             assert studio.destination_button.isEnabled() and not studio.write_button.isEnabled()
             capture_image(studio, evidence, "windows-export-readable-preview.png")
             accept_destination(studio, destination)
-            saved = destination / "inventory_objects.sikuli" / "inventory_objects.py"
+            saved = destination / "inventory_objects_lib.sikuli" / "inventory_objects_lib.py"
             assert not saved.exists() and 'u"options":' not in studio.code_payload
             assert studio.export_location.text() == str(saved)
             assert studio.export_jump.count() == 1
@@ -1079,7 +1079,7 @@ def main():
                 click(studio.preview_button)
             assert "manual_swing_name" in studio.code.toPlainText()
             accept_destination(studio, output_parent)
-            catalog_file = output_parent / "playground_objects.sikuli" / "playground_objects.py"
+            catalog_file = output_parent / "playground_objects_lib.sikuli" / "playground_objects_lib.py"
             assert catalog_file.name in studio.diff.toPlainText() and not catalog_file.exists()
             capture_image(studio, evidence, "windows-objects-export.png")
             with patch.object(studio, "confirm_dialog", return_value=True):

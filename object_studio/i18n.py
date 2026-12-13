@@ -419,7 +419,7 @@ ENGLISH = {
     "Aç": "Open",
     "İptal": "Cancel",
     "Katalog Aç": "Open Catalog",
-    "Object Studio kataloğu (*_objects.py objects.json)": "Object Studio catalog (*_objects.py objects.json)",
+    "Object Studio kataloğu (*_objects_lib.py *_objects.py components.json)": "Object Studio catalog (*_objects_lib.py *_objects.py components.json)",
     "Devam Et": "Continue",
     "Dil": "Language",
     "Dil değiştirildi.": "Language changed.",

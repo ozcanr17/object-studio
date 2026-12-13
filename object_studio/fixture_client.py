@@ -81,6 +81,8 @@ class Fixture(object):
             raise RuntimeError("Open the fixture with a 'with Fixture(...)' block.")
         request = dict(parameters, operation=operation)
         if component is not None:
+            if not component.get("locator"):
+                raise ValueError("Missing locator. Export Core fields or All fields for live checks.")
             request["locator"] = component["locator"]
         self.process.stdin.write((json.dumps(request, ensure_ascii=True) + "\n").encode("ascii"))
         self.process.stdin.flush()

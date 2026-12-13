@@ -139,7 +139,7 @@ def append_large_record(lines, name, block):
 
 
 def objects_file(name, records, fields=None, *, core=False):
-    stem = project_name(name) + "_objects"
+    stem = project_name(name) + "_objects_lib"
     return {Path(stem + ".sikuli") / (stem + ".py"): objects_content(records, fields, core=core)}
 
 
@@ -173,13 +173,13 @@ def objects_content(records, fields=None, *, core=False):
     elif fields is not None:
         lines[1:4] = ["# Selective export. Only selected_fields are included.",
                       "# Unavailable keys on individual components are omitted without defaults."]
-    use_alias = fields is None or ("alias",) in fields
-    counts = Counter(row["alias"] for row in rows) if use_alias else Counter()
+    # Field projection changes the dictionary, never its public Python name.
+    counts = Counter(row["alias"] for row in rows)
     names = []
     blocks = []
     fallback = 0
     for row in rows:
-        identifier = row["alias"] if use_alias else ""
+        identifier = row["alias"]
         if not valid_alias(identifier) or counts[identifier] != 1:
             while True:
                 fallback += 1
