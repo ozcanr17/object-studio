@@ -4,9 +4,6 @@ set -euo pipefail
 caller=$PWD
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$(pwd -P)
-source "$root/tools/linux-runtime.sh"
-runtime=$(studio_runtime "$root")
-export OBJECT_STUDIO_RUNTIME_DIR="$runtime"
 
 blue= green= yellow= red= reset=
 if [[ -t 1 && "${TERM:-dumb}" != dumb && -z "${NO_COLOR+x}" ]]; then
@@ -25,6 +22,7 @@ Object Studio · Linux hazırlık
 
   bash setup-linux.sh                        Yerel kaynakları dene, gerekirse çevrimiçi arama için sor
   bash setup-linux.sh --check                Ağ ve kurulum kullanmadan teşhis al
+  bash setup-linux.sh --verify               Açılan Linux paketindeki dosyaları doğrula
   bash setup-linux.sh --launch               Uygun Python ile Object Studio'yu aç
   bash setup-linux.sh --rpm-dir /yol/rpmler   Onaylı yerel RPM'leri kur ve tekrar denetle
   bash setup-linux.sh --online              Eksik EL8 RPM'lerini etkin DNF depolarından kur
@@ -44,12 +42,34 @@ online=
 case "${1:-}" in
     '') ;;
     --help|-h) usage; exit 0 ;;
+    --verify)
+        [[ $# == 1 ]] || { usage; exit 64; }
+        if [[ ! -s SHA256SUMS.linux ]]; then
+            status "$red" 'EKSİK' 'SHA256SUMS.linux bulunamadı. Komutu açılmış dağıtım klasöründe çalıştırın.'
+            exit 1
+        fi
+        if ! sha256sum --check --strict --quiet SHA256SUMS.linux; then
+            status "$red" 'UYUŞMAZLIK' 'Yerel değişiklikleri saklayın. Paketi yeni ve boş bir klasöre açın.'
+            exit 1
+        fi
+        for exe in .runtime/{java,java25}/bin/java .runtime/python/bin/python3; do
+            if [[ ! -x "$exe" ]]; then
+                status "$red" 'İZİN' "$exe çalıştırılamıyor. Çalıştırmaya izin verilen bir dizin kullanın."
+                exit 1
+            fi
+        done
+        status "$green" 'DOĞRULANDI' "$(wc -l < SHA256SUMS.linux) dosya eşleşti. Oturum için bash setup-linux.sh --check çalıştırın."
+        exit 0 ;;
     --check) [[ $# == 1 ]] || { usage; exit 64; }; check_only=1 ;;
     --launch) [[ $# == 1 ]] || { usage; exit 64; }; launch=1 ;;
     --rpm-dir) [[ $# == 2 && -n "$2" ]] || { usage; exit 64; }; rpm_dir=$2 ;;
     --online|--centos-vault) [[ $# == 1 ]] || { usage; exit 64; }; online=$1 ;;
     *) usage >&2; exit 64 ;;
 esac
+
+source "$root/tools/linux-runtime.sh"
+runtime=$(studio_runtime "$root")
+export OBJECT_STUDIO_RUNTIME_DIR="$runtime"
 
 if [[ $(uname -s) != Linux ]]; then
     printf '%s\n' 'Bu betiği Linux VM içinde çalıştırın.' >&2
@@ -259,10 +279,6 @@ for candidate in "${OBJECT_STUDIO_PYTHON:-}" "$root/.venv/bin/python" python3.6 
 done
 
 section 'Sentetik örneklerin çalışma ortamı'
-if [[ -n "${OBJECT_STUDIO_PYTHON:-}" ]] && ! studio_python_ready "$OBJECT_STUDIO_PYTHON"; then
-    status "$yellow" 'PYTHON AYARI' "Elle seçilen Python Qt taramaya hazır değil · $OBJECT_STUDIO_PYTHON"
-    printf '%s\n' 'Otomatik seçim için env -u OBJECT_STUDIO_PYTHON bash start.sh çalıştırın.'
-fi
 printf 'Çalışma ortamı dizini: %s\n' "$runtime"
 java=
 if [[ -n "${OBJECT_STUDIO_JAVA_HOME:-}" ]]; then
@@ -342,9 +358,14 @@ elif command -v gdbus >/dev/null; then
     fi
 else
     printf '%s\n' 'BELİRSİZ · gdbus bulunamadı. AT-SPI veri yolu sorgulanamadı.'
+    session_ok=0
 fi
 
 section 'Sonuç'
+if [[ -n "${OBJECT_STUDIO_PYTHON:-}" ]] && ! studio_python_ready "$OBJECT_STUDIO_PYTHON"; then
+    status "$red" 'PYTHON' 'Seçilen ortam erişilebilirlik için uygun değil. unset OBJECT_STUDIO_PYTHON ile otomatik seçime dönün.'
+    exit 1
+fi
 if [[ -z "$selected" && "$bundled" == 0 ]]; then
     printf '%s\n' 'PyQt5, PyGObject (gi) ve PyAT-SPI aynı Python ortamında yüklenemedi.' \
         'EL8 için hedef depoda python36, python3-qt5, python3-pyqt5-sip, python3-gobject-base,' \
@@ -359,6 +380,10 @@ if (( ! session_ok )) || [[ -z "$selected" && "$bundled" == 0 ]]; then
     exit 1
 fi
 
+if (( bundled )) && [[ -z "${OBJECT_STUDIO_PYTHON:-}" ]]; then
+    selected="$runtime/python/bin/python3"
+fi
+status "$green" 'HAZIR' "Qt taraması için seçilen Python · $selected"
 printf '%s\n' 'Inspector: bash start.sh' \
     'Ayrı terminalde Qt için bash open-qt.sh, JavaFX için bash open-javafx.sh çalıştırın.' \
     'Canlı Tarama’ya, ardından hedef pencerenin görünen iç kısmına tıklayın.' \

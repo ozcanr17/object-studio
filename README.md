@@ -67,6 +67,8 @@ Güncel pakette aynı klasörden Linux’ta `bash open-javafx.sh --preloader` ve
 
 ## Linux’ta açın
 
+Dağıtım arşivini yeni bir dizine çıkarın. [İlk çalıştırma](LINUX-ILK-ADIM.txt) adımlarında `bash setup-linux.sh --verify` paket dosyalarını, `bash setup-linux.sh --check` yerel çalışma ortamını denetler. İki komut da çevrimdışı çalışır.
+
 **Menüden açılan hedef normal kullanıcıya aitse Inspector’ı aynı masaüstü kullanıcısıyla açın.** Yönetim terminaliniz root olarak kalabilir. İki süreç de root ise bağımsız test için ortak X11 ve AT-SPI oturumu gerekir. [Hesap seçimi, menü komutu, root oturumu ve sorun giderme](docs/linux_sessions.md)
 
 Linux’ta projenin doğrudan başlatılmış Qt ve erişilebilir JavaFX laboratuvarlarında sınırlı AT-SPI işlemleri desteklenir. JavaFX’te uygulama içinde erişilebilirlik desteği gerekir. [Inspector kapalıyken çalıştırma](docs/sikulix_automation.md#bağımsız-linux-laboratuvarı)

@@ -1,0 +1,43 @@
+Object Studio   /   Linux x86_64   /   2026.12.13
+
+İlk çalıştırma
+
+1. Arşivi yerel, boş ve çalıştırma izni olan bir dizine çıkarın.
+   Açılım ve ilk çalıştırma için en az 1 GiB boş alan ayırın.
+   X11 masaüstünde Object-Studio klasöründe terminal açın.
+
+2. Sırayla çalıştırın. Bu komutlar paket kurmaz, ağ bağlantısı istemez.
+
+   bash setup-linux.sh --verify
+   bash setup-linux.sh --check
+   bash start.sh
+
+   DOĞRULANDI dosyaların arşivdeki listeyle eşleştiğini gösterir.
+   HAZIR satırında Qt taraması için seçilen Python'u bulabilirsiniz.
+   Python kaynak kodu doğrudan çalışır. Derleme gerekmez.
+
+3. İlk deneme için aynı kullanıcı ve grafik oturumunda ikinci bir terminal
+   açın. Aynı klasörden bash open-qt.sh çalıştırın. Canlı Tarama'ya basın
+   ve açılan pencerenin içine tıklayın. Sekmelerde gezinin ve taramayı
+   durdurun. Name alanının güncel değerini Oku ile kontrol edin.
+
+Bir şey eksikse
+
+* Dosya uyuşmazlığı varsa değişikliklerinizi saklayın. Arşivi yeni bir
+  dizinde açın. Güncellemelerde de aynı yolu izleyin.
+* Qt taraması için tek Python'da PyQt5, gi, pyatspi ve oturumda çalışan
+  AT-SPI gerekir. Paket Python'unda eksik görünürse son HAZIR satırını
+  kontrol edin. Uygun sistem Python'u otomatik seçilir.
+* JavaFX laboratuvarını bash open-javafx.sh --preloader ile açabilirsiniz.
+  Bu yordam yalnız paketteki laboratuvara yöneliktir. Standart JavaFX
+  CentOS testinde AT-SPI ile yalnız pencereyi bildirdi.
+* SikuliX kurulu sürümden kullanılır. Ayrı bir SikuliX JAR'ı dağıtılmaz.
+
+Çevrimdışı yardım
+
+F1                             Uygulama içi yardım
+docs/offline_setup.md          EL8 bağımlılıkları ve yerel kurulum
+docs/linux_sessions.md         Masaüstü, root ve D-Bus
+docs/sikulix_automation.md     Python ve SikuliX testleri
+docs/handoff.md                Java 11 / 25 sonuçları ve karşılaştırma adımları
+docs/offline_ai_handoff.md     Geliştirici ve AI devir notu

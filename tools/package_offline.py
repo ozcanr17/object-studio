@@ -98,8 +98,43 @@ def linux_runtime(output, archive, name):
                 handle.close()
 
 
+class DigestReader:
+    """Hash the actual bytes copied to tar, including large runtime binaries."""
+
+    def __init__(self, stream):
+        self.stream = stream
+        self.digest = sha256()
+
+    def read(self, size):
+        data = self.stream.read(size)
+        self.digest.update(data)
+        return data
+
+
+class LinuxArchive(tarfile.TarFile):
+    def addfile(self, tarinfo, fileobj=None):
+        tarinfo.uid = tarinfo.gid = 0
+        tarinfo.uname = tarinfo.gname = "root"
+        tarinfo.mode &= ~0o022
+        if not tarinfo.isfile():
+            return super().addfile(tarinfo, fileobj)
+        name = str(PurePosixPath(tarinfo.name).relative_to(NAME))
+        if any(c in name for c in "\r\n\\") or ".." in PurePosixPath(name).parts:
+            raise ValueError("Invalid Linux archive path: " + name)
+        reader = DigestReader(fileobj)
+        super().addfile(tarinfo, reader)
+        self.checksums.append("{}  {}\n".format(reader.digest.hexdigest(), name))
+
+    def write_manifest(self):
+        data = "".join(self.checksums).encode("utf-8")
+        entry = tarfile.TarInfo(NAME + "/SHA256SUMS.linux")
+        entry.size = len(data)
+        super().addfile(entry, BytesIO(data))
+
+
 def write_linux(path, shared):
-    with tarfile.open(str(path), "w:gz", compresslevel=4) as output:
+    with LinuxArchive.open(str(path), "w:gz", compresslevel=4) as output:
+        output.checksums = []
         for source, name in shared:
             item = output.gettarinfo(str(source), NAME + "/" + name)
             if name.endswith(".sh"):
@@ -114,6 +149,7 @@ def write_linux(path, shared):
             item.size = len(payload)
             output.addfile(item, BytesIO(payload))
         add_x11_libraries(output)
+        output.write_manifest()
 
 
 def add_x11_libraries(output):
