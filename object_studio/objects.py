@@ -261,6 +261,7 @@ def catalog_document(path, content):
 
 
 def preview_catalog_save(path, original, records):
+    path = path.resolve()
     document = catalog_document(path, original)
     if path.suffix.lower() == ".json":
         previous = document["components"]
