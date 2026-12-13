@@ -92,6 +92,7 @@ def stylesheet(theme):
         QToolButton#inspectorAction {{ border:1px solid {border}; border-radius:5px; padding:2px 5px;
                                        min-height:{button_height}px; }}
         QComboBox QAbstractItemView, QMenu {{ background:{surface}; border:1px solid {border}; selection-background-color:{hover}; }}
+        QComboBox#captureTarget QLineEdit {{ background:transparent; border:0; padding:0; }}
         QMenu::item {{ padding:6px 18px; }}
         QPushButton {{ background:{surface}; border:1px solid {border}; border-radius:5px;
                        padding:2px 7px; min-height:{button_height}px; font-weight:600; }}
@@ -807,7 +808,15 @@ class Studio(W.QMainWindow):
         self.targets.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.targets.setMinimumContentsLength(24)
         self.targets.setMaxVisibleItems(10)
-        self.targets.setToolTip(tr_text("Bilgisayarda ayrı başlatılan ve kaydedilen örnekleri seçin."))
+        self.targets.setEditable(True)
+        self.targets.setInsertPolicy(W.QComboBox.NoInsert)
+        self.targets.completer().setCompletionMode(W.QCompleter.PopupCompletion)
+        self.targets.completer().setFilterMode(C.Qt.MatchContains)
+        self.targets.completer().setCaseSensitivity(C.Qt.CaseInsensitive)
+        self.targets.completer().activated[C.QModelIndex].connect(self.select_target_completion)
+        self.targets.lineEdit().returnPressed.connect(self.select_typed_target)
+        self.targets.lineEdit().editingFinished.connect(lambda: C.QTimer.singleShot(0, self.restore_target_text))
+        self.targets.setToolTip(tr_text("Listeyi açın veya kayıtlı örneğin pencere adını yazın."))
         self.targets.currentIndexChanged.connect(self.target_changed)
         self.target_labels = None
         target_label.setBuddy(self.targets)
@@ -1703,10 +1712,11 @@ class Studio(W.QMainWindow):
         session = self.session is not None
         editing = not self.live
         model_only = session and self.session.uses_fixture_model
+        remote_read = session and getattr(self.session, "reader_socket", None) and self.session.kind != "qt"
         self.status_activity.setCurrentIndex(int(self.job is not None or self.value_check is not None))
         self.targets.setEnabled(bool(self.registered) and not busy and editing)
-        self.raise_target_button.setEnabled(session and not busy and editing)
-        self.pick_button.setEnabled(session and not model_only and not busy and editing)
+        self.raise_target_button.setEnabled(session and not remote_read and not busy and editing)
+        self.pick_button.setEnabled(session and not model_only and not remote_read and not busy and editing)
         self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
         self.live_button.setText(tr_text("Taramayı Durdur") if self.live else
                                  tr_text("Seçimi İptal Et") if self.pick_armed else tr_text("Canlı Tarama"))
@@ -1721,7 +1731,7 @@ class Studio(W.QMainWindow):
         self.details_button.setEnabled(self.active_record is not None or not self.details.isHidden())
         self.copy_alias_button.setEnabled(bool(self.active_record and self.active_record["alias"]))
         self.update_alias_controls()
-        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session
+        self.reveal_button.setEnabled(bool(editing and not busy and self.active_record and session and not remote_read
                                           and self.session.process.poll() is None
                                           and id(self.active_record) not in self.ambiguous_rows
                                           and self.active_record["fixture"] == self.session.kind))
@@ -1813,6 +1823,21 @@ class Studio(W.QMainWindow):
 
     def target_changed(self):
         self.set_target(self.registered.get(self.targets.currentData()))
+
+    def select_target_completion(self, index):
+        target = self.targets.findData(index.data(C.Qt.UserRole))
+        if target >= 0:
+            self.targets.setCurrentIndex(target)
+
+    def select_typed_target(self):
+        query = self.targets.currentText().strip().casefold()
+        matches = [index for index in range(self.targets.count()) if self.targets.itemData(index)
+                   and query in self.targets.itemText(index).casefold()]
+        if query and len(matches) == 1:
+            self.targets.setCurrentIndex(matches[0])
+
+    def restore_target_text(self):
+        self.targets.setEditText(self.targets.itemText(self.targets.currentIndex()))
 
     def set_target(self, session):
         target_id = getattr(session, "id", None)
@@ -1970,7 +1995,7 @@ class Studio(W.QMainWindow):
             self.controls()
 
     def arm_pick(self):
-        if not self.session or self.session.uses_fixture_model or self.job or self.live or self.pick_armed:
+        if not self.pick_button.isEnabled():
             return
         self.cancel_value_check(announce=False)
         try:

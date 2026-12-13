@@ -4,12 +4,12 @@ Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 ## Amaç ve kapsam
 
-Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. İşlemler tekil seçici doğrulaması ve geçici yerel örnek oturumu üzerinden yürür. Swing, AWT ve GTK önceki bağımsız laboratuvarlar olarak depoda durur. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
+Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. İşlemler tekil seçici doğrulaması ve geçici yerel örnek oturumu üzerinden yürür. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
 ## Kullanım
 
 - Windows’ta `start.bat`, Linux grafik oturumunda `./start.sh`. Çevrimdışı arşivler hazır çalışma ortamı ve derlenmiş Java örnekleri içerir. [Paketler](offline_packages.md)
-- Örneği Windows’ta `open-qt.bat` veya `open-javafx.bat`, Linux’ta `bash open-qt.sh` veya `bash open-javafx.sh` ile ayrı açın. **Hedef pencere** listesinden seçin. Ctrl+1 tek nesne, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
+- Örneği Windows’ta `open-qt.bat` veya `open-javafx.bat`, Linux’ta `bash open-qt.sh` veya `bash open-javafx.sh` ile ayrı açın. Linux’ta AWT ve Swing için `bash open-awt.sh` ve `bash open-swing.sh` kullanılır. **Hedef pencere** listesini açın veya adından bir parça yazıp eşleşmeyi seçin. Ctrl+1 tek nesne, Ctrl+2 canlı tarama, F1 yardım. **Ayarlar → Dil** ile Türkçe veya İngilizce seçilir. Kaynak etiketleri ve değerleri özgün dilinde kalır.
 - Sol alttaki düğme ağaç ve tabloyu değiştirir. Tablo ilk açılışta %60, ayrıntılar %40 yer kaplar. Görünümlerin en son ayırıcı konumları ayrı saklanır.
 - **Katalog kontrolü** alt çubukta tüm kataloğu, önizlemede seçilen kayıtları kapsar. Uyarılar kayıt başına sayılır. Aynı adı kullanan iki kayıt iki uyarı üretir. **Bileşene Git** arama ve tür filtrelerini temizler. Ad sorununda düzenleyiciyi, seçici çakışmasında teknik seçiciyi açar. Kimliği belirsiz satırlarda canlı işlem ve vurgu devre dışıdır. Denetim kayıtlı gözlemlere dayanır. Eksik gözlemi doğrulamak için ilgili örneği tekrar tarayın.
 - **Ad Öner** eksik katalog etiketi veya geçersiz Python adı için kullanılır. Katalog etiketi özgün erişilebilir etiketten ayrı saklanır. **Göster** açık Qt veya Swing örneğinde gerekli sekme yolunu açar ve bileşeni yeniden doğrulayıp vurgular.
@@ -21,6 +21,20 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 - Qt **Graphics** sekmesindeki **Geometry canvas**, çizim yüzeyinden dört renk değeri sağlar. Daire rengini değiştirip yeniden okuyarak kontrol edin. **Reset Shapes** başlangıç görüntüsünü geri getirir. Panel içindeki şekiller ayrı erişilebilirlik düğümleri değildir.
 
 ## Doğrulama
+
+### Linux AT-SPI kapsamı ve Java 25
+
+CentOS Linux 8.0.1905 x86_64, X11, Python 3.6.8, PyAT-SPI 2.26 ve sistem AT-SPI 2.28 ile root oturumunda ölçüldü. Qt 5.15.0, Temurin 11.0.33.1 ve Temurin 25.0.5.1 test edildi. [Java 11 kaydı](../.evidence/atspi-java11.log) · [Java 25 kaydı](../.evidence/atspi-java25.log)
+
+| Sentetik örnek | Sonuç |
+| --- | --- |
+| Qt | Pencere, sekme, etiket, metin, düğme, onay, radyo, sayı/kaydırıcı, liste, tablo, grup ve ağaç denetimleri bulundu. Tablonun 160 hücresi doğrudan AT-SPI ile okundu. Bazı koleksiyon ve biçim alanları ayrı kaynak etiketiyle örnekten tamamlanır. |
+| Swing | Pencere, iç sekmeler, metin, onay/radyo, anahtar, tarih/sayı, açılır liste, liste ve tablo gerçek AT-SPI ile okundu. 64 liste seçeneği ve 40×4 hücre okundu. Açılır listenin seçimi değişince sağlayıcı adı değişse de bağlı etiketle kurulan katalog seçicisi aynı kaldı. |
+| AWT | Pencere, textbox, checkbox, düğme, etiket, açılır liste ve canvas düğümü bulundu. Seçenekler ve renkler örneğin erişilebilir açıklamasındaki veriden geldi. Canvas pikselleri ayrı kaynak taşır. |
+| JavaFX | 11.0.2 ve 25.0.2 çalışma ortamlarında yalnız pencere yayımlandı. AT-SPI doğrudan alt nesne sayısını sıfır bildirdi. Varsayılan JavaFX laboratuvar modeli ayrı kaynak olarak kalır. [JavaFX 25 kaydı](../.evidence/atspi-java25fx25.log) |
+
+- AWT ve Swing için GNOME Java ATK Wrapper 0.38, uyumlu özel ATK 2.36 ve ATK Bridge/AT-SPI 2.38 kitaplıkları yalnız örnek JVM’lerine verildi. VM’de `xprop` bulunmadığından laboratuvar JAR’ı mevcut özel `AT_SPI_BUS_ADDRESS` ile başlayan GNOME sınıfıyla yerelde hazırlandı. JNI ve veriyi taşıyan AT-SPI gerçek. Sistem paketleri veya grafik oturumu ayarları değiştirilmedi. Dağıtım için köprüye ait uyumlu ve onaylı dosyaları yerelde hazırlayın. [Köprü çalışma ortamı](offline_setup.md#awt-ve-swing-ile-gerçek-at-spi)
+- Bağımsız olarak açılan AWT ve Swing örneklerinde Inspector’ın Canlı Tarama akışı ve `Name` değeri ayrı D-Bus oturumlarıyla doğrulandı. Hedef kutusunda parça yazarak seçim ve geçersiz girdinin kayıt oluşturmaması, gerçek Windows Qt/JavaFX örnekleriyle Türkçe ve İngilizce sınandı. [Linux Inspector](../.evidence/atspi-inspector.log) · [Hedef araması](../.evidence/target-search.log)
 
 ### Bağımsız hedefler ve türe uygun kontrol
 

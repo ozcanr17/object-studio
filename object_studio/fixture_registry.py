@@ -17,7 +17,7 @@ from . import capture
 
 
 PREFIX = "object-studio-target-"
-KINDS = ("qt", "javafx")
+KINDS = ("qt", "javafx") + (("awt", "swing") if sys.platform.startswith("linux") else ())
 MAX_REPLY = 32 * 1024 * 1024
 
 
@@ -58,8 +58,8 @@ class RegisteredFixture:
         self.application_id = "object_studio.{}_playground".format(self.kind)
         self.display_title = "Settings Window · " + capture.SUFFIX[self.kind]
         self.titles = [self.display_title]
-        if self.kind == "qt":
-            self.titles.append("Secondary Window · Qt")
+        if self.kind in ("qt", "swing"):
+            self.titles.append("Secondary Window · " + capture.SUFFIX[self.kind])
         self.uses_fixture_model = details["model"] is True and self.kind == "javafx"
         self.action_path = directory / "action.req" if self.kind == "qt" or self.uses_fixture_model else None
         self.inspector_path = directory / "model.json" if self.action_path else None

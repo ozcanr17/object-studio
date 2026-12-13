@@ -265,12 +265,21 @@ if [[ -n "${OBJECT_STUDIO_PYTHON:-}" ]] && ! studio_python_ready "$OBJECT_STUDIO
 fi
 printf 'Çalışma ortamı dizini: %s\n' "$runtime"
 java=
-if [[ -x "$runtime/java/bin/java" ]]; then
+if [[ -n "${OBJECT_STUDIO_JAVA_HOME:-}" ]]; then
+    java="$OBJECT_STUDIO_JAVA_HOME/bin/java"
+elif [[ -x "$runtime/java/bin/java" ]]; then
     java="$runtime/java/bin/java"
 elif [[ -n "${JAVA_HOME:-}" ]]; then
     java="$JAVA_HOME/bin/java"
 elif command -v java >/dev/null; then
     java=$(command -v java)
+fi
+java_atk="${OBJECT_STUDIO_JAVA_ATK_DIR:-$root/.tools/java-atk/lib}"
+if [[ -r "$java_atk/java-atk-wrapper.jar" && -r "$java_atk/libatk-wrapper.so" ]]; then
+    status "$green" 'JAVA ATK' "Köprü dosyaları bulundu · $java_atk"
+    printf '%s\n' 'Sentetik örneklerin AT-SPI testi: bash start.sh --check-atspi'
+else
+    status "$yellow" 'JAVA ATK' 'İsteğe bağlı AWT/Swing köprüsü için docs/offline_setup.md belgesine bakın.'
 fi
 if [[ -n "$java" && -x "$java" ]]; then
     status "$green" 'JAVA' "$java"

@@ -9,12 +9,11 @@ if studio_needs_private_session; then
 fi
 runtime=$(studio_runtime "$studio_root")
 export OBJECT_STUDIO_RUNTIME_DIR="$runtime"
-if [ "${1:-}" = --fixture-rpc ]; then
-    shift
-    set -- -u -m object_studio.fixture_rpc "$@"
-else
-    set -- main.py "$@"
-fi
+case "${1:-}" in
+    --fixture-rpc) shift; set -- -u -m object_studio.fixture_rpc "$@" ;;
+    --check-atspi) shift; set -- -u -m tests.linux_atspi "$@" ;;
+    *) set -- main.py "$@" ;;
+esac
 if [ -n "${OBJECT_STUDIO_PYTHON:-}" ]; then
     exec "$OBJECT_STUDIO_PYTHON" "$@"
 fi

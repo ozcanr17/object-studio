@@ -1,13 +1,14 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Doğrudan erişilebilir alt nesne sayısı": "Direct accessible children",
     "Hedef pencere": "Target window",
     "Açık hedef yok": "No open target",
     "Hedef seçin": "Select a target",
     "Hedefi Öne Getir": "Bring Target Forward",
     "Hedef pencere öne getirilemedi.": "The target window could not be brought forward.",
     "Öne getirildi · {}": "Brought forward · {}",
-    "Bilgisayarda ayrı başlatılan ve kaydedilen örnekleri seçin.": "Choose a sample registered by its separate launcher.",
+    "Listeyi açın veya kayıtlı örneğin pencere adını yazın.": "Open the list or type the registered sample's window title.",
     "Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin.": "Start a sample with its launcher or open a saved catalog.",
     "Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2":
         "Observe the selected sample as you browse its tabs and windows. Ctrl+2",

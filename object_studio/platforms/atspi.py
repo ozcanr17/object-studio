@@ -91,6 +91,7 @@ def snapshot(session, title, cancelled):
         if states.contains(pyatspi.STATE_DEFUNCT):
             raise RuntimeError("An AT-SPI node disappeared during scan. Scan again.")
         role = native_role = node.getRoleName()
+        name = node.name or ""
         showing = states.contains(pyatspi.STATE_SHOWING) and (
             parent < 0 or rows[parent]["props"]["visible"]["value"] is True)
         props = {"visible": supported(showing), "enabled": supported(states.contains(pyatspi.STATE_ENABLED))}
@@ -112,7 +113,9 @@ def snapshot(session, title, cancelled):
                 role = "edit"
         except NotImplementedError:
             pass
-        if role in ("slider", "spin button", "spinbutton", "spinner"):
+        # The synthetic date uses a nonnumeric Swing spinner model.
+        swing_date = session.kind == "swing" and name == "Delivery Date"
+        if role in ("slider", "spin button", "spinbutton", "spinner") and not swing_date:
             try:
                 value = node.queryValue()
                 for field, reading in (("value", value.currentValue), ("minimum", value.minimumValue),
@@ -125,6 +128,17 @@ def snapshot(session, title, cancelled):
             row_count, column_count = table.nRows, table.nColumns
             props["rows"] = supported(row_count)
             props["columns"] = supported(column_count)
+            if 0 < column_count <= 500:
+                headers = []
+                for column in range(column_count):
+                    try:
+                        header = table.getColumnHeader(column)
+                        header_name = header.name if header is not None and header.get_process_id() == session.pid else None
+                    except (AttributeError, NotImplementedError, RuntimeError):
+                        header_name = None
+                    headers.append(header_name)
+                if all(isinstance(name, str) and name.strip() for name in headers):
+                    props["headers"] = supported(headers)
             total = row_count * column_count
             cells = []
             for offset in range(min(total, 500)):
@@ -142,24 +156,33 @@ def snapshot(session, title, cancelled):
             pass
         try:
             selection = node.querySelection()
-            props["selection"] = supported([selection.getSelectedChild(i).name
-                                            for i in range(selection.nSelectedChildren)])
+            count = selection.nSelectedChildren
+            selected = []
+            for offset in range(count):
+                child = selection.getSelectedChild(offset)
+                selected_name = child.name if child is not None and child.get_process_id() == session.pid else None
+                if selected_name is None:
+                    break
+                selected.append(selected_name)
+            props["selection"] = (supported(selected) if len(selected) == count else
+                                  property_value(status="unavailable", source=SOURCE))
         except NotImplementedError:
             pass
         index = len(rows)
         native = native_properties(node, states, native_role)
         address = native["object_path"].get("value")
-        rows.append(dict(parent=parent, depth=depth, role=role, label=node.name or "", rect=rect,
+        rows.append(dict(parent=parent, depth=depth, role=role, label=name, rect=rect,
                          props=props, focused=states.contains(pyatspi.STATE_FOCUSED),
                          native_signature=(address,) if address else None,
                          relation_targets=label_targets(node) if role == "label" else [],
                          native_properties=native))
+        count = native["child_count"].get("value")
+        if role in ("list", "table") and type(count) is int and count >= 0:
+            rows[index]["child_count"] = count
         # As on Windows, a complete table already contains every cell used by
         # the catalog. Keep the provider count without visiting them twice.
         if role == "table" and "cells" in props and "cell_access" not in props:
-            count = native["child_count"].get("value")
             if type(count) is int and count >= 0:
-                rows[index]["child_count"] = count
                 return
         for child in node:
             if child is None:

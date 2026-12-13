@@ -110,4 +110,17 @@ Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux 
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 
-Ayrı terminalde `bash open-javafx.sh` çalıştırın. Inspector’da **Hedef** listesinden JavaFX penceresini seçin ve **Canlı Tarama**’yı başlatın. Kaynak etiketinde **Sentetik · JavaFX örnek modeli** görünür. Bu mod gerçek JavaFX kontrollerini, pencerenin kendi yerel test kanalı üzerinden okur. **Göster**, nesnenin sekmesini açıp vurguyu örneğin içinde çizer. Sağlayıcıyı ayrıca sınamak için Inspector ve JavaFX başlatıcılarına `OBJECT_STUDIO_JAVAFX_NATIVE=1` verin. Windows’ta UI Automation, Linux’ta AT-SPI kullanılır ve sağlayıcının sunduğu alanlar ayrı gözlenir.
+Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Hedef pencere** kutusundan JavaFX penceresini seçip **Canlı Tarama**’yı başlatın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
+
+### AWT ve Swing ile gerçek AT-SPI
+
+`java-atk-wrapper.jar` ve `libatk-wrapper.so` uyumlu bir çift olarak aynı dizinde bulunmalı. Dağıtıma uygun ATK, ATK Bridge ve AT-SPI kitaplıkları gerekir. Bazı Wrapper sürümleri `xprop` ve `dbus-send` komutlarına da ihtiyaç duyar. Dizin için `OBJECT_STUDIO_JAVA_ATK_DIR` ayarlanabilir. Kaynak ağacındaki varsayılan konum `.tools/java-atk/lib` dizinidir. Köprü ve yanındaki kitaplıklar yalnız AWT ve Swing örnek süreçlerine verilir. [GNOME Java ATK Wrapper](https://github.com/GNOME/java-atk-wrapper)
+
+```bash
+bash setup-linux.sh --check
+bash start.sh --check-atspi --json .evidence/linux-atspi.json
+```
+
+Denetim Qt, JavaFX, AWT ve Swing’i proje örnekleriyle sınar. `observed` gözlenen kayıtları, `window_only` yalnız pencerenin yayımlandığını bildirir. `blocked` çalışma ortamı veya sağlayıcı engelini, `failed` beklenen örnek verisiyle uyuşmazlığı gösterir. JSON her alanın kaynağını saklar. Tek örnek için komuta `--fixture swing` gibi bir seçenek eklenebilir. Inspector’da incelemek için açık grafik oturumunda `bash open-awt.sh` veya `bash open-swing.sh` çalıştırın. Bu iki Linux başlatıcısı okuma içindir.
+
+**Java 11 ve 25.** Platform arşivi Java 11’i taban alır. Sentetik koşumda ayrı bir Java çalışma ortamı seçmek için `OBJECT_STUDIO_JAVA_HOME=/yol/java-25` kullanın. Bu ayar sistem Java’sını değiştirmez. JavaFX SDK sürümünü ayrıca `OBJECT_STUDIO_JAVAFX_LIB=/yol/javafx-sdk/lib` ile gösterebilirsiniz. JavaFX 25, JDK 23 veya üzerini ve Linux’ta GTK 3.20 veya üzerini gerektirir. JDK ile SDK’nın açılabilmesi ve yerel erişilebilirlikte denetim yayımlaması ayrı sonuçlardır. [JavaFX 25 sürüm notları](https://docs.oracle.com/en/java/java-components/javafx/25/release-notes/)

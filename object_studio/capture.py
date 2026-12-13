@@ -51,6 +51,12 @@ def adapter():
 
 def fixture_java(prefer_bundle=False):
     name = "java.exe" if os.name == "nt" else "java"
+    override = os.environ.get("OBJECT_STUDIO_JAVA_HOME")
+    if override:
+        java = Path(override).resolve() / "bin" / name
+        if not java.is_file():
+            raise RuntimeError("OBJECT_STUDIO_JAVA_HOME does not point to a Java runtime.")
+        return java
     runtime = Path(os.environ.get("OBJECT_STUDIO_RUNTIME_DIR", str(ROOT / ".runtime")))
     bundled = runtime / "java" / "bin" / name
     if prefer_bundle and bundled.is_file():
@@ -112,12 +118,25 @@ class FixtureSession:
             jar = ROOT / "playground/java/build/playground.jar"
             if not jar.is_file():
                 raise RuntimeError("Build the Swing fixture with playground/java/build first.")
-            self.java = fixture_java()
+            self.java = fixture_java(prefer_bundle=sys.platform.startswith("linux") and not os.environ.get("JAVA_HOME"))
             options = ["-Djavax.accessibility.assistive_technologies="
                        "com.sun.java.accessibility.AccessBridge"] if os.name == "nt" else []
-            command = [str(self.java)] + options + ["-jar", str(jar)]
-            if kind == "awt":
-                command = [str(self.java)] + options + ["-cp", str(jar), "AwtPlayground"]
+            class_path = [str(jar)]
+            if sys.platform.startswith("linux"):
+                configured = os.environ.get("OBJECT_STUDIO_JAVA_ATK_DIR")
+                bridge = Path(configured).resolve() if configured else ROOT / ".tools/java-atk/lib"
+                wrapper, library = bridge / "java-atk-wrapper.jar", bridge / "libatk-wrapper.so"
+                if wrapper.is_file() and library.is_file():
+                    options += ["-Djavax.accessibility.assistive_technologies=org.GNOME.Accessibility.AtkWrapper",
+                                "-Djava.library.path=" + str(bridge)]
+                    class_path.append(str(wrapper))
+                    environment = os.environ.copy()
+                    existing = environment.get("LD_LIBRARY_PATH")
+                    environment["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(bridge), existing)))
+                elif configured:
+                    raise RuntimeError("Java ATK Wrapper requires java-atk-wrapper.jar and libatk-wrapper.so in the configured folder.")
+            command = [str(self.java)] + options + ["-cp", os.pathsep.join(class_path),
+                                                    "AwtPlayground" if kind == "awt" else "Playground"]
         else:
             executable = sys.executable
             if kind == "qt" and sys.platform.startswith("linux"):
@@ -141,7 +160,7 @@ class FixtureSession:
                 self.inspector_path = directory / "model.json"
                 environment["OBJECT_STUDIO_FIXTURE_DATA"] = str(self.inspector_path)
         try:
-            self.stderr = tempfile.TemporaryFile() if kind == "javafx" else None
+            self.stderr = tempfile.TemporaryFile() if self.java is not None else None
             self.process = subprocess.Popen(command, cwd=str(ROOT), env=environment, stderr=self.stderr,
                                             stdout=subprocess.DEVNULL if quiet else None)
         except OSError:
@@ -158,7 +177,7 @@ class FixtureSession:
                 self.stderr.seek(0)
                 detail = self.stderr.read(2000).decode("utf-8", "replace").strip()
                 if detail:
-                    raise RuntimeError("JavaFX: " + detail)
+                    raise RuntimeError(SUFFIX[self.kind] + ": " + detail)
             raise RuntimeError("The selected fixture exited. Launch a new session.")
 
     def close(self):
@@ -606,7 +625,8 @@ def apply_collection_data(item, fixture):
                                           "supported", MODEL_SOURCE))
         props["table_visible"] = property_value(True, "supported", MODEL_SOURCE)
     elif kind == "os-headers" and fixture == "swing" and item["role"] == "table":
-        if isinstance(content, list) and all(isinstance(header, str) for header in content):
+        if (props.get("headers", {}).get("status") != "supported"
+                and isinstance(content, list) and all(isinstance(header, str) for header in content)):
             props["headers"] = property_value(content, "supported", MODEL_SOURCE)
     elif kind == "os-value" and fixture == "qt" and item["role"] in ("spinbox", "date"):
         if isinstance(content, dict) and type(content.get("value")) in (str, int):
@@ -874,9 +894,10 @@ def normalize(raw, fixture, window, source):
             role = "group"
         if named_group or label in ("Panel A", "Panel B", "Details"):
             panel = label
-        if ((role in ("listitem", "menuitem") or (role == "label" and "Java" in source)) and
+        if ((role in ("listitem", "menuitem") or (role == "label" and (fixture == "swing" or "Java" in source))) and
                 list_id is not None and not ignored):
-            choices_by_id[list_id].append((label, props.get("visible", {}).get("value")))
+            choices_by_id[list_id].append((label, props.get("visible", {}).get("value"),
+                                           props.get("selected", {}).get("value")))
             collection_nodes.setdefault(list_id, []).append(node_observation(raw, index, paths))
         if role in ("combobox", "list"):
             if list_id is None:
@@ -912,6 +933,8 @@ def normalize(raw, fixture, window, source):
             role = "textbox"
         item = dict(row, role=role, label=label, window=window.split(" · ")[0], tab=tab, panel=panel, tab_path=path,
                     ancestors=ancestors, fixture_key=row.get("key", ""), properties=props)
+        if fixture == "swing" and marker.startswith(("os-headers:", "os-colors:", "os-combobox-scrollable:")):
+            item.setdefault("fixture_data", marker)
         if "Java" in source and visible and role in ("list", "table"):
             item["rect"] = collection_bounds(raw, index)
         observations.append((index, item))
@@ -939,6 +962,10 @@ def normalize(raw, fixture, window, source):
         item["layout_order"] = [offsets[path]]
         offsets[path] += 1
         props = item["properties"]
+        if (fixture == "swing" and sys.platform.startswith("linux") and item["role"] == "combobox"
+                and props.get("caption_method", {}).get("value") == "provider_relation"):
+            # The Swing bridge can expose the selected option as the native name.
+            item["label"] = props["caption"]["value"]
         if item["role"] == "date":
             for value in pending_scalars.get(index, []) + [props.get("value", {}).get("value")]:
                 if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
@@ -946,12 +973,16 @@ def normalize(raw, fixture, window, source):
                     break
         options = choices_by_id.get(index, [])
         if options:
-            props["options"] = property_value([label for label, _ in options], "supported", source)
+            props["options"] = property_value([label for label, _, _ in options], "supported", source)
             props["visible_options"] = property_value(
-                list(dict.fromkeys(label for label, visible in options if visible is True)), "supported", source)
+                list(dict.fromkeys(label for label, visible, _ in options if visible is True)), "supported", source)
             props["options_coverage"] = (property_value("complete", "supported", source)
                                          if len(options) == option_totals.get(index)
                                          else property_value(status="unknown", source="Accumulated accessibility observations"))
+            if fixture == "swing" and item["role"] == "combobox" and not props.get("selection", {}).get("value"):
+                selected = [label for label, _, checked in options if checked is True]
+                if len(selected) == 1:
+                    props["selection"] = property_value(selected, "supported", source)
         if table_cells.get(index) and "cells" not in props:
             props["cells"] = property_value(table_cells[index], "supported", source)
         if item["role"] == "tree":
@@ -1080,7 +1111,7 @@ def scan(session, title, cancelled):
                 if len(candidates) == 1:
                     candidates[0]["fixture_tooltip"] = hints[identity]
     results, coverage = normalize(rows, session.kind, title, source)
-    if not results:
+    if not results and not sys.platform.startswith("linux"):
         raise RuntimeError("The accessibility backend returned no fixture components.")
     if session.kind == "qt" and title == session.titles[0] and isinstance(models, dict):
         active_tabs = models.get("active_tabs")
@@ -1131,6 +1162,10 @@ def fixture_window_record(session, title, source, bounds, version=None, native=N
     observation = {"bounds": bounds}
     if native:
         observation.update(node_observation([native], 0, {0: ()}))
+        if sys.platform.startswith("linux"):
+            count = native.get("native_properties", {}).get("child_count")
+            if count:
+                fields["accessible_children"] = count
     return observed(dict(window=title.split(" · ")[0], label=title, role="window", properties=fields,
                          observation=observation), session.kind, source)
 

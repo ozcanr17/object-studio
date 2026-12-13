@@ -74,6 +74,7 @@ FIELDS = {
     "window_width": "Pencere genişliği", "window_height": "Pencere yüksekliği",
     "pid": "Örnek işlem kimliği (PID)", "window_pid": "Pencere işlem kimliği", "window_id": "Yerel pencere kimliği",
     "application_id": "Uygulama kimliği", "app_version": "Uygulama sürümü", "root_directory": "Çalışma dizini",
+    "accessible_children": "Doğrudan erişilebilir alt nesne sayısı",
     "display_text": "Ekrandaki yazı", "validation_state": "Girdi doğrulaması",
     "minimum": "En düşük değer", "maximum": "En yüksek değer",
     "caption_tooltip": "Etiket ipucu", "tooltip": "Nesne ipucu",
@@ -173,6 +174,8 @@ EXPORT_FIELD_TIPS = {
     "window_y": ("Son gözlenen pencerenin üst ekran konumu.", "Last observed top screen coordinate."),
     "window_width": ("Son gözlenen pencere genişliği.", "Last observed window width."),
     "window_height": ("Son gözlenen pencere yüksekliği.", "Last observed window height."),
+    "accessible_children": ("Sağlayıcının doğrudan pencere altında bildirdiği alt nesne sayısı.",
+                            "Number of immediate children reported by the window's accessibility provider."),
     "application_id": ("Kayıtlı sentetik örneğin sabit kimliği.", "Stable identity of the registered sample."),
     "pid": ("Başlatıcının doğruladığı örnek süreç kimliği. Oturum boyunca geçerlidir.",
             "Sample process ID verified by the launcher. Valid for the current session."),
@@ -466,7 +469,10 @@ kendisinden bildirir. Daire rengini değiştirip farkı incelemek için çizim a
 
 <h3>Okuma ve değiştirme nasıl çalışır?</h3>
 <p>Qt nesneleri Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okunur.
-JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir.</p>
+Linux’ta Java ATK Wrapper hazırsa <code>bash open-awt.sh</code> ve
+<code>bash open-swing.sh</code> ile AWT ve Swing örneklerini açıp nesnelerini okuyabilirsiniz.
+JavaFX örneğinin yerel modeli ayrı bir kaynak olarak gösterilir. Linux’ta sınanan
+JavaFX sürümleri AT-SPI üzerinden yalnızca pencereyi yayımladı.</p>
 <p><b>Oku</b> güncel bir tarama yapar. Değiştirme işlemlerinde Object Studio önce
 tek bir hedefi doğrular, sonra isteği örneğe ait geçici yerel oturum üzerinden iletir.
 Qt veya JavaFX örneği kendi nesnesini değiştirir. Object Studio ardından açık örnek
@@ -566,8 +572,11 @@ click <b>Compare</b> to review the previous and current values. The Qt sample's
 <b>Geometry canvas</b> under <b>Graphics</b> reports four sampled colors from its rendered
 surface. Click the canvas to change the circle color and compare the new observation.</p>
 <h3>How reads and changes work</h3>
-<p>Qt uses UI Automation on Windows and AT-SPI on Linux. The JavaFX model is identified
-as a separate source. <b>Read</b> refreshes the observation. For changes, Object Studio first
+<p>Qt uses UI Automation on Windows and AT-SPI on Linux. With Java ATK Wrapper configured
+on Linux, use <code>bash open-awt.sh</code> and <code>bash open-swing.sh</code> to inspect the AWT
+and Swing samples. The JavaFX model is identified as a separate source. The JavaFX versions
+tested on Linux published only the window over AT-SPI. <b>Read</b> refreshes the observation.
+For changes, Object Studio first
 verifies a unique target, then sends a local request to the launched sample.
 The sample applies the change and Object Studio reads the current state again. This works
 offline with the required dependencies. The Target window list shows synthetic samples registered by the project launchers.</p>

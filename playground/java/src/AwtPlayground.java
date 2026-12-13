@@ -64,6 +64,7 @@ public class AwtPlayground {
 
     private static void show() {
         Frame window = new Frame("Settings Window · AWT");
+        window.getAccessibleContext().setAccessibleName(window.getTitle());
         window.setLayout(new GridLayout(0, 2, 8, 8));
         TextField name = new TextField("Sample");
         name.getAccessibleContext().setAccessibleName("Name");

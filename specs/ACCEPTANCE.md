@@ -53,6 +53,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 | WIN-02 | Windows Qt ve Java fixture erişim desteği ayrı ayrı doğrulandı veya BLOCKED. |
 | LNX-01 | RHEL/CentOS ev VM'de aynı kaynak ağacı başlatıldı ve Qt UI gözlemlendi. |
 | LNX-02 | Linux Qt/Swing/GTK fixture desteği ayrı ayrı doğrulandı veya BLOCKED. |
+| LNX-03 | Qt, JavaFX, AWT ve Swing için Linux denetimi gerçek AT-SPI kaynağını ve alan kaynaklarını kaydeder. Yalnız pencere yayımlayan sağlayıcı `window_only` olarak kayda geçer. |
 | XPL-01 | Python 3.6 ve 3.11 kaynak uyumluluğu ayrı test edildi; OS Python değiştirilmedi. |
 | XPL-02 | Her platforma özgü kurulum/başlatma ve offline manifestler mevcut. |
 | XPL-03 | Ortak sentetik katalog, Unicode, çakışma ve export çıktısı iki platformda tutarlı. |
