@@ -27,6 +27,25 @@ Aşağıdaki bilgileri aracın yardım sayfasından veya yetkili geliştiricisin
 5. Bir seferde yalnız bir araç işlem yapsın. Sonucu farklı bir alandan veya hedefteki görünür değişimden kontrol edin. Örneğin bir seçimin ardından salt okunur seçim metnini okuyun. Süre ölçerken ilk keşfi ve sonraki okumayı ayırın. Aynı işlemi beş kez tekrarlayıp ortanca süreyi kaydedin.
 6. Uygulamayı yeniden açın, aynı etiket ve farklı sekme yoluyla eşleşmenin korunduğunu kontrol edin. Sonuçları ve açık sorunları [devir notuna](handoff.md) özetleyin.
 
+## Boş etiket için kullanıcıyla karar verme
+
+Diğer inceleyicide bir alan adı görmek o adın kaynağını göstermez. Yalnızca proje laboratuvarında her fark için aşağıdaki sorulardan eksik olanı sorun. Yanıt yoksa sonucu belirsiz bırakın.
+
+| Gözlem | Sorulacak soru | Sonraki test |
+| --- | --- | --- |
+| İkinci araç bir ad gösteriyor | Bu metin hangi ham alandan geliyor, araç kendisi mi türetiyor? | Ham `label`, `properties.caption`, `properties.caption_method`, `alias` ve `locator` değerlerini ayrı karşılaştırın. |
+| Solda aynı hizada bir yazı var | Aynı grupta başka bir alan da bu yazıya aday mı? | İkinci aday ekleyin. Tekil bağ kanıtı kalmıyorsa otomatik eşleşmeyi reddedin. |
+| Aynı ad iki kez görünüyor | Hangi üst sekme, iç sekme ve grup açık? | `Profiles` ve `Defaults` altındaki `Mode` alanlarını ayrı gözlemleyin. |
+| Bir araçta 20 alan, diğerinde 5 alan var | Aynı nesne ve anda tam alanlar mı dışa aktarıldı? | Ham sağlayıcı kaydı, katalog ve seçili dışa aktarım alanlarını ayrı sayın. |
+
+CSV kopyasında örnek sonuçları temizleyin. Değerleri tutarlı sentetik simgelerle değiştirin. Aynı etikete iki yerde aynı simgeyi verin. Eksik alan, boş metin, `false` ve sıfır ayrımını koruyun. Makine adı, kullanıcı adı, PID, gerçek dosya yolu ve ekran görüntüsü eklemeyin. Örnek bir satır aşağıda verilmiştir.
+
+```csv
+11,X11,Sentetik,Boş ad,Tab_A > Group_B > Field_1,Tek aday,label boş,Caption_A,Kaynak bilinmiyor,,Bağ açıkça yayımlandı mı?
+```
+
+Yanıtı doğrudan eşleştirme kuralına dönüştürmeyin. Önce [küçük bir regresyon testi](../.agents/skills/fixture-review/SKILL.md) oluşturun. Tekil ve çelişkili örnekleri ayrı sınayın. Kural ancak gözlemle doğrulanıp geliştirici tarafından incelendikten sonra değişsin.
+
 ## Verileri karşılaştırma ve olası birleştirme
 
 İlk tercih çevrimdışı, salt okunur ve belgelenmiş bir veri çıktısıdır. Betikleri içe aktarıp çalıştırmayın. Mevcut araç yalnız ekranda gösterim sunuyorsa önce CSV’yi elle doldurun. Otomatik eşleme için gerçek biçimi temsil eden birkaç sentetik örnek ve alan sözlüğü yeterlidir.

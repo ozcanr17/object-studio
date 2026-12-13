@@ -2,6 +2,15 @@
 
 Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya çevrimdışı AI’ya verin. Güncel kanıtlar için [handoff.md](handoff.md), kapsam için [AGENTS.md](../AGENTS.md), kabul ölçütleri için [specs/](../specs/) belgelerini okuyun. Object Studio yalnızca depodaki yetkili sentetik laboratuvar örnekleriyle doğrulanır.
 
+## Küçük bağlamla çalışmaya başlama
+
+Proje kökünü açın. Model dosya okuyamıyorsa önce `AGENTS.md`, [devir notunun](handoff.md) ilgili bölümü ve aşağıdaki kaynak haritasından tek bir işlev ile testini verin. Terminal erişimi yoksa komutu yerel geliştirici çalıştırsın. Modele yalnız sentetik girdi, beklenen sonuç ve gerektiği kadar ayıklanmış hata metni verin. Kodun çalışması için model gerekmez.
+
+1. Bir oturumda tek belirti seçin. Örneğin **aynı sekmedeki iki alan tek etiketi paylaşıyor**. Mevcut davranışı önce testle gösterin. [Etiket inceleme görevi](../.agents/skills/fixture-review/SKILL.md) doğrudan metin olarak da kullanılabilir.
+2. Kırılmanın ilk görüldüğü aşamayı bulun. Pencere yoksa oturumu, pencere var ama çocuk yoksa sağlayıcıyı, ham nesne var ama katalogda yoksa `capture.normalize` ve `catalog.Catalog.merge` işlevlerini inceleyin. Diğer inceleyicinin gözlemi yeni bir sentetik test önerebilir. Uygulama diğer aracın kurallarını kendiliğinden öğrenmez.
+3. Değişiklikten sonra aynı testi tekrarlayın. Aşağıdaki doğrulama sırasını izleyin. [Doğrudan başlatma](direct_desktop.md) ve kayıtlı model sonuçlarını ayrı yazın. Tek bir ortamda geçen testi tüm platformlara genellemeyin.
+4. Oturum kesilmeden önce `docs/handoff.md` içinde güncel hedefi, değişen dosyaları, son geçen ve ilk başarısız komutu, kalan tek sonraki adımı belirtin. Git varsa `git status --short` ve `git diff --stat` ile kaydedilmemiş işi kontrol edin. Arşivde Git yoksa sürüm numarasını ve değişen kaynakların yerel kopyasını saklayın. Yeni oturumda önce son testi tekrarlayın.
+
 ## Yeni oturum için JavaFX ve diğer Inspector
 
 [Inspector ile Preloader](offline_setup.md#inspector-ile-javafx-preloader) tam uygulama testidir. `tests/java/FxStartupCheck.java` ise yalnızca tek seferlik okuma deneyi. İkisini ayrı değerlendirin. Çalışan entegrasyon `playground/java/preloader/InventoryPreloader.java` ve `capture.scan_javafx_model` kullanır. Preloader sınıfını derlemek için `tools.build_fx_preloader` yeterlidir. Uygulama JAR’ını yeniden üretmeyin. `tests/test_preloader.py` başlatma koşullarını, `tests/preloader_linux.py` gerçek iki pencereli akışı kontrol eder. Uygulamadaki model ve Preloader kaynağı ayrı kalmalıdır.
@@ -12,7 +21,7 @@ Sahadaki ilk koşum için [adım adım devir planını ve geri getirilecek dosya
 
 [Linux oturum rehberinden](linux_sessions.md) başlayın. Terminaldeki root ile masaüstü menüsünün kullanıcısı farklı olabilir. Aynı UID, grafik oturumu, AT-SPI erişimi ve desteklenen laboratuvar kimliğini ayrı ayrı doğrulayın. Hesaplar arası erişim açmayın. Eksik sağlayıcıyı boş veri olarak kaydetmeyin.
 
-Kaydı olmayan iki Linux laboratuvarında yol, `fixture_registry.IndependentLab` → `capture` → `platforms/atspi.py` şeklindedir. `lab_actions` gerçek arayüzlerden izin verilen işlemleri türetir. `lab_action` güncel adresi ve durumu sınar. `fixture_client.Fixture(existing_pid=...)` aynı yolu grafik arayüzü açmadan kullanır. [SikuliX sınaması](sikulix_automation.md#bağımsız-linux-laboratuvarı)
+Doğrudan başlatılan proje laboratuvarlarında yol `fixture_registry.IndependentLab` → `capture` → Linux'ta `platforms/atspi.py`, Windows'ta `platforms/windows.py` şeklindedir. `lab_actions` gerçek arayüzlerden izin verilen işlemleri türetir. `lab_action` güncel adresi ve durumu sınar. `fixture_client.Fixture(existing_pid=...)` Linux'ta Inspector açmadan kullanılabilir. [SikuliX sınaması](sikulix_automation.md#bağımsız-linux-laboratuvarı)
 
 Standart JavaFX, kayıtlı sentetik model ve `AccessibleFxLab.java` farklı deneylerdir. Sonuncusu `FxPlayground.java` ile sahneyi paylaşır, etkin sayfanın bazı denetimlerini Java ATK Wrapper’a sunar. Tam JDK 11 ile sınandı. Java 25’te önce `jdk.unsupported.desktop` modülünü doğrulayın. Sonraki testte gerçek kontrolün durumunu bağımsız bir sonuç alanından okuyun. Bir düğmeye basılmasını iş sonucuyla eş tutmayın. Java kaynakları değişirse laboratuvar JAR’ını güncelleyin.
 
