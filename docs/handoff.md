@@ -35,6 +35,7 @@ CentOS Linux 8.0.1905 x86_64, X11, Python 3.6.8, PyAT-SPI 2.26 ve sistem AT-SPI 
 
 - AWT ve Swing için GNOME Java ATK Wrapper 0.38, uyumlu özel ATK 2.36 ve ATK Bridge/AT-SPI 2.38 kitaplıkları yalnız örnek JVM’lerine verildi. VM’de `xprop` bulunmadığından laboratuvar JAR’ı mevcut özel `AT_SPI_BUS_ADDRESS` ile başlayan GNOME sınıfıyla yerelde hazırlandı. JNI ve veriyi taşıyan AT-SPI gerçek. Sistem paketleri veya grafik oturumu ayarları değiştirilmedi. Dağıtım için köprüye ait uyumlu ve onaylı dosyaları yerelde hazırlayın. [Köprü çalışma ortamı](offline_setup.md#awt-ve-swing-ile-gerçek-at-spi)
 - Bağımsız olarak açılan AWT ve Swing örneklerinde Inspector’ın Canlı Tarama akışı ve `Name` değeri ayrı D-Bus oturumlarıyla doğrulandı. Hedef kutusunda parça yazarak seçim ve geçersiz girdinin kayıt oluşturmaması, gerçek Windows Qt/JavaFX örnekleriyle Türkçe ve İngilizce sınandı. [Linux Inspector](../.evidence/atspi-inspector.log) · [Hedef araması](../.evidence/target-search.log)
+- Python 3.6 ve 3.11’de 36’şar birim testi ve Windows masaüstü regresyonu geçti. Her iki çevrimdışı arşivin SHA-256 değerleri, başlatıcıları ve örnek kataloğu doğrulandı. Linux arşivi boş bir dizine çıkarıldı. CentOS root oturumunda teşhis ve dört örneğin yerel erişilebilirlik denetimi, ayrıca hazırlanan Java ATK Wrapper ile aynı sonuçları verdi. [CentOS arşiv koşumu](../.evidence/atspi-package-centos.log)
 
 ### Bağımsız hedefler ve türe uygun kontrol
 
