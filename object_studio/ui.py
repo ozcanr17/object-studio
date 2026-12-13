@@ -16,7 +16,7 @@ from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, 
                       scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
-from .drafts import TYPES, catalog_targets, draft_module, draft_types, technical_type
+from .drafts import TYPES, catalog_draft_module, catalog_targets, draft_module, draft_types, technical_type
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
@@ -1239,10 +1239,10 @@ class Studio(W.QMainWindow):
         self.template_list = W.QListWidget()
         self.template_list.setAccessibleName(tr_text("Nesne türü"))
         self.template_list.setStyleSheet("QListWidget::item { padding: 6px 10px; }")
-        self.template_list.addItems([tr_text("Tüm taslaklar") + "  ·  " + str(len(TYPES))] + list(TYPES))
+        self.template_list.addItems([tr_text("Tüm taslaklar") + "  ·  " + str(len(TYPES)),
+                                     tr_text("Katalogdan test modülü")] + list(TYPES))
         sidebar.addWidget(self.template_list)
-        self.template_list.setCurrentRow(1 + TYPES.index("textbox"))
-        sidebar.addWidget(button(tr_text("Tüm taslaklar"), lambda: self.template_list.setCurrentRow(0)))
+        self.template_list.setCurrentRow(2 + TYPES.index("textbox"))
         body.addWidget(label(tr_text("Test taslakları") + "  ·  Python / SikuliX", "heading"))
         self.template_target = ObjectTypeFilter()
         self.template_target.setAccessibleName(tr_text("Katalog değişkeni"))
@@ -1258,8 +1258,10 @@ class Studio(W.QMainWindow):
         body.addWidget(self.template_code, 1)
         footer = W.QHBoxLayout()
         footer.addStretch()
-        footer.addWidget(button(tr_text("Kodu kopyala"), self.copy_template))
-        footer.addWidget(button(tr_text("Dışa Aktar…"), self.save_template, primary=True))
+        self.template_copy_button = button(tr_text("Kodu kopyala"), self.copy_template)
+        self.template_save_button = button(tr_text("Dışa Aktar…"), self.save_template, primary=True)
+        footer.addWidget(self.template_copy_button)
+        footer.addWidget(self.template_save_button)
         body.addLayout(footer)
         self.template_list.currentRowChanged.connect(self.show_template)
         self.template_target.activated.connect(self.bind_template)
@@ -1270,46 +1272,74 @@ class Studio(W.QMainWindow):
             return
         self.template_targets = catalog_targets(self.catalog.records)
         self.template_choices = {kind: name for kind, name in self.template_choices.items()
-                                 if name in self.template_targets.get(kind, {})}
+                                 if name is None or name in self.template_targets.get(kind, {})}
         focus = (key(self.active_record), self.active_record["alias"]) if self.active_record else None
         if focus and focus != self.template_focus:
             name = self.active_record["alias"]
             for kind in draft_types(self.active_record):
-                if kind in TYPES and name in self.template_targets.get(kind, {}):
+                if name in self.template_targets.get(kind, {}):
                     self.template_choices[kind] = name
-                    self.template_list.setCurrentRow(1 + TYPES.index(kind))
+                    if self.template_list.currentRow() != 1:
+                        self.template_list.setCurrentRow(2 + TYPES.index(kind))
                     break
         self.template_focus = focus
         self.show_template()
 
     def bind_template(self):
-        kind = TYPES[self.template_list.currentRow() - 1]
-        self.template_choices[kind] = self.template_target.currentData()
-        self.show_template()
+        row = self.template_list.currentRow()
+        if row >= 2:
+            self.template_choices[TYPES[row - 2]] = self.template_target.currentData()
+            self.show_template()
 
     def show_template(self):
         row = self.template_list.currentRow()
         if row < 0:
             return
-        kinds = (TYPES[row - 1],) if row else TYPES
-        bindings = {kind: self.template_targets[kind][name] for kind, name in self.template_choices.items()
-                    if name and kind in kinds}
-        self.template_target.setVisible(bool(row))
+        self.template_target.setVisible(row >= 2)
         self.template_target.clear()
-        if row:
-            kind = kinds[0]
+        available = True
+        if row == 1:
+            code, included, excluded = catalog_draft_module(self.catalog.records)
+            available = bool(included)
+            text = tr_text("{} kontrol hazır · {} nesne kapsam dışında.").format(included, excluded)
+            if available:
+                text += " " + self.template_objects_hint()
+            else:
+                text += " " + tr_text("Geçerli alias ve benzersiz seçicisi olan bir katalog nesnesi ekleyin.")
+                code = ""
+            self.template_filename = "object_studio_catalog_checks.py"
+        elif row >= 2:
+            kind = TYPES[row - 2]
+            targets = self.template_targets.get(kind, {})
+            name = self.template_choices.get(kind)
+            if kind not in self.template_choices and len(targets) == 1:
+                name = next(iter(targets))
+            bindings = {kind: targets[name]} if name is not None else {}
             self.template_target.addItem(tr_text("Genel taslak · Nesneyi parametre olarak verin"))
-            for name in sorted(self.template_targets.get(kind, {})):
-                self.template_target.addItem("objects." + name, name)
+            for alias in sorted(targets):
+                self.template_target.addItem("objects." + alias, alias)
             if bindings:
-                self.template_target.setCurrentIndex(self.template_target.findData(self.template_choices[kind]))
-            text = (tr_text("objects parametresine dışa aktardığınız katalog modülünü verin.") if bindings else
+                self.template_target.setCurrentIndex(self.template_target.findData(name))
+            text = (self.template_objects_hint() if bindings else
                     tr_text("target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi"))
+            code = draft_module((kind,), bindings)
+            self.template_filename = "{}_template.py".format(kind)
         else:
+            bindings = {kind: self.template_targets[kind][name] for kind, name in self.template_choices.items()
+                        if name is not None}
             text = tr_text("{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.").format(len(bindings))
+            if bindings:
+                text += " " + self.template_objects_hint()
+            code = draft_module(TYPES, bindings)
+            self.template_filename = "object_studio_templates.py"
         self.template_tip.setText(text + " " + tr_text("Taslaklar kendiliğinden çalışmaz. İşlemler sağlayıcı desteğine bağlıdır."))
-        self.template_code.setPlainText(draft_module(kinds, bindings))
-        self.template_filename = ("{}_template.py".format(kinds[0]) if row else "object_studio_templates.py")
+        self.template_code.setPlainText(code)
+        self.template_copy_button.setEnabled(available)
+        self.template_save_button.setEnabled(available)
+
+    def template_objects_hint(self):
+        project = self.settings.value("objects_project", "playground")
+        return tr_text("Dışa aktardığınız {}_objects_lib.py modülünü objects parametresine verin.").format(project)
 
     def copy_template(self):
         W.QApplication.clipboard().setText(self.template_code.toPlainText())

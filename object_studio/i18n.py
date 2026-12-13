@@ -4,10 +4,14 @@ ENGLISH = {
     "Nesne kataloğu": "Object catalog",
     "Test taslakları": "Test templates",
     "Tüm taslaklar": "All templates",
+    "Katalogdan test modülü": "Test module from catalog",
+    "{} kontrol hazır · {} nesne kapsam dışında.": "{} checks ready · {} objects excluded.",
+    "Geçerli alias ve benzersiz seçicisi olan bir katalog nesnesi ekleyin.":
+        "Add a catalog object with a valid alias and a unique locator.",
     "Katalog değişkeni": "Catalog variable",
     "Genel taslak · Nesneyi parametre olarak verin": "Generic template · Pass the object as an argument",
-    "objects parametresine dışa aktardığınız katalog modülünü verin.":
-        "Pass the exported catalog module as objects.",
+    "Dışa aktardığınız {}_objects_lib.py modülünü objects parametresine verin.":
+        "Pass your exported {}_objects_lib.py module as objects.",
     "target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi":
         "Pass a catalog object as target, for example objects.object_name.",
     "{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.":

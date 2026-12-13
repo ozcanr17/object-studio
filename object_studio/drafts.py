@@ -11,7 +11,7 @@ def technical_type(role):
 
 def draft_types(record):
     kind = technical_type(display_role(record))
-    yield kind
+    yield kind if kind in TYPES else "custom"
     if kind in ("combobox", "comboboxlist"):
         yield "combobox_item"
     if unit_target(record) and kind != "unit_button":
@@ -123,7 +123,7 @@ for _role in ("cell", "menu", "menuitem", "listitem", "header", "image", "link",
 TYPES = tuple(_blocks)
 
 
-def draft(kind, record=None):
+def draft(kind, record=None, *, per_object=False):
     args, code = _blocks[kind]
     if kind == "unit_button" and record and record["role"] == "button":
         args, code = _blocks["button"]
@@ -137,19 +137,36 @@ def draft(kind, record=None):
     if args:
         params.append(args)
     params.append("seconds=2")
-    lines = ["def check_{}({}):".format(kind, ", ".join(params))]
+    alias = None
     if record is not None:
         alias = record["alias"]
         if not valid_alias(alias) or record.get("ambiguous") or kind not in draft_types(record):
             raise ValueError("Invalid catalog binding")
+    name = alias if per_object and alias is not None else kind
+    lines = ["def check_{}({}):".format(name, ", ".join(params))]
+    if alias is not None:
         lines.append("    target = objects." + alias)
     lines.extend("    " + line for line in code.splitlines())
     return "\n".join(lines) + "\n"
 
 
 def draft_module(kinds, bindings):
-    blocks = [draft(kind, bindings.get(kind)) for kind in kinds]
+    return _module(draft(kind, bindings.get(kind)) for kind in kinds)
+
+
+def catalog_draft_module(records):
+    """Generate one check per unambiguous catalog component."""
+    targets = catalog_targets(records)
+    blocks = []
+    for record in records:
+        kind = next(draft_types(record))
+        if record["alias"] in targets.get(kind, {}):
+            blocks.append(draft(kind, record, per_object=True))
+    return _module(blocks), len(blocks), len(records) - len(blocks)
+
+
+def _module(blocks):
     return ("# -*- coding: utf-8 -*-\n# Python 2.7 / SikuliX - Object Studio\n"
-            "# Pass an open Fixture session and a target or the exported objects module.\n"
+            "# Pass an open Fixture session and a target or the exported <project>_objects_lib module.\n"
             "# See docs/sikulix_automation.md for supported providers and inputs.\n\n"
             + "\n\n".join(blocks))
