@@ -67,7 +67,7 @@ Her kriter için PASS / FAIL / BLOCKED / NOT RUN, kanıt ve çalıştırılan ko
 
 ## Qt ve JavaFX hızlı masaüstü kontrolü
 
-- Bağımsız başlatıcılardan açılan kayıtlı Qt ve JavaFX örnekleri Hedef listesinde görünür. Hızlı tarama seçili pencereyi, derin tarama örnek oturumunun açık pencerelerini gözler. JavaFX, platform arşivindeki SDK kitaplıkları ve hazır JAR ile çevrimdışı açılır. Yerel JavaFX modeli ile işletim sistemi erişilebilirlik kaynağı ayırt edilir.
+- Bağımsız başlatıcılardan açılan kayıtlı Qt ve JavaFX örnekleri Hedef pencere listesinde görünür. Tek Canlı Tarama denetimi, seçili örnek oturumunun açık ana ve ikincil pencerelerini birlikte gözler. JavaFX, platform arşivindeki SDK kitaplıkları ve hazır JAR ile çevrimdışı açılır. Yerel JavaFX modeli ile işletim sistemi erişilebilirlik kaynağı ayırt edilir.
 - Kısa açılır liste ve kaydırılabilir açılır liste farklı tür adları kullanır. Kaydırılabilir örnekte son seçeneğe doğrudan ulaşılır. Onay kutusu, radyo düğmesi ve iki durumlu anahtar ayrı gösterilir. Kaydırıcı değer alır. Sayı alanına değer girilebilir ve oklarla değiştirilebilir.
 - Apply doğrulaması düzenlenen değer ve uygulanan değeri ayırır. Süre sonunda eşleşme görülmezse zaman aşımı raporlanır.
 - Ana ve iç sekmeler kataloğa kendi Python adlarıyla girer. Kullanıcı hedef örnekte elle sekme değiştirdikten sonra bilinen bir bileşenden işlem isteyebilir. Doğru sekmenin açıldığı ve ilgili seçicinin tekil olduğu doğrulanır.

@@ -581,6 +581,8 @@ def check_standalone(studio, kind, evidence):
         target_index = studio.targets.findData(session.id)
         assert target_index >= 0, (kind, session.id)
         studio.targets.setCurrentIndex(target_index)
+        assert studio.targets.mapTo(studio, C.QPoint()).x() < studio.live_button.mapTo(studio, C.QPoint()).x()
+        assert studio.live_button.mapTo(studio, C.QPoint()).x() < studio.pick_button.mapTo(studio, C.QPoint()).x()
         check(studio, kind, evidence)
         studio.set_target(None)
         assert process.poll() is None, "Detaching Inspector closed the standalone fixture"

@@ -106,9 +106,6 @@ def stylesheet(theme):
         QPushButton#primary {{ background:{accent}; color:{accent_text}; border-color:{accent}; }}
         QPushButton#primary:hover {{ border-color:{text}; }}
         QPushButton#primary:disabled {{ background:{input}; color:{muted}; border-color:{border}; }}
-        QPushButton[scanMode="quick"] {{ border-top-right-radius:0; border-bottom-right-radius:0; border-right:0; }}
-        QPushButton[scanMode="deep"] {{ border-top-left-radius:0; border-bottom-left-radius:0; }}
-        QPushButton[scanMode]:checked:enabled {{ background:{hover}; color:{accent}; }}
         QPushButton:disabled, QLineEdit:disabled, QComboBox:disabled {{ color:{muted}; background:{input}; }}
         QPushButton:focus, QLineEdit:focus, QComboBox:focus, QTreeWidget:focus, QListWidget:focus {{ border:1px solid {accent}; }}
         QLineEdit#alias[editState="error"] {{ color:{error}; border-color:{error}; }}
@@ -612,7 +609,6 @@ class Studio(W.QMainWindow):
         self.items = []
         self.open_tabs = {}
         self.live_seen = set()
-        self.deep_capture = self.settings.value("capture_mode", "deep") != "quick"
         self.typography = Typography()
         self.font_family, self.font_style = self.typography.resolve(
             self.settings.value("font_family", "Noto Sans"), self.settings.value("font_style", "Regular"))
@@ -805,32 +801,9 @@ class Studio(W.QMainWindow):
         capture_bar = W.QHBoxLayout(toolbar)
         capture_bar.setContentsMargins(0, 0, 0, 0)
         capture_bar.setSpacing(8)
-        self.live_button = button(tr_text("Canlı Tarama"), self.toggle_live,
-                                  tr_text("Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2"), True)
-        capture_bar.addWidget(self.live_button)
-
-        modes = W.QHBoxLayout()
-        modes.setSpacing(0)
-        self.scan_modes = W.QButtonGroup(toolbar)
-        for name, key, tip in (
-                ("Hızlı", "quick", "Seçili örnekte yalnızca seçtiğiniz pencereyi tarayın."),
-                ("Derin", "deep", "Seçili örneğin ana ve açık ikincil pencerelerini tarayın.")):
-            deep = key == "deep"
-            control = button(tr_text(name), lambda checked, deep=deep: self.set_capture_mode(deep), tr_text(tip))
-            control.setProperty("scanMode", key)
-            control.setCheckable(True)
-            control.setChecked(deep == self.deep_capture)
-            self.scan_modes.addButton(control)
-            modes.addWidget(control)
-        capture_bar.addLayout(modes)
-
-        self.pick_button = button(tr_text("Tıklayarak Seç"), self.arm_pick,
-                                  tr_text("Açık örnekte tıkladığınız nesneyi kataloğa ekleyin veya seçin. Ctrl+1"))
-        capture_bar.addWidget(self.pick_button)
-        capture_bar.addSpacing(2)
-        target_label = label(tr_text("Hedef"), "muted")
+        target_label = label(tr_text("Hedef pencere"), "muted")
         self.targets = W.QComboBox(objectName="captureTarget")
-        self.targets.setAccessibleName(tr_text("Hedef"))
+        self.targets.setAccessibleName(tr_text("Hedef pencere"))
         self.targets.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.targets.setMinimumContentsLength(24)
         self.targets.setMaxVisibleItems(10)
@@ -841,11 +814,16 @@ class Studio(W.QMainWindow):
         self.raise_target_button = self.alias_icon(tr_text("Hedefi Öne Getir"), self.raise_target)
         for widget in (target_label, self.targets, self.raise_target_button):
             capture_bar.addWidget(widget)
-        return toolbar
 
-    def set_capture_mode(self, deep):
-        self.deep_capture = deep
-        self.settings.setValue("capture_mode", "deep" if deep else "quick")
+        capture_bar.addSpacing(2)
+        self.live_button = button(tr_text("Canlı Tarama"), self.toggle_live,
+                                  tr_text("Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2"), True)
+        capture_bar.addWidget(self.live_button)
+
+        self.pick_button = button(tr_text("Tıklayarak Seç"), self.arm_pick,
+                                  tr_text("Açık örnekte tıkladığınız nesneyi kataloğa ekleyin veya seçin. Ctrl+1"))
+        capture_bar.addWidget(self.pick_button)
+        return toolbar
 
     def build_components(self):
         frame = W.QWidget()
@@ -1728,8 +1706,6 @@ class Studio(W.QMainWindow):
         self.status_activity.setCurrentIndex(int(self.job is not None or self.value_check is not None))
         self.targets.setEnabled(bool(self.registered) and not busy and editing)
         self.raise_target_button.setEnabled(session and not busy and editing)
-        for control in self.scan_modes.buttons():
-            control.setEnabled(not busy and editing)
         self.pick_button.setEnabled(session and not model_only and not busy and editing)
         self.live_button.setEnabled(session and (not busy or self.live or self.pick_armed))
         self.live_button.setText(tr_text("Taramayı Durdur") if self.live else
@@ -2064,8 +2040,7 @@ class Studio(W.QMainWindow):
 
     def live_tick(self):
         if self.live and self.job is None:
-            scope = self.session.titles if self.deep_capture else (self.active_title,)
-            self.run_scan(live_scope=scope)
+            self.run_scan(live_scope=self.session.titles)
 
     def stop_live(self):
         self.live = False

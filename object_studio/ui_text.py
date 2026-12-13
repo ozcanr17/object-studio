@@ -359,7 +359,7 @@ bulduğunuz nesnelerin etiketlerini, konumlarını ve okunabilen verilerini sakl
 
 <h3>1. İlk nesnenizi bulun</h3>
 <p>Qt örneğini proje dizininden başlatın. Windows’ta <code>open-qt.bat</code>, Linux’ta
-<code>bash open-qt.sh</code> komutunu kullanın. Açılan örneği <b>Hedef</b> listesinden
+<code>bash open-qt.sh</code> komutunu kullanın. Açılan örneği <b>Hedef pencere</b> listesinden
 seçin. Yanındaki ok düğmesi pencereyi öne getirir.</p>
 <p><b>Tıklayarak Seç</b>’e (Ctrl+1), ardından örneğin <b>General</b>
 sekmesindeki <b>Name</b> metin kutusuna tıklayın. Nesne ilk kez bulunuyorsa kataloğa
@@ -370,14 +370,13 @@ Vurgu süresini dişli simgesindeki <b>Ayarlar</b>’dan
 değiştirebilirsiniz.</p>
 
 <h3>2. Bir pencereyi keşfedin</h3>
-<p><b>Hızlı</b> seçili pencereyi, <b>Derin</b> aynı örneğin açık ikincil pencerelerini de
-izler. <b>Canlı Tarama</b>’yı (Ctrl+2) başlatın ve <b>Lists</b>, <b>Advanced</b> gibi
-sekme ve iç sekmeleri açın. Derin taramada <b>General</b>’daki <b>Open Secondary Window</b>
-düğmesiyle açılan ikinci pencereyi de gezin.
+<p><b>Canlı Tarama</b>’yı (Ctrl+2) başlatın ve <b>Lists</b>, <b>Advanced</b> gibi
+sekme ve iç sekmeleri açın. Tarama, örneğin açık ikincil pencerelerini de izler.
+Qt’de <b>General</b> sekmesindeki <b>Open Secondary Window</b> ile bunu deneyin.
 Alt çubuk, bu taramada görünür olarak gözlenen farklı nesneleri sayar. İşiniz bitince
 <b>Taramayı Durdur</b>’a (Ctrl+2) basın. Bazı nesneler sekme ilk açıldığında oluşur.</p>
 <p>JavaFX örneğini Windows’ta <code>open-javafx.bat</code>, Linux’ta <code>bash open-javafx.sh</code>
-ile başlatın. <b>Hedef</b> listesinden seçin ve <b>Canlı Tarama</b>’yı başlatın.
+ile başlatın. <b>Hedef pencere</b> listesinden seçin ve <b>Canlı Tarama</b>’yı başlatın.
 Bu akış sentetik örnek modelinden okur. <b>Göster</b> ilgili sekmeyi açıp örneğin
 içinde sarı çerçeve çizer. Konuma göre tıklayarak seçme model modunda kapalıdır.</p>
 
@@ -490,7 +489,7 @@ object's data, available actions and locator. Change the interface language from
 gear icon in the title bar.</p>
 <h3>1. Find your first object</h3>
 <p>Start the Qt sample from the project directory with <code>open-qt.bat</code> on Windows
-or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target</b> list. The adjacent
+or <code>bash open-qt.sh</code> on Linux. Select it from the <b>Target window</b> list. The adjacent
 arrow brings its window forward.</p>
 <p>Choose <b>Pick Element</b> (Ctrl+1), then click <b>Name</b> on the sample's <b>General</b> tab.
 The catalog adds it or selects its existing record. In an open Qt sample,
@@ -498,13 +497,12 @@ The catalog adds it or selects its existing record. In an open Qt sample,
 Select the window in the tree and click <b>Highlight</b> to outline the entire window.
 You can change the highlight duration in Settings.</p>
 <h3>2. Explore sample windows</h3>
-<p><b>Quick</b> watches the selected window. <b>Deep</b> also watches open secondary windows
-in the same sample. Start <b>Live Capture</b> (Ctrl+2) and browse <b>Lists</b>, <b>Advanced</b>
-and their nested tabs. In Deep mode, open a secondary window with <b>Open Secondary Window</b>
-on <b>General</b>. The footer counts distinct objects
+<p>Start <b>Live Capture</b> (Ctrl+2) and browse <b>Lists</b>, <b>Advanced</b>
+and their nested tabs. Capture also watches the sample’s open secondary windows.
+To try this in Qt, use <b>Open Secondary Window</b> on <b>General</b>. The footer counts distinct objects
 observed while visible during this capture. Click <b>Stop Capture</b> or press Ctrl+2 when done.</p>
 <p>Start JavaFX with <code>open-javafx.bat</code> on Windows or <code>bash open-javafx.sh</code>
-on Linux. Select it from <b>Target</b> and choose <b>Live Capture</b>.
+on Linux. Select it from <b>Target window</b> and choose <b>Live Capture</b>.
 The synthetic fixture model supplies the data. <b>Highlight</b> opens the relevant tab and
 draws a yellow outline in the sample window. Pointer picking is disabled in model mode.</p>
 <h3>3. Inspect and name a record</h3>
@@ -572,7 +570,7 @@ surface. Click the canvas to change the circle color and compare the new observa
 as a separate source. <b>Read</b> refreshes the observation. For changes, Object Studio first
 verifies a unique target, then sends a local request to the launched sample.
 The sample applies the change and Object Studio reads the current state again. This works
-offline with the required dependencies. The Target list shows synthetic samples registered by the project launchers.</p>
+offline with the required dependencies. The Target window list shows synthetic samples registered by the project launchers.</p>
 <h3>Keyboard shortcuts</h3>
 <p><b>Ctrl+1</b> Pick element &nbsp; · &nbsp; <b>Ctrl+2</b> Start or stop live capture<br>
 <b>Ctrl+F</b> Search &nbsp; · &nbsp; <b>Ctrl+O</b> Open catalog &nbsp; · &nbsp; <b>Ctrl+E</b> Preview export<br>

@@ -1,9 +1,7 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
-    "Hedef": "Target",
-    "Hızlı": "Quick",
-    "Derin": "Deep",
+    "Hedef pencere": "Target window",
     "Açık hedef yok": "No open target",
     "Hedef seçin": "Select a target",
     "Hedefi Öne Getir": "Bring Target Forward",
@@ -11,8 +9,6 @@ ENGLISH = {
     "Öne getirildi · {}": "Brought forward · {}",
     "Bilgisayarda ayrı başlatılan ve kaydedilen örnekleri seçin.": "Choose a sample registered by its separate launcher.",
     "Başlatıcıdan bir örnek açın veya kayıtlı bir katalog yükleyin.": "Start a sample with its launcher or open a saved catalog.",
-    "Seçili örnekte yalnızca seçtiğiniz pencereyi tarayın.": "Scan only the selected window in the current sample.",
-    "Seçili örneğin ana ve açık ikincil pencerelerini tarayın.": "Scan the main window and open secondary windows of the current sample.",
     "Seçili örneği canlı izleyin. Sekmeleri ve açılan pencereleri gezinin. Ctrl+2":
         "Observe the selected sample as you browse its tabs and windows. Ctrl+2",
     "Örnek işlem kimliği (PID)": "Sample Process ID (PID)",

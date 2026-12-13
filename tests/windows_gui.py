@@ -125,15 +125,19 @@ def show_studio(studio):
     # this test window by clicking verified blank space in the client header.
     desktop.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, ctypes.c_int,
                                     ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT)
-    desktop.GetClientRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
     desktop.ClientToScreen.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.POINT))
     assert platform.owner(handle) == os.getpid()
-    rect = wintypes.RECT()
-    assert desktop.GetClientRect(handle, ctypes.byref(rect))
     desktop.SetWindowPos(handle, -1, 0, 0, 0, 0, 0x13)
     try:
         QTest.qWait(80)
-        target = wintypes.POINT(rect.right // 2, round(24 * studio.devicePixelRatioF()))
+        header = studio.header
+        y = header.height() // 2
+        location = next((C.QPoint(x, y) for x in range(header.width() - 16, 0, -4)
+                         if header.childAt(x, y) is None), None)
+        assert location is not None, "No blank space in the Studio header"
+        point = header.mapTo(studio, location)
+        scale = studio.devicePixelRatioF()
+        target = wintypes.POINT(round(point.x() * scale), round(point.y() * scale))
         assert desktop.ClientToScreen(handle, ctypes.byref(target))
         assert desktop.GetAncestor(desktop.WindowFromPoint(target), 2) == handle
         desktop.SetCursorPos(target.x, target.y)
@@ -470,7 +474,9 @@ def main():
             assert platform.user32.GetForegroundWindow() == foreground
             native_click(qt, title, ("Name", "Edit"))
             wait_until(lambda: studio.job is None and not studio.pick_armed)
-            assert len(studio.catalog.records) == 1 and studio.active_record["label"] == "Name"
+            assert len(studio.catalog.records) == 1 and studio.active_record["label"] == "Name", (
+                [(row["label"], row["role"]) for row in studio.catalog.records],
+                studio.statusBar().currentMessage())
             assert "Nesne eklendi" in studio.statusBar().currentMessage()
             first_identity = key(studio.active_record)
             show_studio(studio)
@@ -984,20 +990,16 @@ def main():
             show_studio(studio)
             secondary = component(studio, "Name", "textbox", "", "Secondary Window")
             studio.select_key(key(secondary))
-            click(next(control for control in studio.scan_modes.buttons() if control.property("scanMode") == "quick"))
             click(studio.live_button)
             native_click(swing, swing.titles[1], ("Apply", "push button"))
-            wait_until(lambda: studio.live and bool(studio.live_seen))
-            assert studio.active_title == swing.titles[1] and studio.tab_summary.text() == ""
-            secondary_keys = {key(row) for row in studio.catalog.records
-                              if row["fixture"] == "swing" and row["window"] == "Secondary Window"}
-            assert studio.live_seen <= secondary_keys, studio.live_seen - secondary_keys
+            wait_until(lambda: studio.live and {row["window"] for row in studio.catalog.records
+                       if row["fixture"] == "swing" and key(row) in studio.live_seen}
+                       == {"Settings Window", "Secondary Window"})
             show_studio(studio)
             click(studio.live_button)
             wait_until(lambda: studio.job is None)
             assert component(studio, "Name", "textbox")["availability"] == "observed"
-            print("PASS Live Capture · direct secondary-window scope preserves main-window records")
-            click(next(control for control in studio.scan_modes.buttons() if control.property("scanMode") == "deep"))
+            print("PASS Live Capture · main and secondary windows are discovered together")
             studio.active_title = swing.titles[0]
             show_studio(studio)
             native_click(swing, swing.titles[0], ("Lists", "page tab"))

@@ -12,8 +12,8 @@ Proje klasöründe `start.bat` dosyasına çift tıklayın. PowerShell’de kar�
 
 Yeni ve çevrimdışı ortamlar için [kurulum belgesini](docs/offline_setup.md) kullanın. Uygulama Python kaynaklarından başlar. Platform paketinde JavaFX çalışma ortamı ve hazır örnek JAR’ı vardır.
 
-1. Qt için `open-qt.bat`, JavaFX için `open-javafx.bat` dosyasını ayrı çalıştırın. Açık sentetik pencereyi **Hedef** kutusunda seçin.
-2. **Canlı Tarama** (Ctrl+2) ile gözlemi başlatın. **Hızlı** seçili pencereye, **Derin** seçili örnek oturumunun açık pencerelerine odaklanır. Hedefte sekmeleri ve alt sekmeleri açarak taramanın kapsamını artırın. Alt sayaç taramada görünür olarak gözlenen farklı nesneleri sayar. **Tıklayarak Seç** (Ctrl+1) desteklenen örnekte tıklanan nesneyi ekler veya mevcut kaydını seçer.
+1. Qt için `open-qt.bat`, JavaFX için `open-javafx.bat` dosyasını ayrı çalıştırın. Açık sentetik pencereyi **Hedef pencere** kutusunda seçin.
+2. **Canlı Tarama** (Ctrl+2) ile gözlemi başlatın. Ana pencere ve aynı örneğin açık ikincil pencereleri birlikte izlenir. Hedefte sekmeleri ve alt sekmeleri açarak taramanın kapsamını artırın. Alt sayaç taramada görünür olarak gözlenen farklı nesneleri sayar. **Tıklayarak Seç** (Ctrl+1) desteklenen örnekte tıklanan nesneyi ekler veya mevcut kaydını seçer.
 3. Sol panelde bir nesne seçin. Sol alttaki **Tablo Görünümü** ve **Ağaç Görünümü** düğmesiyle düzeni değiştirin. Tür seçicisinin yanındaki düğmelerle tüm ağaç dallarını daraltın veya genişletin. Sağ bölümde Python adı, özellikler, seçenekler veya tablo verisi açılır. **Göster** ile seçili pencereyi veya pencere içindeki nesneyi sarı çerçeveyle işaretleyin.
 4. **Dışa Aktar** sekmesinde kapsamı seçin ve **Önizle** ile proje adını girin. **Klasör Seç** ile konumu ve değişiklikleri inceleyip **Kaydet**’e basın. Önceden kaydedilmiş bir listeyi **Katalog Aç** (Ctrl+O) ile inceleyebilirsiniz.
 
