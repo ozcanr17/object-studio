@@ -2,6 +2,14 @@
 
 Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya çevrimdışı AI’ya verin. Güncel kanıtlar için [handoff.md](handoff.md), kapsam için [AGENTS.md](../AGENTS.md), kabul ölçütleri için [specs/](../specs/) belgelerini okuyun. Object Studio yalnızca depodaki yetkili sentetik laboratuvar örnekleriyle doğrulanır.
 
+## Hesap ve sağlayıcıyı ayırt edin
+
+[Linux oturum rehberinden](linux_sessions.md) başlayın. Terminaldeki root ile masaüstü menüsünün kullanıcısı farklı olabilir. Aynı UID, grafik oturumu, AT-SPI erişimi ve desteklenen laboratuvar kimliğini ayrı ayrı doğrulayın. Hesaplar arası erişim açmayın. Eksik sağlayıcıyı boş veri olarak kaydetmeyin.
+
+Kaydı olmayan iki Linux laboratuvarında yol, `fixture_registry.IndependentLab` → `capture` → `platforms/atspi.py` şeklindedir. `lab_actions` gerçek arayüzlerden izin verilen işlemleri türetir. `lab_action` güncel adresi ve durumu sınar. `fixture_client.Fixture(existing_pid=...)` aynı yolu grafik arayüzü açmadan kullanır. [SikuliX sınaması](sikulix_automation.md#bağımsız-linux-laboratuvarı)
+
+Standart JavaFX, kayıtlı sentetik model ve `AccessibleFxLab.java` farklı deneylerdir. Sonuncusu `FxPlayground.java` ile sahneyi paylaşır, etkin sayfanın bazı denetimlerini Java ATK Wrapper’a sunar. Tam JDK 11 ile sınandı. Java 25’te önce `jdk.unsupported.desktop` modülünü doğrulayın. Sonraki testte gerçek kontrolün durumunu bağımsız bir sonuç alanından okuyun. Bir düğmeye basılmasını iş sonucuyla eş tutmayın. Java kaynakları değişirse laboratuvar JAR’ını güncelleyin.
+
 ## İlk açılış
 
 | Platform | Inspector | Bağımsız örnekler |

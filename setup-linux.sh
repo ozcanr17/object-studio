@@ -361,7 +361,8 @@ fi
 
 printf '%s\n' 'Inspector: bash start.sh' \
     'Ayrı terminalde Qt için bash open-qt.sh, JavaFX için bash open-javafx.sh çalıştırın.' \
-    'Inspector’da Hedef listesinden açık örneği seçip Canlı Tarama’yı başlatın.'
+    'Canlı Tarama’ya, ardından hedef pencerenin görünen iç kısmına tıklayın.' \
+    'Menü, root ve ortak AT-SPI oturumu için docs/linux_sessions.md dosyasına bakın.'
 if (( launch )); then
     exec bash start.sh
 fi

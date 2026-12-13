@@ -102,6 +102,8 @@ Başlatıcı aynı yorumlayıcıda PyQt5, gi ve PyAT-SPI yüklenebilen ortamı s
 
 ### Root veya farklı bir kullanıcıyla açılış
 
+**Önce hedefin sahibini belirleyin.** Menüden normal kullanıcıyla açılan laboratuvar için aynı masaüstü hesabında Inspector çalıştırın. Yönetim terminali root kalabilir. [Hangi hesabı seçmeliyim, ortak oturum nasıl açılır?](linux_sessions.md) Bu rehber ayrıca bağımsız Python ve Java süreçleri için adımları içerir. Aşağıdaki başlatıcılar kayıtlı oturum içindir.
+
 X11 masaüstünde Object Studio’yu masaüstü kullanıcısıyla veya `su` sonrasında açabilirsiniz. Grafik terminalinde `su` çalıştırıp proje klasöründe `bash setup-linux.sh --check` ve `bash start.sh` komutlarını kullanın. Örneği aynı UID ile `bash open-qt.sh` veya `bash open-javafx.sh` ile açın. Teşhis, kullanıcı adını ve UID değerini gösterir. Başlatıcı başka bir kullanıcıya ait D-Bus veya çalışma dizini devralındığında, ya da belirtilen D-Bus soketi artık bulunmadığında geçici bir oturum açar.
 
 Bu yol geçerli `DISPLAY` ve X11 oturumunun yetkilendirmesini kullanır. Oturum değişikliği bunları temizliyorsa yetkili X11 terminalinden başlatın veya hedef kullanıcının kendi grafik oturumunu açın. Wayland’da kullanıcı değiştirildiğinde hedef kullanıcının kendi grafik oturumu gerekir. Ayrı oturum için `dbus-run-session`, `gdbus` ve `at-spi2-core` bulunmalıdır.
@@ -110,7 +112,7 @@ Bir VMware paylaşılan kaynak klasöründe JavaFX çalıştıracaksanız Linux 
 
 Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3` RPM’ini kurun. Çevrimdışı makinede onaylı RPM setini `bash setup-linux.sh --rpm-dir /yol/rpmler` ile verin.
 
-Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Canlı Tarama**’ya, ardından JavaFX penceresinin içine tıklayın. Varsayılan **Sentetik · JavaFX örnek modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
+Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Canlı Tarama**’ya, ardından JavaFX penceresinin içine tıklayın. Varsayılan **Sentetik · Uygulama modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
 
 ### JavaFX sahne ağacını AT-SPI olmadan sınama
 
@@ -138,7 +140,7 @@ Inspector’ın **Oku** ve **Canlı Tarama** akışını sınamak için güncel 
 
 ### AWT ve Swing ile gerçek AT-SPI
 
-`java-atk-wrapper.jar` ve `libatk-wrapper.so` uyumlu bir çift olarak aynı dizinde bulunmalı. Dağıtıma uygun ATK, ATK Bridge ve AT-SPI kitaplıkları gerekir. Bazı Wrapper sürümleri `xprop` ve `dbus-send` komutlarına da ihtiyaç duyar. Dizin için `OBJECT_STUDIO_JAVA_ATK_DIR` ayarlanabilir. Kaynak ağacındaki varsayılan konum `.tools/java-atk/lib` dizinidir. Köprü ve yanındaki kitaplıklar yalnız AWT ve Swing örnek süreçlerine verilir. [GNOME Java ATK Wrapper](https://github.com/GNOME/java-atk-wrapper)
+`java-atk-wrapper.jar` ve `libatk-wrapper.so` uyumlu bir çift olarak aynı dizinde bulunmalı. Dağıtıma uygun ATK, ATK Bridge ve AT-SPI kitaplıkları gerekir. Bazı Wrapper sürümleri `xprop` ve `dbus-send` komutlarına da ihtiyaç duyar. Dizin için `OBJECT_STUDIO_JAVA_ATK_DIR` ayarlanabilir. Kaynak ağacındaki varsayılan konum `.tools/java-atk/lib` dizinidir. Bu başlatıcılar köprüyü yalnız kendi süreçlerine verir. AccessibleFxLab için köprü ayrı komutla yüklenir. [GNOME Java ATK Wrapper](https://github.com/GNOME/java-atk-wrapper)
 
 ```bash
 bash setup-linux.sh --check

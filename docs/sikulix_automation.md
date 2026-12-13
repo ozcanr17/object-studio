@@ -1,8 +1,24 @@
 # SikuliX ile sentetik nesne testleri
 
-## Inspector hangi yolu kullanıyor?
+## Bağımsız Linux laboratuvarı
 
-1. Qt nesnelerini Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okur. JavaFX laboratuvarı kendi kontrol modelini yayımlar ve Inspector kaynağı **Sentetik · JavaFX örnek modeli** olarak gösterir.
+Object Studio penceresini kapatabilirsiniz. [Linux oturum rehberindeki](linux_sessions.md) doğrudan komutlarla kendi Qt veya erişilebilir JavaFX laboratuvarınızı açın. Hedef açık ve **General** sayfası görünür kalsın. Aynı kabuktan, proje kökünde **açtığınız hedefe karşılık gelen** satırı çalıştırın. PID değerini yeni süreçten alın. Menüden başlatılmış kendi laboratuvarınızda hesabı ve PID’yi ayrıca doğrulayın.
+
+```bash
+export OBJECT_STUDIO_PYTHON=/usr/bin/python3.6
+STUDIO_LAB_KIND=qt STUDIO_LAB_PID="$QT_PID" bash tools/sikulix.sh --independent
+STUDIO_LAB_KIND=javafx STUDIO_LAB_PID="$FX_PID" bash tools/sikulix.sh --independent
+```
+
+SikuliX için **Koşum makinesi** bölümündeki yerel JAR’lar gerekir. Aynı sınamayı SikuliX olmadan çalıştırmak için ilgili satırdaki `bash tools/sikulix.sh --independent` kısmını `"$OBJECT_STUDIO_PYTHON" examples/independent_lab.sikuli/independent_lab.py` ile değiştirin. Betikte sabit PID saklamayın.
+
+[Betik](../examples/independent_lab.sikuli/independent_lab.py), `Fixture(checkout, kind, existing_pid=pid)` ile ayrı bir Python yardımcı süreci açar. Bu süreç doğrulanmış laboratuvara AT-SPI ile erişir. Hedefe özel komut dosyası göndermez. Inspector’ın çalışması gerekmez. Yardımcı için PyQt5, gi ve pyatspi aynı Python ortamında bulunmalıdır. Yardımcı kapanınca önceden açık hedef çalışmaya devam eder.
+
+Test, Name ve Enabled değerlerini okur, değiştirir ve yeniden okur. JavaFX’te ayrıca Apply’a basar ve Status alanında `Applied: Lab 42` sonucunu bekler. Sonunda metin ve işaret durumunu geri yüklemeyi dener. Apply ile kabul edilmiş değeri geri uygulamaz. Yalnız sıfırlanabilir laboratuvar verisi kullanın. Başarı satırındaki kayıt sayısı pencereyi ve varsa gizli nesneleri içerir. Bu yol için liste seçimi, sekme açma ve pencere taşıma gibi yönetilen oturum yeteneklerini varsaymayın.
+
+## Kayıtlı oturumda Inspector hangi yolu kullanıyor?
+
+1. Qt nesnelerini Windows’ta UI Automation, Linux’ta AT-SPI üzerinden okur. JavaFX laboratuvarı kendi kontrol modelini yayımlar ve Inspector kaynağı **Sentetik · Uygulama modeli** olarak gösterir.
 2. Her işlemde çalışan örneğin oturumu ve tam pencere başlığı belirlenir. Katalogdaki `locator` güncel ağaçta yeniden çözülür. Gerekirse bilinen iç sekme açılır. Tekillik ve işlem desteği yeniden doğrulanır.
 3. Yazma, seçim, tıklama ve işaretleme isteği geçici oturum dizinine atomik olarak yazılır. Örnek, isteği kendi olay döngüsünde Qt veya JavaFX kontrol API’siyle yürütür. İşlem alındıktan sonra Inspector sağ paneli yeni bir okumayla günceller.
 4. **Oku** güncel gözlemi döndürür. **Kontrol** bir alanı belirli süre boyunca beklenen değerle karşılaştırır. **Doğrulanan son değer** için örneğin Apply ile yayımladığı `applied_value` alanını seçin. İşlem onayı, arayüzdeki düzenleme değeri ve uygulanan değer farklı gözlemlerdir.

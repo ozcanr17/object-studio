@@ -4,7 +4,7 @@ Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 ## Amaç ve kapsam
 
-Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. İşlemler tekil seçici doğrulaması ve geçici yerel örnek oturumu üzerinden yürür. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
+Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan iki Linux laboratuvarı sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
 ## Kullanım
 
@@ -22,11 +22,19 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### Linux’ta menüden başlatma ve bağımsız laboratuvarlar
+
+- [Hesap seçimi ve ortak oturum](linux_sessions.md) menü komutunu, normal kullanıcı ve root ayrımını, VMware kontrolünü ve sorun gidermeyi içerir. Yönetim terminalinin hesabıyla menünün hesabı farklı olabilir. Kullanıcı menüsü, sistem izinleri ve oturum ayarları değiştirilmedi. Kurulum çıktısı güncel tıklama akışını gösterir.
+- CentOS 8 X11’de root, Python 3.6 ve ortak geçici AT-SPI oturumunda bağımsız Qt ile uyarlanmış JavaFX açıldı. Başlatıcı kaydı ve özel model/işlem kanalı olmadan Canlı Tarama, Name seçimi, iptal ve desteklenmeyen pencere sonrası toparlanma geçti. İlk canlı sayılar pencere dahil Qt 18, JavaFX 10. İlk Qt denemesinde tıklanan koordinatın üstünde Inspector vardı. Hedefi sağa alıp açıkta kalan alanda doğruladık. [Koşum](../.evidence/click/gui3.log) · [Qt](../.evidence/click/independent-qt.png) · [JavaFX](../.evidence/click/independent-javafx.png)
+- [Python](../.evidence/click/direct.log) ve [SikuliX 2.0.5](../.evidence/click/sikcheck.log) Inspector kapalıyken doğrudan okuma, metin ve işaret değişikliğini doğruladı. SikuliX ayrıca JavaFX Apply sonrasında Status alanında beklenen metni okudu. Pencere ve gizli kayıtlarla birlikte Qt 40, JavaFX 10. [Yeniden çalıştırma](sikulix_automation.md#bağımsız-linux-laboratuvarı)
+- Tam Temurin JDK 11.0.33 ve OpenJFX 11.0.2 ile AccessibleFxLab, JFXPanel ve Java ATK Wrapper üzerinden sınırlı sayıda denetim yayımladı. Standart OpenJFX uygulamasının kendiliğinden alt nesne sunması beklenmemeli. [Denenen Java 25 paketinde](../.evidence/click/p25.log) javafx.swing için jdk.unsupported.desktop eksik. Tam JDK 25, RHEL 8.10 ve bu yolda koleksiyon denetimleri açık. İki kullanıcı arası erişim desteklenmiyor. Gerçek üçüncü taraf uygulama testi yapılmadı.
+- Windows Python 3.6 ve 3.11’de ayrı ayrı 43 birim testi geçti. Diğer kullanıcı reddi ve arayüze göre yetenek gösterimi bu testlere dahil. Son belge komutlarını topluca tekrarlarken VM’de /mnt/hgfs/object_studio bulunamadı. Bu deneme hedefleri başlatmadan durdu. Başarılı önceki CentOS sonuçları yukarıda ayrı verildi. Menü girdisiyle başlatma denenmedi.
+
 ### Özel modelden bağımsız AT-SPI ölçümü
 
 - CentOS 8 X11, root ve Python 3.6 ile `bash start.sh --check-atspi --native-only` denendi. Yalnız testin kendi başlattığı örneklerin ilk ekranları okundu. Oturum kaydı, model dosyası ve işlem kanalı kullanılmadı. Bu test harici uygulamaya bağlanma desteği sağlamaz.
 - Qt’de pencere hariç 39 erişilebilir kayıt (13 tür) bulundu. Name ve Enabled alanları AT-SPI kaynağıyla doğrulandı. Bu sayı görünürlükle sınırlandırılan canlı sayaçtan farklıdır. JavaFX’te Java 11 ve 25 yalnız pencereyi yayımladı. İki koşumda da eksik erişim için beklenen çıkış kodu 1 alındı. [Java 11 ve Qt](../.evidence/click/native11.json) · [Java 25](../.evidence/click/native25.json)
-- Başlatıcıdan bağımsız ürün kapsamı doğrulanmadı. Pencere tespiti, içerik okuma ve değişiklik yapabilme ayrı yeteneklerdir. Yalnız pencerenin görülmesi alt nesnelere erişim kanıtı değildir.
+- Bu ölçüm standart denetimler içindir. Uyarlanmış JavaFX laboratuvarı üstte ayrı değerlendirildi. Pencere tespiti, içerik okuma ve değişiklik yapabilme ayrı yeteneklerdir. Yalnız pencerenin görülmesi alt nesnelere erişim kanıtı değildir.
 
 ### Tıklamayla hedef belirleme ve JavaFX Canlı Tarama
 

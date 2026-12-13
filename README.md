@@ -57,11 +57,15 @@ Tür filtresinde `combobox` normal açılır listeyi, `comboboxlist` kaydırıla
 
 ## Inspector işlemleri nasıl çalışır?
 
-Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratuvarı varsayılan olarak **Sentetik · JavaFX örnek modeli** kaynağını gösterir. Değişiklikten önce Inspector tekil eşleşmeyi doğrular ve isteği geçici yerel oturumla kendi örneğine gönderir. Sonucu ayrı bir okumayla günceller.
+Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratuvarı varsayılan olarak **Sentetik · Uygulama modeli** kaynağını gösterir. Kayıtlı oturumda değişiklikten önce Inspector tekil eşleşmeyi doğrular ve isteği geçici yerel oturumla kendi örneğine gönderir. Sonucu ayrı bir okumayla günceller.
 
 Python 2.7/Jython istemcisi sentetik testler için `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Görünürlük, ekran sınırı ve sağlayıcının bildirdiği renkler görüntü kaydetmeden doğrulanabilir. [SikuliX işlemleri ve @staticmethod örneği](docs/sikulix_automation.md) · [Mimari](docs/architecture.md)
 
 ## Linux’ta açın
+
+**Menüden açılan hedef normal kullanıcıya aitse Inspector’ı aynı masaüstü kullanıcısıyla açın.** Yönetim terminaliniz root olarak kalabilir. İki süreç de root ise bağımsız test için ortak X11 ve AT-SPI oturumu gerekir. [Hesap seçimi, menü komutu, root oturumu ve sorun giderme](docs/linux_sessions.md)
+
+Linux’ta projenin doğrudan başlatılmış Qt ve erişilebilir JavaFX laboratuvarlarında sınırlı AT-SPI işlemleri desteklenir. JavaFX’te uygulama içinde erişilebilirlik desteği gerekir. [Inspector kapalıyken çalıştırma](docs/sikulix_automation.md#bağımsız-linux-laboratuvarı)
 
 Grafik oturumundaki bir terminalde proje klasörüne geçin.
 
