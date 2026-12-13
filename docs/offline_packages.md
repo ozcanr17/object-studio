@@ -5,11 +5,11 @@
 | Object-Studio-Windows-x64.zip | `start.bat` | Windows x64 Python 3.11.7, PyQt5 5.15.11 ve Qt 5.15.2, Temurin 11, JavaFX 11.0.2 |
 | Object-Studio-Linux-x64.tar.gz | `./start.sh` | Linux x64 Python 3.11.18, PyQt5 5.15.11 ve Qt 5.15.17, Temurin 11 / JavaFX 11, Temurin 25 / JavaFX 25 |
 
-## çevrimdışı ortame tek dosyayla taşıma
+## Çevrimdışı dağıtım arşivi
 
 İlk açılış için [LINUX-ILK-ADIM.txt](../LINUX-ILK-ADIM.txt) dosyasını kullanın. Dağıtımı yeni bir dizine açın. `bash setup-linux.sh --verify` arşivdeki normal dosyaları `SHA256SUMS.linux` ile karşılaştırır ve çalışma ortamlarının yürütme iznini denetler. Yerel kod düzenlemeleri de fark olarak bildirilir. Eklenen kişisel dosyalar kapsam dışındadır. Arşivin kaynağını doğrulamak için ayrıca güvenilir kanaldan alınan dış SHA-256 değerini kullanın.
 
-`Object-Studio-Linux-x64.tar.gz` uygulamayı, hazır JavaFX örneğini, Preloader’ı, iki Java çalışma ortamını, SikuliX örnek betiklerini, örnek nesne kataloğunu ve devir belgelerini içerir. Standart karşılaştırma için bu arşivi taşıyın. **Arşivle gelen** Java 25 paketteki Java 11’in yanında durur. Seçim için [devir notundaki JavaFX komutunu](handoff.md#çevrimdışı-ortamde-mevcut-inspector-ile-test) kullanın. Arşivi açacağınız yerde yaklaşık 900 MiB açılım alanı ve oluşacak çıktılar için ek boşluk ayırın.
+`Object-Studio-Linux-x64.tar.gz` uygulamayı, hazır JavaFX örneğini, Preloader’ı, iki Java çalışma ortamını, SikuliX örnek betiklerini, örnek nesne kataloğunu ve devir belgelerini içerir. Standart karşılaştırma için bu arşivi taşıyın. **Arşivle gelen** Java 25 paketteki Java 11’in yanında durur. Seçim için [devir notundaki JavaFX komutunu](handoff.md#ikinci-bir-inceleyiciyle-karşılaştırma) kullanın. Arşivi açacağınız yerde yaklaşık 900 MiB açılım alanı ve oluşacak çıktılar için ek boşluk ayırın.
 
 **Hedef sistemden gerekenler** x86_64 Linux grafik oturumu, gerekli GTK ve X11 sistem kitaplıkları, D-Bus/AT-SPI ve canlı tarama için tek Python ortamında `PyQt5.QtWidgets`, `gi`, `pyatspi`. Yerel EL8 paketleri kuruluysa başlatıcı bunları otomatik seçer. PyQt5 5.15.0 depoda mevcut olarak bildirilmişti. `--check` eksik gösterirse paketleri hedef RHEL sürümü için onaylı depo veya RPM setinden edinin. Mevcut kurum Inspector’ını ve SikuliX’i kendi kurulumlarından açın. [EL8 paket envanteri](../requirements/linux-rhel8-rpm.txt)
 

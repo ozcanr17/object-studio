@@ -1,7 +1,7 @@
 # AGENTS.md — Object Studio
 
 ## Proje ve kapsam
-Object Studio, RPA Studio'dan bağımsız, genel amaçlı masaüstü GUI inceleme ve okunabilir test şablonu hazırlama laboratuvar aracıdır. Yalnızca kendi sentetik Java/GTK fixture uygulamalarımızla çalıştırılıp doğrulanır. Gerçek özel sistemlere, özel uygulamalara, özel ekranlara veya özel süreçlere bağlanma, bunları analiz etme veya manipüle etme yoktur. İnternet ve bulut hizmeti çalışma zamanında gerekli değildir.
+Object Studio, RPA Studio'dan bağımsız, genel amaçlı masaüstü GUI inceleme ve okunabilir test şablonu hazırlama laboratuvar aracıdır. Yalnızca kendi sentetik Java/GTK fixture uygulamalarımızla çalıştırılıp doğrulanır. Tarama ve işlemler yalnızca proje fixture’larıyla sınırlıdır. İnternet ve bulut hizmeti çalışma zamanında gerekli değildir.
 
 ## Sabit teknik kurallar
 - Referans: RHEL 8.10 x86_64, Python 3.6.8, alternatif 3.11.7, Java/Javac 11.0.13, X11, GTK 3.22.30, PyAT-SPI 2.26, AT-SPI Core 2.28; PyQt5 5.15.0 depoda mevcut fakat kurulum doğrulanmamış. Ev VM'sinin değerlerini ayrıca ölç.
@@ -19,7 +19,7 @@ Object Studio, RPA Studio'dan bağımsız, genel amaçlı masaüstü GUI incelem
 - Ortak PyQt5 5.15.0 API alt kümesi. Windows Python 3.11 ile uyumlu hazır 5.15.x paketi seç; tam sürümleri platforma göre sabitle. RHEL için Python 3.6 uyumlu kod zorunlu. GTK3 sadece Linux fixture / gerektiğinde PoC, ikinci ürün UI'ı oluşturma.
 - `specs/PLATFORMS.md` önceliklidir. İşletim sistemine özgü modüller sadece ilgili platformda yüklenir. UI, model, export ortak kalır.
 - Windows'ta yalnızca harness tarafından başlatılan kendi Qt/Swing sentetik fixture'larında gerçek accessibility gözlemi yap. Windows Java erişilebilirliği ayrıca doğrulanır; mock sonuç gerçek keşif sayılmaz. Her platform ve fixture için ayrı capability/status.
-- Örnek fonksiyon ve katalog çıktıları yalnızca sentetik fixture'lar içindir. Gerçek özel sistemler veya bunlara özgü uyumluluk ve manipülasyon kapsam dışıdır.
+- Örnek fonksiyon ve katalog çıktıları yalnızca sentetik fixture'lar içindir. 
 - Windows ve Linux için ayrı başlangıç komutu, test kanıtı ve offline bağımlılık manifesti üret. Windows bağımlılıklarını Linux'a taşınabilir varsayma.
 
 ## Çalışma disiplini

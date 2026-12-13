@@ -1,5 +1,8 @@
 # Object Studio
 
+Object Studio is an offline desktop accessibility inspection and GUI testing lab for Windows and Linux. Inspect synthetic Qt and Java controls, export Python object dictionaries and adapt SikuliX checks. [Contributing](CONTRIBUTING.md) · [Roadmap](docs/roadmap.md) · [License](LICENSE)
+
+
 Object Studio, projedeki bağımsız sentetik masaüstü fixture’larını erişilebilirlik üzerinden inceleyen ve taşınabilir nesne katalogları oluşturan yerel bir Qt uygulamasıdır. Windows x64 üzerinde Qt ve Java için ayrı erişilebilirlik adaptörleri kullanır. Aynı kaynak ağacı Linux için AT-SPI adaptörü ve başlangıç komutu içerir. RHEL 8.10 ve CentOS doğrulama durumu [handoff belgesinde](docs/handoff.md) izlenir.
 
 ## Windows’ta açın

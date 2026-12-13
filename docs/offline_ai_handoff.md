@@ -6,7 +6,7 @@ Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya
 
 [Inspector ile Preloader](offline_setup.md#inspector-ile-javafx-preloader) tam uygulama testidir. `tests/java/FxStartupCheck.java` ise yalnızca tek seferlik okuma deneyi. İkisini ayrı değerlendirin. Çalışan entegrasyon `playground/java/preloader/InventoryPreloader.java` ve `capture.scan_javafx_model` kullanır. Preloader sınıfını derlemek için `tools.build_fx_preloader` yeterlidir. Uygulama JAR’ını yeniden üretmeyin. `tests/test_preloader.py` başlatma koşullarını, `tests/preloader_linux.py` gerçek iki pencereli akışı kontrol eder. Uygulamadaki model ve Preloader kaynağı ayrı kalmalıdır.
 
-Sahadaki ilk koşum için [adım adım devir planını ve geri getirilecek dosyaları](handoff.md#çevrimdışı-ortamde-mevcut-inspector-ile-test) izleyin. Diğer Inspector’ın yetenekleri bilinmiyor. [Karşılaştırma rehberi](inspector_comparison.md) ve [doldurulabilir tablo](inspector_comparison.csv) ile aynı laboratuvarda gözlem yapın. Veri sözleşmesi alınmadan API veya seçici uydurmayın. Önce yalnızca izinli sentetik çıktılardaki farkları raporlayın.
+Sahadaki ilk koşum için [adım adım devir planını ve geri getirilecek dosyaları](handoff.md#ikinci-bir-inceleyiciyle-karşılaştırma) izleyin. Diğer Inspector’ın yetenekleri bilinmiyor. [Karşılaştırma rehberi](inspector_comparison.md) ve [doldurulabilir tablo](inspector_comparison.csv) ile aynı laboratuvarda gözlem yapın. Veri sözleşmesi alınmadan API veya seçici uydurmayın. Önce yalnızca izinli sentetik çıktılardaki farkları raporlayın.
 
 ## Hesap ve sağlayıcıyı ayırt edin
 

@@ -3,7 +3,7 @@
 Windows + Linux için `PLATFORMS.md` ekini uygula. Ortak PyQt5 UI ve ayrı platform fixture doğrulamaları bu sürümde zorunlu hedeflerdir.
 
 ## 1. Amaç
-Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masaüstü test uygulamalarında erişilebilir nesneleri keşfetme, inceleme, kataloglama ve okunabilir örnek test tanımları üretme. Bir IDE veya kapsamlı test orchestrator değildir. Bu plan özel sistem entegrasyonu içermez.
+Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masaüstü test uygulamalarında erişilebilir nesneleri keşfetme, inceleme, kataloglama ve okunabilir örnek test tanımları üretme. Bir IDE veya kapsamlı test orchestrator değildir. 
 
 ## 2. Arayüz / UI-UX
 - Sakin, profesyonel masaüstü görünümü, koyu tema, okunabilir font, dengeli boşluk ve yüksek kontrast. Temel işlemler 1280×720’de erişilebilir, arayüz DPI ölçeklemeyi destekler.
@@ -36,7 +36,7 @@ Bağımsız, offline, derlemesiz Python GUI aracı. Genel amaçlı sentetik masa
 | Liste / tablo | Satırlar, sütunlar, hücreler (backend destekliyorsa), arama/filtre ve fixture veri doğrulaması |
 | Pasif alanlar | enabled/disabled, visible/showing ve selected farklı özellikler olarak |
 | Renk | Foreground/background/border birbirinden ayrı; model rengi ve görünen piksel rengi farklı olabilir. Erişilebilirlik renk sunmuyorsa unknown; sentetik fixture beklenen değerleri karşılaştırma için sunabilir. |
-| Custom canvas | Standart bileşen ağacında bulunmayan şekiller için dürüst unsupported durumu. Yalnızca geometrik çizim örneği; özel harita yok. |
+| Custom canvas | Standart bileşen ağacında bulunmayan şekiller için dürüst unsupported durumu. Sentetik geometrik çizim örneği. |
 
 ## 5. Label-based repository
 Kullanıcıya görünen label'ı değiştirmeden sakla. Birden fazla aynı label varsa pencere/sekme/panel kapsamıyla ayır. Label yoksa kullanıcı onaylı alias; otomatik tahmin kesin bilgi olarak gösterilmez. Türkçe/Unicode label ve çok kelimeli isimler korunur; Python alias deterministik, ASCII ve snake_case olabilir. Çakışma durumunda açık uyarı ve düzenleme. Kalıcı katalogda kaynak türü, fixture kimliği, pencere, sekme, bölüm, label, role, alias, keşif durumu, desteklenen özellikler ve gözlem zamanı. Geçici ID ayrı.

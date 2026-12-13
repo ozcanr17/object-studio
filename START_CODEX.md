@@ -1,6 +1,6 @@
 # Object Studio — ana geliştirme promptu v0.3 (Windows + Linux)
 
-AGENTS.md ve specs/ altındaki TÜM belgeleri önce oku. Görevin yalnızca planlamak değil, bu klasörde çalışan, bağımsız, modern, derlemesiz Python masaüstü aracı Object Studio'yu üretmek ve doğrulamaktır. Windows üzerinde geliştir; Windows ve RHEL 8.10'u eşit hedef olarak ele al. Genel amaçlı sentetik Java Swing ve Qt/GTK fixture'larıyla laboratuvar doğrulaması yap. Gerçek özel uygulamalar, özel sistemlere entegrasyon, özel harita işlevleri veya özel gerçek veriler kapsam dışıdır.
+AGENTS.md ve specs/ altındaki TÜM belgeleri önce oku. Görevin yalnızca planlamak değil, bu klasörde çalışan, bağımsız, modern, derlemesiz Python masaüstü aracı Object Studio'yu üretmek ve doğrulamaktır. Windows üzerinde geliştir; Windows ve RHEL 8.10'u eşit hedef olarak ele al. Genel amaçlı sentetik Java Swing ve Qt/GTK fixture'larıyla laboratuvar doğrulaması yap. Doğrulama için depodaki sentetik örnekleri ve örnek verileri kullan.
 
 ## Uygulama planı
 1. Git ve mevcut dosyaları kontrol et; kullanıcı değişikliklerini koru. Windows ortamında tools/check_environment.ps1, ev VM'sinde tools/check_environment.sh çalıştır. Eksik paketleri, Python sürümlerini, Java 11 ve Qt uyumluluğunu docs/environment.md'ye yaz. Onay gerektiren kurulumları kullanıcıya bildir; sistem Python'unu veya güvenlik ayarlarını değiştirme.

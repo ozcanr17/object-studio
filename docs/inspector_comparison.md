@@ -2,7 +2,7 @@
 
 Amaç, mevcut aracın Object Studio’ya hangi yeni bilgileri katabileceğini ölçmek. Bu çalışma yalnızca izinli sentetik envanter laboratuvarı içindir. Diğer Inspector’ın erişim yöntemi, dışa aktarım biçimi ve sunduğu eylemler henüz bilinmiyor. Bu belge bir hazırlık kılavuzudur. Uygulamalar arasında çalışan bir bağlantı kurulmadı.
 
-çevrimdışı ortamda ilk çalıştırma için [devir notundaki komutları, başarı ölçütünü ve çıktı listesini](handoff.md#çevrimdışı-ortamde-mevcut-inspector-ile-test) izleyin.
+Çevrimdışı ilk çalıştırma için [devir notundaki komutları, başarı ölçütünü ve çıktı listesini](handoff.md#ikinci-bir-inceleyiciyle-karşılaştırma) izleyin.
 
 ## Önce öğrenilecekler
 

@@ -6,7 +6,7 @@ Güncel durum 13 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimdışı çalışan bir PyQt5 uygulamasıdır. Qt için Windows’ta UI Automation, Linux’ta AT-SPI kullanılır. Linux’ta AWT ve Swing denetimleri uyumlu Java ATK Wrapper ile okunur. JavaFX laboratuvarı varsayılan sentetik modelini ayrı kaynakla bildirir. Kayıtlı oturumlar geçici yerel işlem kanalını kullanır. Doğrudan başlatılan iki Linux laboratuvarı sınırlı işlemleri AT-SPI üzerinden sağlar. [Çevrimdışı AI ve geliştirici notu](offline_ai_handoff.md)
 
-## çevrimdışı ortamde mevcut Inspector ile test
+## İkinci bir inceleyiciyle karşılaştırma
 
 İlk hedef, **önceden açılmış standart JavaFX laboratuvarını** mevcut Inspector’ın tıklayarak ne kadar okuyabildiğini görmek. Karşılaştırmayı deponun sentetik envanter ekranında baştan sona tamamlayın.
 
@@ -15,11 +15,11 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 - Linux x64 arşivini alın. Java 11 ve 25, eşleşen OpenJFX sürümleri, örnek JAR, kurulu SikuliX’te açılabilen örnek betikler, örnek katalog, bu devir notu ve karşılaştırma tablosu tek arşivde hazır. Yaklaşık 900 MiB açılım alanı ve çıktı dosyaları için ek alan ayırın. Tek dosya taşırken `gzip -t Object-Studio-Linux-x64.tar.gz` ile arşivi denetleyin. SHA-256 dosyasını da alırsanız Linux’ta `sha256sum --ignore-missing -c SHA256SUMS.txt` ile karşılaştırın. [Paketler](offline_packages.md)
 - Mevcut Inspector’ın uygulama içi yardımını veya araç sahibinin verdiği kullanım belgesini erişilebilir tutun. Özellikle **açık pencereyi seçme**, **nesne özelliklerini görme** ve **dışa aktarma** komutlarını bulun. Eldeki belgede tarif edilen başlangıç gereksinimlerini not edin.
 
-| Katman | Daha önce bildirilen çevrimdışı ortam ve taşınacak çalışma ortamı |
+| Katman | EL8 referansı ve paketlenen çalışma ortamı |
 | --- | --- |
 | Sistem | RHEL 8.10 x86_64, X11, GTK 3.22.30, PyAT-SPI 2.26 ve AT-SPI Core 2.28. Bunlar bildirilen referans sürümlerdir. İlk açılışta `--check` ile kurulu olanı kaydedin. |
 | Python ve Qt | Sistem Python 3.6.8 birincil seçim, 3.11.7 alternatif. PyQt5 5.15.0 depoda mevcut olarak bildirilmişti. Kurulu durumunu doğrulamak için `--check` çıktısına bakın. AT-SPI taraması için **aynı** Python ortamında PyQt5, `gi` ve `pyatspi` gerekir. Paketteki Python 3.11.18, sistemdeki Python 3.6 modüllerini kullanmaz. |
-| Java | çevrimdışı ortamde Java/Javac 11.0.13 bildirildi. İlk deneme arşivdeki Java 11 ve OpenJFX 11 ile yapılır. Yerel Java 11 ile karşılaştırma için `JAVA_RELEASE` dizinini değiştirin. Java 25, geçiş seçeneği olarak bildirildi. Arşivde denenmiş Temurin 25 / OpenJFX 25 ikilisi de hazır. |
+| Java | Referans Java/Javac sürümü 11.0.13. İlk deneme arşivdeki Java 11 ve OpenJFX 11 ile yapılır. Yerel Java 11 ile karşılaştırma için `JAVA_RELEASE` dizinini değiştirin. Java 25, geçiş seçeneği olarak bildirildi. Arşivde denenmiş Temurin 25 / OpenJFX 25 ikilisi de hazır. |
 | Eksik paket varsa | Hedef EL8 deposunda `python3-qt5`, `python3-pyqt5-sip`, `python3-gobject-base` ve `python3-pyatspi` sürümlerini kontrol edin. Tüm liste ve temel sistem bağımlılıkları [EL8 envanterinde](../requirements/linux-rhel8-rpm.txt). İsteğe bağlı `yum -C list --available python3-qt5 python3-pyqt5-sip python3-gobject-base python3-pyatspi` yalnız var olan depo önbelleğini okur. Önbellek yoksa depo sorumlusundan onaylı paket listesini isteyin. Yerel onaylı RPM seti için [çevrimdışı kurulum adımlarını](offline_setup.md#rhel-810-ve-centos) kullanın. |
 
 ### 1. Oturumu ve kayıt klasörünü hazırlayın
@@ -90,7 +90,7 @@ Aynı standart komutla laboratuvarı **bir kez yeniden açıp** iki `Mode` kayd�
 
 ### 5. Geri getirilecek dosyalar
 
-Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Yalnız paylaşımına izin verilmiş **sentetik** sonuçları kurumun onaylı aktarım yoluyla getirin. Çıkışa izin verilmiyorsa sonuçları çevrimdışı ortamda bırakıp aynı notu oradaki geliştiriciye veya AI’ya verin.
+Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Tekrar üretilebilir rapora yalnızca paylaşılabilir sentetik sonuçları ekleyin.
 
 | Dosya | İçerik |
 | --- | --- |
@@ -145,7 +145,7 @@ CentOS 8.0.1905 x86_64, X11 ve root ile arşiv geçici RAM dizinine açıldı. S
 
 [Java 11 standart AT-SPI ve başlatma](../.evidence/click/native-package.log) · [Java 11 Object Studio ekranı](../.evidence/native-package/native-mode1.png) · [Java 25 koşumu](../.evidence/click/native-package-java25.log) · [Java 25 Object Studio ekranı](../.evidence/native-package/java25/native-mode1.png)
 
-İlk arşiv kontrolünde Windows satır sonları nedeniyle GNU `sha256sum` dosya adını eşleyemedi. Paketleyici özet dosyasını Linux uyumlu satır sonlarıyla yazacak şekilde güncellendi. Ortak root oturumu ve Java 25 için kontrol komutlarına aynı çalışma ortamını aktarma adımları devir planına eklendi. Test VM’sine paket kurulumu gerekmedi. Bildirilen RHEL 8.10 ortamının depo durumu ve çevrimdışı ortamdeki ikinci Inspector, CentOS koşumunda doğrulanamadı. İkinci aracın CSV sütunu çevrimdışı ortamdeki denemede doldurulacak.
+İlk arşiv kontrolünde Windows satır sonları nedeniyle GNU `sha256sum` dosya adını eşleyemedi. Paketleyici özet dosyasını Linux uyumlu satır sonlarıyla yazacak şekilde güncellendi. Ortak root oturumu ve Java 25 için kontrol komutlarına aynı çalışma ortamını aktarma adımları devir planına eklendi. Test VM’sine paket kurulumu gerekmedi. Bildirilen RHEL 8.10 ortamının depo durumu ve ikinci inceleyici, CentOS koşumunda doğrulanamadı. İkinci aracın CSV sütunu ikinci araçla yapılan yerel denemede doldurulacak.
 
 ### JavaFX Preloader ve Inspector
 

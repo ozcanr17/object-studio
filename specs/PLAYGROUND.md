@@ -1,6 +1,6 @@
 # Sentetik Java Component Playground
 
-Bağımsız, gerçek Java 11 Swing GUI test uygulaması. Her veri uydurma, genel amaçlı ayarlar ve envanter örneği. özel harita, özel sistem, gerçek ağ veya gerçek veri yok. Java fixture'ın kendi kodu içinde stabil ve okunabilir component name/accessible name tanımları kullanılabilir. GTK3 ile de daha küçük karşılaştırma fixture'ı yazılacak.
+Bağımsız, gerçek Java 11 Swing GUI test uygulaması. Her veri uydurma, genel amaçlı ayarlar ve envanter örneği. Tüm etkileşimler yerel laboratuvarda kalır. Java fixture'ın kendi kodu içinde stabil ve okunabilir component name/accessible name tanımları kullanılabilir. GTK3 ile de daha küçük karşılaştırma fixture'ı yazılacak.
 
 ## Pencereler ve sekmeler
 1. Settings Window / General: Name text field, Description text area, Enabled checkbox, Apply/Reset buttons, iki radio seçeneği, toggle, salt okunur Status.
