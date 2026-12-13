@@ -32,6 +32,8 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 - Preloader, AT-SPI çağrısı yapmadan oturum dizini üzerinden çalışır. Testte geçersiz AT-SPI adresi ve `NO_AT_BRIDGE=1` kullanıldı. Özel oturum kapanışında veri yolu bağlantı uyarısı yazıldı. İki uygulama testi ve komut sıfır koduyla tamamlandı. [Koşum](../.evidence/click/preui-final.log) · [Java 11 ekranı](../.evidence/click/pre-ui11/inspector.png) · [Java 25 ekranı](../.evidence/click/pre-ui25/inspector.png)
 - Windows Python 3.6 ve 3.11’de 47’şer test geçti. Windows Preloader masaüstü ve RHEL 8.10 ayrıca doğrulanmadı. Önceden açılan dış uygulamalara erişim, diğer aracın API’si ve otomatik birleştirme doğrulanmadı. İlk karşılaştırma için yalnız sentetik katalog ve belgelenmiş bir veri sözleşmesi kullanılmalı.
 
+Her iki çevrimdışı pakette orijinal JAR özeti, ayrı yardımcı, karşılaştırma dosyaları ve başlatıcılar doğrulandı. [Linux arşiviyle tekrar](../.evidence/click/release-preloader.log) CentOS root, sistem Python 3.6 ve paket Java 11 ile geçti. VM kök diskinde 351 MiB kaldığından arşiv geçici RAM dizinine açıldı ve test sonrası kaldırıldı. Arşivi diske açarken yaklaşık 571 MiB ve işletim sistemi için ayrıca yeterli boş alan gerekir. Bu paket denemesi paket içindeki Python 3.11 ortamını doğrulamaz.
+
 ### Değiştirilmemiş JavaFX laboratuvar JAR’ı ile CentOS karşılaştırması
 
 CentOS Linux 8.0.1905, X11 ve UID 0. Temurin 11.0.33.1 / OpenJFX 11.0.2 ve Temurin 25.0.5.1 / OpenJFX 25.0.2 kullanıldı. [Deneyi tekrarlama](offline_setup.md#javafx-uygulama-jarını-değiştirmeden-okuma)
