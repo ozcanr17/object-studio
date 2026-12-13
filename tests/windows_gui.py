@@ -150,7 +150,10 @@ def show_studio(studio):
 
 
 def capture_image(studio, evidence, name):
-    show_studio(studio)
+    if isinstance(studio, W.QMainWindow):
+        show_studio(studio)
+    else:
+        W.QApplication.processEvents()
     assert studio.isVisible()
     assert studio.grab().save(str(evidence / name))
 
