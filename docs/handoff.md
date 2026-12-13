@@ -16,6 +16,10 @@ UI Automation, Java Access Bridge ve AT-SPI doğrudan sentetik oturumlarda işle
 
 Pencere doğrulaması, tarama, okuma ve işlem hataları uygulamada ayrı başlıklarla gösterilir. Test, desteklenmeyen bir isteğin ayrıntı panelinde ve işlem geçmişinde yer aldığını doğrular. CentOS’ta standart JavaFX yalnızca pencereyi yayımladı. Erişilebilir JavaFX örneği ayrı bir koşumda GTK/GLib yerel hatasıyla açılışta kapandı. Bu durumda nesne verisi üretilemez. [Yetenekler ve tekrar komutları](direct_desktop.md).
 
+## Açık kaynak örnekleriyle bağımsız sağlayıcı testi
+
+Windows ve CentOS’ta geçici Qt Widget Gallery ve OpenJFX Hello denemeleri yapıldı. Qt Gallery’de metin, kaydırıcı ve liste seçimi iki ortamda geçti. CentOS Qt onay kutusunda sağlayıcının iki geçerli eylem bildirdiği görüldü. İzole testte tam Toggle adı seçilince işlem uygulandı. Windows OpenJFX örneklerinde beş etkileşim doğrulandı. CentOS OpenJFX örneklerinde AT-SPI yalnızca pencere kökünü verdi. Ürün kodu ve kapsamı bu denemelerde değişmedi. [Test matrisi](third_party_audit.md).
+
 ## İkinci bir inceleyiciyle karşılaştırma
 
 İlk hedef, **önceden açılmış standart JavaFX laboratuvarını** mevcut Inspector’ın tıklayarak ne kadar okuyabildiğini görmek. Karşılaştırmayı deponun sentetik envanter ekranında baştan sona tamamlayın.
