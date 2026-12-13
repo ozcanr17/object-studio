@@ -10,18 +10,26 @@ if [[ ! -x "$java" ]]; then
     java=${JAVA_HOME:+"${JAVA_HOME}/bin/"}java
 fi
 
-# The Windows IDE JAR already includes Jython. Restore its matching Linux
-# native OpenCV resource on the classpath without changing the IDE archive.
-ide="$PWD/.tools/sikulixide-2.0.5-win.jar"
-opencv="$PWD/.tools/opencv-4.3.0-3.jar"
-for jar in "$ide" "$opencv"; do
-    if [[ ! -r "$jar" ]]; then
-        printf 'Missing local SikuliX dependency: %s\n' "$jar" >&2
+# Use the existing Linux release, or the split dependencies in older checkouts.
+if [[ -n "${OBJECT_STUDIO_SIKULIX_JAR:-}" ]]; then
+    if [[ ! -r "$OBJECT_STUDIO_SIKULIX_JAR" ]]; then
+        printf 'Cannot read the configured SikuliX JAR: %s\n' "$OBJECT_STUDIO_SIKULIX_JAR" >&2
         exit 1
     fi
-done
-home="${XDG_CACHE_HOME:-$HOME/.cache}/object-studio/sikulix-2.0.5"
-mkdir -p -- "$home/.Sikulix/SikulixStore"
+    sikulix_classpath="$OBJECT_STUDIO_SIKULIX_JAR"
+else
+    ide="$PWD/.tools/sikulixide-2.0.5-win.jar"
+    opencv="$PWD/.tools/opencv-4.3.0-3.jar"
+    for jar in "$ide" "$opencv"; do
+        if [[ ! -r "$jar" ]]; then
+            printf 'Set OBJECT_STUDIO_SIKULIX_JAR to the absolute path of the installed Linux IDE JAR.\n' >&2
+            exit 1
+        fi
+    done
+    sikulix_classpath="$ide:$opencv"
+fi
+sikulix_cache="${XDG_CACHE_HOME:-$HOME/.cache}/object-studio/sikulix-2.0.5"
+mkdir -p -- "$sikulix_cache/.Sikulix/SikulixStore"
 bundle=collections_demo
 case "${1:-}" in
     --independent) bundle=independent_lab ;;
@@ -30,6 +38,6 @@ case "${1:-}" in
 esac
 exec "$java" --add-opens=java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
     --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED \
-    -Duser.home="$home" -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 \
-    -Dpython.cachedir.skip=true -Dsikuli.IDE_should_run -cp "$ide:$opencv" \
+    -Duser.home="$sikulix_cache" -Duser.language=en -Duser.country=US -Dfile.encoding=UTF-8 \
+    -Dpython.cachedir.skip=true -Dsikuli.IDE_should_run -cp "$sikulix_classpath" \
     org.sikuli.ide.SikulixIDE -r "$PWD/examples/$bundle.sikuli"

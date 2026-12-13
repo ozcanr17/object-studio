@@ -34,13 +34,15 @@ def wheels(platform):
                     yield ".runtime/qt/" + member, wheel.read(member)
 
 
-def javafx_files(platform):
-    archive = TOOLS / "javafx" / ("openjfx-11.0.2-" + platform + ".zip")
+def javafx_files(platform, *, java25=False):
+    archive = (TOOLS / "java25/javafx25-linux.zip" if java25
+               else TOOLS / "javafx" / ("openjfx-11.0.2-" + platform + ".zip"))
+    directory = ".runtime/javafx25/" if java25 else ".runtime/javafx/"
     with zipfile.ZipFile(str(archive)) as sdk:
         for info in sdk.infolist():
             parts = PurePosixPath(info.filename).parts
             if not info.is_dir() and len(parts) > 2 and parts[1] in ("lib", "bin", "legal"):
-                yield ".runtime/javafx/" + "/".join(parts[1:]), sdk.read(info)
+                yield directory + "/".join(parts[1:]), sdk.read(info)
 
 
 def build_javafx():
@@ -104,10 +106,10 @@ def write_linux(path, shared):
                 item.mode |= stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
             with source.open("rb") as handle:
                 output.addfile(item, handle)
-        for name in ("python", "jre"):
-            upstream = TOOLS / "offline-runtime" / ("linux-" + name + ".tar.gz")
-            linux_runtime(output, upstream, "python" if name == "python" else "java")
-        for name, payload in chain(wheels("linux"), javafx_files("linux")):
+        linux_runtime(output, TOOLS / "offline-runtime/linux-python.tar.gz", "python")
+        linux_runtime(output, TOOLS / "offline-runtime/linux-jre.tar.gz", "java")
+        linux_runtime(output, TOOLS / "java25/linux-jre.tar.gz", "java25")
+        for name, payload in chain(wheels("linux"), javafx_files("linux"), javafx_files("linux", java25=True)):
             item = tarfile.TarInfo(NAME + "/" + name)
             item.size = len(payload)
             output.addfile(item, BytesIO(payload))

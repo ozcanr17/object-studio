@@ -12,14 +12,14 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ### Gitmeden önce
 
-- Linux x64 arşivini ve SHA-256 dosyasını alın. Linux’ta arşivle aynı dizinde `sha256sum --ignore-missing -c SHA256SUMS.txt` çalıştırın ve Linux arşivi için `OK` sonucunu görün. Arşivin içinde hazır Java 11, JavaFX 11, örnek JAR, bu devir notu ve karşılaştırma tablosu var. Arşivi açmak için en az yaklaşık 571 MiB ve çıktı dosyaları için ek alan ayırın. Java 25’i de sınayacaksanız hedef ortamda izinli Java 25 ve eşleşen **Linux OpenJFX 25 SDK** hazır olsun. [Paketler](offline_packages.md)
+- Linux x64 arşivini alın. Java 11 ve 25, eşleşen OpenJFX sürümleri, örnek JAR, kurulu SikuliX’te açılabilen örnek betikler, örnek katalog, bu devir notu ve karşılaştırma tablosu tek arşivde hazır. Yaklaşık 900 MiB açılım alanı ve çıktı dosyaları için ek alan ayırın. Tek dosya taşırken `gzip -t Object-Studio-Linux-x64.tar.gz` ile arşivi denetleyin. SHA-256 dosyasını da alırsanız Linux’ta `sha256sum --ignore-missing -c SHA256SUMS.txt` ile karşılaştırın. [Paketler](offline_packages.md)
 - Mevcut Inspector’ın uygulama içi yardımını veya araç sahibinin verdiği kullanım belgesini erişilebilir tutun. Özellikle **açık pencereyi seçme**, **nesne özelliklerini görme** ve **dışa aktarma** komutlarını bulun. Eldeki belgede tarif edilen başlangıç gereksinimlerini not edin.
 
 | Katman | Daha önce bildirilen çevrimdışı ortam ve taşınacak çalışma ortamı |
 | --- | --- |
 | Sistem | RHEL 8.10 x86_64, X11, GTK 3.22.30, PyAT-SPI 2.26 ve AT-SPI Core 2.28. Bunlar bildirilen referans sürümlerdir. İlk açılışta `--check` ile kurulu olanı kaydedin. |
 | Python ve Qt | Sistem Python 3.6.8 birincil seçim, 3.11.7 alternatif. PyQt5 5.15.0 depoda mevcut olarak bildirilmişti. Kurulu durumunu doğrulamak için `--check` çıktısına bakın. AT-SPI taraması için **aynı** Python ortamında PyQt5, `gi` ve `pyatspi` gerekir. Paketteki Python 3.11.18, sistemdeki Python 3.6 modüllerini kullanmaz. |
-| Java | çevrimdışı ortamde Java/Javac 11.0.13 bildirildi. İlk deneme arşivdeki Java 11 ve OpenJFX 11 ile yapılır. Yerel Java 11 ile karşılaştırma için `JAVA_RELEASE` dizinini değiştirin. Java 25, geçiş seçeneği olarak bildirildi. Java 25 koşumu için yerel Java çalıştırılabilir dosyasına ek olarak OpenJFX 25 SDK gerekir. |
+| Java | çevrimdışı ortamde Java/Javac 11.0.13 bildirildi. İlk deneme arşivdeki Java 11 ve OpenJFX 11 ile yapılır. Yerel Java 11 ile karşılaştırma için `JAVA_RELEASE` dizinini değiştirin. Java 25, geçiş seçeneği olarak bildirildi. Arşivde denenmiş Temurin 25 / OpenJFX 25 ikilisi de hazır. |
 | Eksik paket varsa | Hedef EL8 deposunda `python3-qt5`, `python3-pyqt5-sip`, `python3-gobject-base` ve `python3-pyatspi` sürümlerini kontrol edin. Tüm liste ve temel sistem bağımlılıkları [EL8 envanterinde](../requirements/linux-rhel8-rpm.txt). İsteğe bağlı `yum -C list --available python3-qt5 python3-pyqt5-sip python3-gobject-base python3-pyatspi` yalnız var olan depo önbelleğini okur. Önbellek yoksa depo sorumlusundan onaylı paket listesini isteyin. Yerel onaylı RPM seti için [çevrimdışı kurulum adımlarını](offline_setup.md#rhel-810-ve-centos) kullanın. |
 
 ### 1. Oturumu ve kayıt klasörünü hazırlayın
@@ -41,13 +41,16 @@ bash setup-linux.sh --check > "$SONUC/kurulum-kontrol.txt" 2>&1
 
 ### 2. JavaFX hedefini bağımsız açın
 
-İlk koşumda paket içindeki Java 11’i kullanın. Java 25 koşumunda `JAVA_RELEASE` değerine Java 25 kurulum dizinini ve `FX_LIB` değerine OpenJFX 25 SDK’nın `lib` dizinini verin. Java 25’e geçince aşağıdaki komutlarda `SONUC` klasörünü de değiştirin. Java 25 hazırlığını kaydetmek için varsayımları ayarladıktan sonra `bash setup-linux.sh --check` çalıştırın. Oturum başına bir sentetik JavaFX penceresi açık tutun.
+İlk koşumda paket içindeki Java 11’i kullanın. İkinci koşumda aşağıdaki `JAVA_SURUM` değerini `25` yapın. Komut, Java ve OpenJFX yollarıyla sonuç klasörünü birlikte seçer. Kurumun kendi Java’sını da karşılaştıracaksanız ilgili `JAVA_RELEASE` ve `FX_LIB` değerlerini yerel dizinlerle değiştirin. Seçtiğiniz ikiliyi kurulum çıktısında görmek için değişkenleri dışa aktardıktan sonra `bash setup-linux.sh --check` çalıştırın. Oturum başına bir sentetik JavaFX penceresi açık tutun.
 
 ```bash
-SONUC="$PWD/inspector-sonuc-java11"
+JAVA_SURUM=11
+SONUC="$PWD/inspector-sonuc-java$JAVA_SURUM"
 mkdir -p "$SONUC"
-JAVA_RELEASE="$PWD/.runtime/java"
-FX_LIB="$PWD/.runtime/javafx/lib"
+case "$JAVA_SURUM" in
+  11) JAVA_RELEASE="$PWD/.runtime/java"; FX_LIB="$PWD/.runtime/javafx/lib" ;;
+  25) JAVA_RELEASE="$PWD/.runtime/java25"; FX_LIB="$PWD/.runtime/javafx25/lib" ;;
+esac
 LAB_JAR="$PWD/.runtime/javafx/playground.jar"
 export OBJECT_STUDIO_JAVA_HOME="$JAVA_RELEASE" OBJECT_STUDIO_JAVAFX_LIB="$FX_LIB"
 "$JAVA_RELEASE/bin/java" -version

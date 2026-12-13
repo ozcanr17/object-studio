@@ -6,6 +6,7 @@ Object Studio penceresini kapatabilirsiniz. [Linux oturum rehberindeki](linux_se
 
 ```bash
 export OBJECT_STUDIO_PYTHON=/usr/bin/python3.6
+export OBJECT_STUDIO_SIKULIX_JAR=/yol/kurulu-sikulix-ide-linux.jar
 STUDIO_LAB_KIND=qt STUDIO_LAB_PID="$QT_PID" bash tools/sikulix.sh --independent
 STUDIO_LAB_KIND=javafx STUDIO_LAB_PID="$FX_PID" bash tools/sikulix.sh --independent
 ```
@@ -100,8 +101,8 @@ Linux’ta önce testin koşacağı kullanıcıyla grafik terminalinde `bash set
 
 Örnekte liste öğesi güncel seçeneklerden aranır, seçilir ve betiğe kopyalanır. Tablo testi, iki sütunun aynı satırda eşleştiğini ve farklı satırlardaki değerlerin yanlışlıkla kabul edilmediğini doğrular. Sonra grup bölgesi alınır ve ağaçtaki uygulama tam yoluyla seçilir. Her adımın süresi betik çıktısına yazılır. [SikuliX örneği](../examples/collections_demo.sikuli/collections_demo.py)
 
-Linux projesindeki `.tools` klasörüne SikuliX 2.0.5 IDE JAR’ını `sikulixide-2.0.5-win.jar`, uyumlu OpenCV 4.3.0-3 JAR’ını `opencv-4.3.0-3.jar` adıyla koyun. Testin çalışacağı grafik oturumundan aşağıdaki komutu çalıştırın. [SikuliX 2.0.5](https://github.com/RaiMan/SikuliX1/releases/tag/v2.0.5) · [OpenCV 4.3.0-3 Maven Central](https://repo.maven.apache.org/maven2/org/openpnp/opencv/4.3.0-3/)
+Paketteki `examples/collections_demo.sikuli` klasörünü kurulu SikuliX IDE’de açıp çalıştırabilirsiniz. Komut satırından çalıştırmak için Linux IDE JAR’ının **mevcut mutlak yolunu** verin. Eski kaynak kurulumlarındaki ayrık Windows IDE ve OpenCV JAR’ları da desteklenir. [SikuliX 2.0.5](https://github.com/oculix-org/SikuliX1/releases/tag/v2.0.5)
 
 ```bash
-bash tools/sikulix.sh
+OBJECT_STUDIO_SIKULIX_JAR=/yol/kurulu-sikulix-ide-linux.jar bash tools/sikulix.sh
 ```
