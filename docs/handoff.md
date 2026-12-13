@@ -22,6 +22,16 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 ## Doğrulama
 
+### JavaFX Preloader ve Inspector
+
+[Çalıştırma](offline_setup.md#inspector-ile-javafx-preloader) · [Diğer Inspector için karşılaştırma rehberi](inspector_comparison.md) · [CSV](inspector_comparison.csv)
+
+- CentOS 8.0.1905 X11, root, Python 3.6. Temurin 11.0.33.1 / OpenJFX 11.0.2 ve Temurin 25.0.5.1 / OpenJFX 25.0.2. Her iki koşumda standart `FxPlayground` JAR’ı aynı kaldı. SHA-256 `7c4fcbc6c2f38225aa168796864678765068d4926a45028d76211d2de170c1d0`. Laboratuvarın kaynak dosyaları ve orijinal yayımlayıcısı kullanılmadan ayrı yardımcı JAR devreye girdi. Orijinal model dosyasının oluşmadığı doğrulandı.
+- Inspector gerçek X11 tıklamalarıyla Canlı Tarama ve Tıklayarak Seç adımlarını geçti. Başlangıçta pencere dahil 21 görünür kayıt vardı. Tüm sekme içerikleriyle 44 kayıt okundu. Metin yazma ve silme, Apply sonrası Status, salt okunur ve devre dışı alanlar, onay, seçim düğmesi, anahtar, kaydırıcı, sayı ve tarih alanları kontrol edildi. İki açılır liste, 35. liste öğesi, 40×5 tablo, üçüncü satır Quantity, arama ve gizli sütun, üç doğrulama durumu, iki iç sekmede Mode ayrımı, Computer 02 altındaki uygulama, sıcaklık birimi ve ilerleme göstergesi geçti. Denetimler Inspector işlem katmanından yapıldı. Her bir düğme için fiziksel fare testi yapılmadı.
+- İlk çalışmada özel root kabuğu farklı başlatıcı PID’si oluşturdu. Test artık kendi süreç grubunu doğrular. Etiketsiz iki metin alanı önce çakıştı. Arama alanı ipucu ile, diğeri sınıf adıyla ayrıldı. Üst sekme kapalıyken iç sekme açma izni, etkin sekmenin tam yolu üzerinden düzeltildi. İlk hatalar giderildikten sonra iki sürüm yeniden sınandı.
+- Preloader, AT-SPI çağrısı yapmadan oturum dizini üzerinden çalışır. Testte geçersiz AT-SPI adresi ve `NO_AT_BRIDGE=1` kullanıldı. Özel oturum kapanışında veri yolu bağlantı uyarısı yazıldı. İki uygulama testi ve komut sıfır koduyla tamamlandı. [Koşum](../.evidence/click/preui-final.log) · [Java 11 ekranı](../.evidence/click/pre-ui11/inspector.png) · [Java 25 ekranı](../.evidence/click/pre-ui25/inspector.png)
+- Windows Python 3.6 ve 3.11’de 47’şer test geçti. Windows Preloader masaüstü ve RHEL 8.10 ayrıca doğrulanmadı. Önceden açılan dış uygulamalara erişim, diğer aracın API’si ve otomatik birleştirme doğrulanmadı. İlk karşılaştırma için yalnız sentetik katalog ve belgelenmiş bir veri sözleşmesi kullanılmalı.
+
 ### Değiştirilmemiş JavaFX laboratuvar JAR’ı ile CentOS karşılaştırması
 
 CentOS Linux 8.0.1905, X11 ve UID 0. Temurin 11.0.33.1 / OpenJFX 11.0.2 ve Temurin 25.0.5.1 / OpenJFX 25.0.2 kullanıldı. [Deneyi tekrarlama](offline_setup.md#javafx-uygulama-jarını-değiştirmeden-okuma)
@@ -35,7 +45,7 @@ CentOS Linux 8.0.1905, X11 ve UID 0. Temurin 11.0.33.1 / OpenJFX 11.0.2 ve Temur
 
 - Özel model ve işlem dosyaları yoktu. Qt pozitif kontrolü 39 alt nesneyle Name ve Enabled doğrulamalarını geçti. Ham ağaçta da çocuk bulunmaması, bu denemede kaybın Inspector filtrelerinden önce gerçekleştiğini gösterir. Wrapper seçeneği isteği köprünün etkinleştiğine dair kanıt sayılmaz.
 - Başlangıç testi Name=Sample, Enabled=true, Scale=100, iki açılır listede 3 ve 40 seçenek, 40 liste öğesi, 40×5 tablo, üçüncü satır Quantity=15 ve Advanced altındaki iki ayrı Mode değerini doğruladı. İlk denemede pencere henüz açılmamıştı. Görünür pencere olayı bekleniyor. İlk CSS liste eşleşmesi açılır listenin iç kontrolünü buldu. Test gerçek listeyi SplitPane içindeki doğrudan öğelerden ayırıyor.
-- Aynı JAR’ın önceki ve sonraki SHA-256 değeri `7c4fcbc6c2f38225aa168796864678765068d4926a45028d76211d2de170c1d0`. Standart ana sınıf kullanıldı. AccessibleFxLab, JavaFX Swing modülü ve önceki sahne ağacı testinin yardımcı metotları kullanılmadı. Ayrı test kodu başlangıçta aynı JVM içinde çalıştı. Mevcut Inspector’a yeni erişim yolu eklenmedi. Başka başlatıcılar, RHEL 8.10 ve üçüncü taraf uygulamalar doğrulanmadı.
+- Aynı JAR’ın önceki ve sonraki SHA-256 değeri `7c4fcbc6c2f38225aa168796864678765068d4926a45028d76211d2de170c1d0`. Standart ana sınıf kullanıldı. AccessibleFxLab, JavaFX Swing modülü ve önceki sahne ağacı testinin yardımcı metotları kullanılmadı. Ayrı test kodu başlangıçta aynı JVM içinde çalıştı. Bu ilk deneyde Inspector kullanılmadı. Yukarıdaki yeni entegrasyon ayrı yardımcı kullanır. Başka başlatıcılar, RHEL 8.10 ve üçüncü taraf uygulamalar doğrulanmadı.
 - Belgede verilen Linux derleme ve çalıştırma komutları ayrıca her iki sürümde geçti. Java 25, OpenJFX yerel kitaplığının yüklenmesi için uyarı verdi. Bu koşumda okumayı engellemedi. [Komut doğrulaması](../.evidence/click/fxdoccheck.log)
 - Yerel kanıtlar [standart test](../.evidence/click/openfx.log), [ham AT-SPI](../.evidence/click/fxraw.log), [açılış](../.evidence/click/fxstartup.log), [AT-SPI’siz tekrarlar ve Qt kontrolü](../.evidence/click/fx-nobus.log).
 

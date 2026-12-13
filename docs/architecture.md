@@ -66,3 +66,11 @@ Referans, oturumda dondurulan bir katalog veya güvenli içe aktarıcıyla okuna
 Squish, nesne özelliklerini ve görsel çıktıyı ayrı doğrulama noktalarıyla ele alır. Accessibility Insights, sağlayıcının sunduğu UI Automation özelliklerine odaklanır. Object Studio erişilebilirlik ve çizim kanıtını ayrı kaynak bilgileriyle tutar. [Squish doğrulama noktaları](https://doc.qt.io/squish/how-to-create-and-use-verification-points.html) · [Accessibility Insights](https://canary.accessibilityinsights.io/docs/windows/getstarted/inspect/)
 
 Özel çizim yüzeyi erişilebilirlik sağlayıcısında tek bileşen olarak görülebilir. Semantik alt öğeler, uygulamanın sunduğu erişilebilirlik arayüzüne bağlıdır. Qt sentetik geometri örneği, kendi QPainter yüzeyini bellekte oluşturur ve yalnızca dört piksel örneğini yerel laboratuvar veri kanalıyla bildirir. Uygulama bunları `rendered_colors` olarak, kaynağını belirterek dışa aktarır. Ölçüm ekranın tamamını veya özel OpenGL uygulamalarını kapsamaz. [Qt özel bileşen erişilebilirliği](https://doc.qt.io/QT-6/accessible-qwidget.html)
+
+## Envanter laboratuvarı için isteğe bağlı Preloader
+
+Başlatıcı `--preloader` seçildiğinde ayrı yardımcı JAR’ı sınıf yoluna ekler. Standart ana sınıf korunur. Yardımcı yalnız `FxPlayground` sınıfı ve tekil envanter penceresi eşleşince çalışır. Uygulamanın eski veri ve işlem değişkenleri verilmez. Kayıtta `preloader` bilgisi ve ayrı `preloader.json` dosyası kullanılır. Kaynak `JavaFX inventory preloader` olarak izlenir. Varsayılan yerel model ve AT-SPI seçimi değişmez.
+
+JavaFX iş parçacığında 125 ms aralıkla sekmelerin, bölünmüş panelin ve grup içeriğinin mantıksal ağacı okunur. Açılır liste iç görünümü bağımsız liste sayılmaz. Sadece farklılaşan durum veya işlem sonrası sonuç atomik olarak yazılır. Denetim adresi tam sekme yolu, panel, ad ve türle eşleşmelidir. İşlem öncesi görünürlük, tekillik ve düzenleme desteği denetlenir. Yalnız sınırlı laboratuvar eylemleri kabul edilir. Özel oturumdaki istek ve cevap dosyaları mevcut Inspector protokolünü kullanır. Apply sonucu ayrı Status veya doğrulama durumu üzerinden ölçülür.
+
+Bu yapı önceden açılmış bir JVM’e bağlanmaz. Kaynak ve JAR aynı kalsa da ayrı Java kodu başlangıçta yüklenir. Laboratuvar dışı genel erişim katmanı yoktur. Büyük veri kümelerinde her aralıkta tüm tabloyu tekrar okuma maliyeti ayrıca ölçülmelidir.

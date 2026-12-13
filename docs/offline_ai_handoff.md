@@ -2,6 +2,12 @@
 
 Bu rehberi Object Studio’nun kaynak koduyla birlikte yerel geliştiriciye veya çevrimdışı AI’ya verin. Güncel kanıtlar için [handoff.md](handoff.md), kapsam için [AGENTS.md](../AGENTS.md), kabul ölçütleri için [specs/](../specs/) belgelerini okuyun. Object Studio yalnızca depodaki yetkili sentetik laboratuvar örnekleriyle doğrulanır.
 
+## Yeni oturum için JavaFX ve diğer Inspector
+
+[Inspector ile Preloader](offline_setup.md#inspector-ile-javafx-preloader) tam uygulama testidir. `tests/java/FxStartupCheck.java` ise yalnızca tek seferlik okuma deneyi. İkisini ayrı değerlendirin. Çalışan entegrasyon `playground/java/preloader/InventoryPreloader.java` ve `capture.scan_javafx_model` kullanır. Preloader sınıfını derlemek için `tools.build_fx_preloader` yeterlidir. Uygulama JAR’ını yeniden üretmeyin. `tests/test_preloader.py` başlatma koşullarını, `tests/preloader_linux.py` gerçek iki pencereli akışı kontrol eder. Uygulamadaki model ve Preloader kaynağı ayrı kalmalıdır.
+
+Diğer Inspector’ın yetenekleri bilinmiyor. [Karşılaştırma rehberi](inspector_comparison.md) ve [doldurulabilir tablo](inspector_comparison.csv) ile aynı laboratuvarda gözlem yapın. Veri sözleşmesi alınmadan API veya seçici uydurmayın. Önce yalnızca izinli sentetik çıktılardaki farkları raporlayın.
+
 ## Hesap ve sağlayıcıyı ayırt edin
 
 [Linux oturum rehberinden](linux_sessions.md) başlayın. Terminaldeki root ile masaüstü menüsünün kullanıcısı farklı olabilir. Aynı UID, grafik oturumu, AT-SPI erişimi ve desteklenen laboratuvar kimliğini ayrı ayrı doğrulayın. Hesaplar arası erişim açmayın. Eksik sağlayıcıyı boş veri olarak kaydetmeyin.

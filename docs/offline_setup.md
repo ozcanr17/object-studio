@@ -114,6 +114,34 @@ Teşhis `GTK3 EKSİK` gösterirse `bash setup-linux.sh` ile dağıtımın `gtk3`
 
 Ayrı terminalde `bash open-javafx.sh` çalıştırın. **Canlı Tarama**’ya, ardından JavaFX penceresinin içine tıklayın. Varsayılan **Sentetik · Uygulama modeli**, gerçek örnek kontrollerini kendi yerel test kanalından okur. Yerel sağlayıcıyı sınamak için örneği `OBJECT_STUDIO_JAVAFX_NATIVE=1 bash open-javafx.sh` ile açın. CentOS’ta OpenJFX 11.0.2 ve 25.0.2 bu modda pencereyi yayımladı ve doğrudan erişilebilir alt nesne sayısı sıfırdı.
 
+### Inspector ile JavaFX Preloader
+
+Bu seçenek yalnız projenin **FxPlayground** envanter laboratuvarı içindir. Mevcut uygulama JAR’ı ve kaynak dosyaları korunur. Yardımcı sınıfın uygulama açılırken aynı JVM’de çalışmasına izin verilmesi gerekir. Önceden açılmış bir pencereye bu yöntemle sonradan bağlanılamaz. Normal başlatıcı, AT-SPI denetimi ve Preloader ayrı kaynaklardır.
+
+**Güncel pakette** arşivi çıkarın. Linux X11 masaüstünde aynı hesapla iki terminalde aynı proje klasörüne geçin. İlkinde `bash open-javafx.sh --preloader`, ikincisinde `bash start.sh` çalıştırın. Windows karşılıkları `open-javafx.bat --preloader` ve `start.bat`. Normal açılışta `--preloader` verilmezse önceki yerel model çalışır. Kayıtlı oturum ve kullanıcı koşulları için [Linux rehberi](linux_sessions.md) geçerlidir.
+
+1. **Canlı Tarama**’ya basıp başlatılan envanter penceresinin açıkta kalan iç kısmına tıklayın. Altta **Laboratuvar · JavaFX Preloader** yazısını arayın. Başka bir kaynak görünürse açılış komutunu ve doğru pencereyi seçtiğinizi kontrol edin.
+2. **General**, **Lists** ve **Advanced → Defaults** sayfalarını gezin. Canlı taramayı durdurun. **Tıklayarak Seç** ile de tek bir nesneyi seçebilirsiniz.
+3. **Name** değerini değiştirip **Apply** düğmesini çalıştırın. **Status** alanında `Applied: …` sonucunu bekleyin. Yazma isteğinin alındığına dair bildirim tek başına Apply kanıtı sayılmaz.
+4. **Lists** sayfasında uzun açılır listeden son öğeyi seçin. Bağımsız listedeki seçimi altındaki salt okunur alandan kontrol edin. Arama alanı `Find inventory item` ipucuyla ayırt edilir. **Hide Available column** işaretliyken tablo dört sütun vermelidir.
+
+**Java 25 denemesi.** Hazır arşiv Java 11 kullanır. Linux’ta onaylı Java 25 ve OpenJFX 25 SDK hazırsa sadece laboratuvar terminalinde şu komutla seçebilirsiniz. Yolları kurulu dizinlerle değiştirin.
+
+```bash
+OBJECT_STUDIO_JAVA_HOME=/yol/java25 OBJECT_STUDIO_JAVAFX_LIB=/yol/javafx-sdk-25/lib \
+  bash open-javafx.sh --preloader
+```
+
+**Kaynak ağacında yardımcı eksikse** ilk hazırlamada veya yardımcı Java kaynağı değiştiğinde bir kez tam JDK 11 ve OpenJFX 11 SDK ile proje kökünde çalıştırın. Bu işlem yalnız `inventory-preloader.jar` üretir. Python değişiklikleri derleme gerektirmez.
+
+```bash
+python3 -m tools.build_fx_preloader "$JDK11" "$FX11"
+```
+
+Burada `FX11` SDK’nın lib dizinidir. Varsayılan konum `playground/java/build/fx-playground.jar` yanıdır. Paket yerleşiminde `--lab .runtime/javafx/playground.jar` verin. Başlatıcı aynı klasördeki yardımcıyı arar. Eksik yardımcıda otomatik olarak başka sağlayıcıya geçmez. Yardımcı başka bir platformda hazırlandıysa iki JAR’ı aynı sürümle eşleştirin ve özeti doğrulayın. Açık oturum varken JAR’ları değiştirmeyin.
+
+**Testi yineleme.** X11’de `xdotool`, PyQt5, Python 3.6+ ve laboratuvar çalışma ortamı gerekir. Fare testi hedef pencereyi sağa konumlandırır. Yeterli masaüstü genişliği bırakın. Proje kökünden `python3 -m tests.preloader_linux .evidence/preloader` komutu kendi Inspector ve sentetik uygulama süreçlerini açıp kapatır. İki Java sürümünü ayrı ayrı seçin. Komutlar yalnızca laboratuvarda kullanılmalıdır.
+
 ### JavaFX uygulama JAR’ını değiştirmeden okuma
 
 **Başlangıç komutu sabitse** önce standart sağlayıcıyı ölçün. `bash start.sh --check-atspi --native-only --fixture javafx` bu projedeki standart JavaFX laboratuvarını özel model ve eylem dosyaları olmadan başlatır. `window_only` sonucu pencerenin tanındığını ama erişilebilir alt nesne bulunmadığını belirtir. Aynı komutta `--fixture qt` ile oturumu ayrıca kontrol edin. Oracle’ın [JavaFX 25.0.2 erişilebilirlik raporu](https://www.oracle.com/sa/corporate/accessibility/templates/t2-18894.html) Linux ve UNIX platformlarını kapsam dışında tutuyor. Tek bir sürümün sonucunu her dağıtıma genellemeyin.

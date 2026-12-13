@@ -16,3 +16,7 @@ Doğrudan Linux laboratuvarı için [oturum ve ek bağımlılık rehberine](linu
 **Temel alanlar** örneği `examples/playground_objects.sikuli/playground_objects.py` altında. **Katalog Aç** ile açın. [Nesne alanları](objects_format.md) · [AI ve geliştirici devir notu](offline_ai_handoff.md) · [Test kaydı](handoff.md)
 
 Arşivlerin SHA-256 değerleri `SHA256SUMS.txt` dosyasındadır. Yeniden hazırlama aracı izlenen kaynakları, seçilen örnek çıktıyı ve yerel çalışma ortamlarını paketler. Paketleyici Windows JDK 11 ile JavaFX örneğini derler. Hazırlama klasöründe `.tools/javafx/openjfx-11.0.2-windows.zip` ve `.tools/javafx/openjfx-11.0.2-linux.zip` adlarıyla ilgili x64 SDK arşivlerini bekler. Kullanılan kaynaklar Python NuGet, Python Build Standalone, PyPI, Eclipse Temurin ve Gluon OpenJFX SDK dağıtımıdır. [OpenJFX SDK](https://openjfx.io/openjfx-docs/install-javafx)
+
+## Envanter laboratuvarı JAR’ını koruma
+
+Güncel iki pakette `.runtime/javafx/playground.jar` yanında ayrı `inventory-preloader.jar` bulunur. Bu yöntem Swing modülüne veya Java ATK Wrapper’a ihtiyaç duymaz. [Başlatma](offline_setup.md#inspector-ile-javafx-preloader). Hazırlama ortamında özgün laboratuvarı yeniden derlemeden paketlemek için iki JAR hazırken `python -m tools.package_offline --reuse-javafx-jar <playground_objects.py-yolu>` kullanın. Varsayılan paketleme işlemi iki JAR’ı yeniden üretir. Özgün JAR korunacaksa bu bayrağı atlamayın.
