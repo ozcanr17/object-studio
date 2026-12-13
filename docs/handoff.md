@@ -2,6 +2,12 @@
 
 Güncel durum 14 Aralık 2026. Önce [README.md](../README.md), ardından değiştireceğiniz katman için [mimari](architecture.md) veya [veri sözleşmesi](objects_format.md). Önceki teslimlerin test kayıtları Git geçmişinde ve yerel `.evidence/` klasöründe bulunur.
 
+## 0.1.3
+
+Taslaklar tür bazında `QSettings` içinde saklanır. `function_templates.py` kullanıcı tanımlarını çalıştırmadan ayrıştırır, Python adlarına bağlar ve ortak pencere/bölge parametrelerini ekler. `fixture_rpc.py` başlık ve bölgeyi işlemden önce doğrular. Katalog penceresi değiştirilemez. Bölge kısıtı varken otomatik sekme açma uygulanmaz. Ana pencerenin açılması ve kapatılması yönetilen laboratuvar oturumuna bağlıdır. [Kullanım](sikulix_automation.md#fonksiyon-taslaklarını-düzenleyin)
+
+84 birim testi Windows ve CentOS’ta geçti. Taslak düzenleyicisinde tür değiştirme, yerel kaydetme, yeniden başlatma ve iki nesneye özel fonksiyon üretimi sınandı. Üretilen fonksiyonlarla Qt ve JavaFX senaryoları SikuliX 2.0.5’te denendi. Pencere kapsamı, yanlış bölge reddi, metin yazma/okuma/silme, checkbox, sekme ve açılır liste işlemleri ile yönetilen ana pencereyi kapatma kapsandı. Önceden açılmış standart Linux JavaFX için 0.1.2 sağlayıcı bulgusu geçerlidir.
+
 ## 0.1.2
 
 [Kullanım kılavuzu](user_guide.md) ve F1 sayfası tarama raporunu açıklar. [SikuliX rehberi](sikulix_automation.md) ve `examples/automation_contract.sikuli` güncel test API’sini örnekler. `capabilities` desteklenen işlemleri ve tanıma dayanağını döndürür. `assert_all` aynı tarama turunda birden fazla koşulu sınar. Boolean durum ataması tekrarlanabilir.
@@ -152,7 +158,7 @@ Her Java sürümü için sonuç klasöründe şu dosyaları saklayın. Tekrar ü
 
 ### Nesne türüne göre test taslakları
 
-**Dışa Aktar → Test taslakları → Katalogdan test modülü** yoluyla her tekil nesne için `check_<python_adı>` üretilebilir. `<proje>_objects_lib.sikuli/<proje>_objects_lib.py` içindeki değişkenler seçili alanlarda da aynı adı kullanır. Özel projeksiyon sözlükteki alanları sınırlar. Canlı kullanım için Temel veya Tüm alanları seçin. [Kod örnekleri](sikulix_automation.md)
+**Dışa Aktar → Fonksiyon Taslakları → Fonksiyon Kataloğu** kaydedilen tür taslağını her tekil nesneye uygular. `<proje>_objects_lib.sikuli/<proje>_objects_lib.py` içindeki değişkenler seçili alanlarda da aynı adı kullanır. Özel projeksiyon sözlükteki alanları sınırlar. Canlı kullanım için Temel veya Tüm alanları seçin. [Kod örnekleri](sikulix_automation.md)
 
 CentOS’ta SikuliX 2.0.5 ile 34 genel taslak iki laboratuvarda ayrı ayrı geçti. İlk koşumda dört JavaFX öğesinde çizim zamanlaması sorunu görüldü. Test gerçek konumlar hazır olunca devam ediyor. [Kaynaklar ve tür bazında kapsam](draft_matrix.md). Önce yalnızca genel fonksiyonların içe aktarılması ve tek tablo sınanmıştı. Ek Coverage sekmesi normal kullanımda kapalıdır.
 

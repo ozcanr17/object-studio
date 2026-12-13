@@ -26,47 +26,27 @@ session.assert_all(target, {"value": u"Demo", "enabled": True}, seconds=3)
 
 `examples/automation_contract.sikuli` Qt ve JavaFX akışını örnekler. SikuliX’te arşivin `Object-Studio` dizinini çalışma dizini yapın veya `OBJECT_STUDIO_CHECKOUT` ile belirtin. JavaFX laboratuvarını Preloader ile başlatmak için `Fixture(root, "javafx", preloader=True)` kullanın.
 
-## Katalogdaki Python adlarıyla çalışma
+## Fonksiyon taslaklarını düzenleyin
 
-**Dışa Aktar → Nesne kataloğu** içinde tüm kataloğu **Temel alanlar** veya **Tüm alanlar** ile kaydedin. **Test taslakları → Katalogdan test modülü** ekranında kapsam dışı nesne sayısını kontrol edin. Tekil bir adı ve tekil bir seçicisi olan her kayıt için bir fonksiyon üretilir. Kaydedilen `object_studio_catalog_checks.py` ile nesne dosyasını birlikte güncel tutun. Tek bir türün taslağında uygun tek nesne otomatik seçilir. Birden fazla aday varsa istediğiniz adı seçin.
+1. **Dışa Aktar → Fonksiyon Taslakları** yolunda bir tür seçin. **Taslağı Düzenle** ile mevcut bir tanımı değiştirin veya yeni bir tane yazın.
+2. İmza tek satırda `def benim_islemim(session, target, ...):` biçiminde olmalı. Gövde girintili olmalı. İçe aktarımları işlevin içinde yapın ve varsa varsayılan parametreleri sayı, metin veya `None` gibi sabit değerlerle yazın.
+3. **Taslağı Kaydet** ile değişiklik bu bilgisayarda saklanır. **Önizlemeye Dön** kaydedilmiş sürümün çıktısını gösterir. **Varsayılanı Getir** içeriği düzenleyiciye yükler. Varsayılana kalıcı dönmek için ardından kaydedin.
+4. **Tüm taslaklar** çıktısı `object_studio_functions.py` olur. Bir türü katalog değişkenine bağlarsanız o fonksiyon `target` yerine `objects` bekler.
+5. **Fonksiyon Kataloğu** kaydedilen taslakları her geçerli Python adına ve tekil seçiciye uygular. `object_studio_catalog_functions.py` ve `<proje>_objects_lib.py` birlikte kullanılır. Dışa aktarım mevcut dosyayı korur. Bu dosyalardaki kullanıcı değişikliklerini birleştirmek için yeni bir klasöre dışa aktarın.
 
-Paketin `examples` ve `examples/playground_objects_lib.sikuli` dizinleri Python arama yolundayken, açık bir Qt laboratuvar oturumunda aşağıdaki örneği kullanabilirsiniz.
+Örnek katalog adı `qt_settings_window_general_name_textbox` için `set_qt_settings_window_general_name_textbox(session, objects, u"Demo")` üretilir. Genel taslağı kullanıyorsanız aynı nesne için `set_textbox(session, objects.qt_settings_window_general_name_textbox, u"Demo")` çağrılır.
 
-```python
-import playground_objects_lib as objects
-import object_studio_catalog_checks as checks
+| Parametre | Davranış |
+|---|---|
+| `window_name=None` | Katalog penceresi kullanılır. Verilen ad tam pencere başlığı veya temel başlık olabilir. |
+| `contains=False` | `True` ise `window_name` başlığın içinde aranır. Birden çok pencereye uyan veya katalog penceresini değiştiren bir ad hata verir. |
+| `region=None` | Ekranda `(x, y, genişlik, yükseklik)` veya SikuliX Region. Nesne verilen bölgeye tamamen sığmalıdır. Bölgeyle arama hedefte başka sekme açmaz. |
 
-name = objects.qt_settings_window_general_name_textbox
-print(name["label"])
-print(name["properties"]["value"])  # Captured value and source
-session.switch("General")
-checks.check_qt_settings_window_general_name_textbox(session, objects, u"Demo", text=u"Demo")
-```
+`select_tab` seçimin sonucu için Boolean döndürür. `get_options`, `find_in_list` ve `select` sırasıyla seçenekleri okur, eşleşen öğeleri bulur ve tekil öğeyi seçer. `unselect_checkbox` işareti kaldırır. `check_row_table` aynı satırdaki görünür sütunları kontrol eder. `check` desteklenen bir özelliği sınar. `get_region` ölçülmüş ekran bölgesini döndürür. `seconds` doğrulama veya açılma süresini ayarlar.
 
-Kaydedilmiş değer tarama anına aittir. Güncel değeri `session.get(name)` okur. Özel alan seçiminde değişken adı korunur. Yalnızca seçilen veriler sözlükte bulunur. Canlı kontroller için tam seçiciyi saklayın. Eski `_objects.py` kataloglarını açıp yeni adla dışa aktarabilirsiniz. [CentOS sonuçları ve koşum komutları](draft_matrix.md)
+Ana laboratuvar penceresi `with Fixture(root, kind) as session` ile açılır. `open_window` pencerenin açık olduğunu sınar veya verilen `opener` fonksiyonunu çağırıp aynı oturumda görünmesini bekler. Testin açtığı ana laboratuvar penceresi kapatılabilir. İkincil pencere kapatma sağlayıcıya bağlıdır. Fonksiyonlar başka uygulamalar için çalıştırılabilir dosya yolu almaz.
 
-## Nesne türüne göre test taslağı
-
-1. **Dışa Aktar → Test taslakları** yolunu açın. Bir tür seçin. Katalog olmadan da çalışır.
-2. Genel taslakta fonksiyona `target` olarak nesne değişkenini verin. Katalog açıksa üstteki listeden benzersiz bir Python adı seçin. Bu seçimde fonksiyonun ikinci parametresi `objects` olur. Seçici veya ad belirsizse önce katalog uyarılarını çözün.
-3. **Kodu kopyala** ekrandaki kodu alır. **Dışa Aktar** yeni bir `<tür>_template.py` oluşturur. **Tüm taslaklar** ile her tür için bir blok içeren `object_studio_templates.py` dosyasını hazırlayabilirsiniz. Her türde en son bağladığınız değişken kullanılır. Kalan türler genel taslak olarak kalır. Var olan dosyanın üzerine yazılmaz.
-4. Paketle gelen genel dosyayı da doğrudan `examples/object_studio_templates.py` altında bulabilirsiniz. Değiştirmeden önce çalışma klasörünüze kopyalayın. İçe aktarmak işlem başlatmaz. Taslakları Python 2.7 veya Jython uyumlu test betiğinizden çağırın.
-
-Örneğin `objects` güncel katalog modülü, `session` açık laboratuvar oturumu ve taslak dosyaları Python yolundayken aşağıdaki iki çağrı aynı kontrolü yapar. İkinci çağrı için tablonun Python adını seçerek tek türü dışa aktarın.
-
-```python
-import object_studio_templates as templates
-import table_template
-
-session.switch("Lists")
-row = {"ID": "3", "Quantity": "15"}
-templates.check_table(session, objects.javafx_settings_window_lists_table_inventory_table, row)
-table_template.check_table(session, objects, row)
-```
-
-**Girdi sözleşmesi** gereği seçimlerde `expected` metin listesidir. Boş seçim `[]`, tek seçim `[u"Books"]` olur. Ağaçta tam dal yolunu, tablo satırında görünür sütun adlarını ve metinleri, tarihte ISO tarihini, açık/kapalı durumlarında `True` veya `False` kullanın. `combobox_item` için üst açılır listeyi ve seçenek metnini verin. Özellikle düzenleme, seçim ve tıklama adımları isteğe bağlıdır. Düğme kontrolü tıklamadan önce etkinliği sınar. Sonuç için ilgili nesneyi ayrıca doğrulayın.
-
-Her tür bir taslak sunar. Sağlayıcıdan yalnızca konum alınabilen türlerde genel bölge veya özellik okuması vardır. Bir taslağın bulunması o türde tüm işlemlerin doğrulandığı anlamına gelmez. `seconds` kontrolün bekleme süresidir. İşlem desteği çalışma anında seçici ve özelliklerle yeniden denetlenir.
+Paketle gelen `examples/function_drafts.sikuli` senaryosu yeni API’yi çalıştırır. Önceki `object_studio_templates.py` ve `object_studio_catalog_checks.py` örnekleri mevcut betiklerle uyumluluk için ayrıca paketlenir.
 
 ## Inspector'dan kontrol kopyalama
 

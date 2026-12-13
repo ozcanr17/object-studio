@@ -50,7 +50,7 @@ Qt örneğinin **Graphics** sekmesinde **Geometry canvas** seçiliyken **Oku**, 
 
 ## Nesne dosyası
 
-Örneğin proje adı `playground` ise çıktı `playground_objects_lib.sikuli/playground_objects_lib.py` olur. Her nesne kendi Python değişkenine atanır. Alan seçimi yalnızca sözlüğün içeriğini değiştirir. **Dışa Aktar → Test taslakları → Katalogdan test modülü** her tekil ad ve seçici için bir kontrol üretir. [SikuliX ile çalıştırma ve sonuçlar](draft_matrix.md). Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
+Örneğin proje adı `playground` ise çıktı `playground_objects_lib.sikuli/playground_objects_lib.py` olur. Her nesne kendi Python değişkenine atanır. Alan seçimi yalnızca sözlüğün içeriğini değiştirir. **Dışa Aktar → Fonksiyon Taslakları → Fonksiyon Kataloğu** her tekil ad ve seçici için kaydedilen tür fonksiyonlarını üretir. [SikuliX ile çalıştırma ve sonuçlar](draft_matrix.md). Alanlar ve uzun listeler girintili satırlarda yer alır. Dosyanın sonundaki `OBJECTS["components"]` bu değişkenleri listeler. Dosya Python 2.7 ve Jython 2.7 ile uyumludur. Her kayıtta kaynak etiketi, teknik seçici, gözlenen sağlayıcı alanları ve geçici geometri bulunabilir.
 
 **Katalog kontrolü** için Nesneler sayfasının altındaki uyarı sayısına tıklayın. Tür filtresiyle ad çakışmalarını, belirsiz seçicileri, erişilemeyen kayıtları ve liste veya tablo kapsamı sorunlarını inceleyin. **Nesneye Git** ilgili kaydı açar. Önizleme, yalnızca kapsamdaki nesnelere ait katalog uyarılarını gösterir. Bir nesne birden fazla uyarı alabilir. **Ad Öner**, eksik etiket veya geçersiz Python adı olduğunda görünür. Etiket önerisi önce bağlı etiketi ve sağlayıcı kimliğini dener. Bunlar yoksa türden ve pencere kapsamından bir katalog adı üretir.
 
@@ -70,7 +70,7 @@ Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratu
 
 Python 2.7/Jython istemcisi sentetik testler için `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Görünürlük, ekran sınırı ve sağlayıcının bildirdiği renkler görüntü kaydetmeden doğrulanabilir. [SikuliX işlemleri ve @staticmethod örneği](sikulix_automation.md) · [Mimari](architecture.md)
 
-**Dışa Aktar → Test taslakları** her tür için düzenlenebilir bir Python fonksiyonu sunar. Tarama yapmadan da kullanabilirsiniz. Türü veya **Tüm taslaklar** seçeneğini seçip kopyalayın ya da yeni bir `.py` dosyasına aktarın. Katalog açıkken mevcut Python adını seçebilirsiniz. Hazır genel taslaklar dağıtımın `examples/object_studio_templates.py` dosyasında bulunur.
+**Dışa Aktar → Fonksiyon Taslakları** her tür için düzenlenebilir Python fonksiyonları sunar. **Taslağı Düzenle** ile fonksiyon ekleyin veya değiştirin ve **Taslağı Kaydet** ile saklayın. Tarama yapmadan da kullanabilirsiniz. Türü veya **Tüm taslaklar** seçeneğini seçip kopyalayın ya da yeni bir `.py` dosyasına aktarın. Katalog açıkken mevcut Python adını seçebilirsiniz. Hazır genel taslaklar dağıtımın `examples/object_studio_functions.py` dosyasında bulunur.
 
 **Kontrol → Test kodu** seçilen koşulu ve süreyi Python veya SikuliX betiğine taşır. Bir test oturumu için seçiciyi ya da katalog değişkenini kullanabilir, ana pencere için tam betik kopyalayabilirsiniz. [Kullanım ve sonuçlar](sikulix_automation.md)
 

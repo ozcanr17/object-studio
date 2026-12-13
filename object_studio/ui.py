@@ -18,7 +18,8 @@ from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, 
                       scope_title, suggest_missing_names, valid_alias)
 from .comparison import compare
 from .colors import color_family
-from .drafts import TYPES, catalog_draft_module, catalog_targets, draft_module, draft_types, technical_type
+from .drafts import TYPES, catalog_targets, draft_types, technical_type
+from .function_templates import catalog_function_module, default_source, function_module, render
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
@@ -605,6 +606,8 @@ class Studio(W.QMainWindow):
         self.setMinimumSize(960, 570)
         self.catalog = Catalog()
         self.template_choices = {}
+        self.template_edits = {}
+        self.editing_template = False
         self.template_focus = None
         self.reference_catalog = None
         self.reference_name = ""
@@ -705,7 +708,7 @@ class Studio(W.QMainWindow):
         self.catalog_page = self.build_output()
         self.templates_page = self.build_templates()
         self.export_page.addTab(self.catalog_page, tr_text("Nesne kataloğu"))
-        self.export_page.addTab(self.templates_page, tr_text("Test taslakları"))
+        self.export_page.addTab(self.templates_page, tr_text("Fonksiyon Taslakları"))
         self.history_page = self.build_history()
         self.help_page = self.build_help()
         for page, name in ((self.components_page, tr_text("Nesneler")), (self.export_page, tr_text("Dışa Aktar")),
@@ -1272,12 +1275,16 @@ class Studio(W.QMainWindow):
         sidebar.addWidget(label(tr_text("Nesne türü"), "dialogTitle"))
         self.template_list = W.QListWidget()
         self.template_list.setAccessibleName(tr_text("Nesne türü"))
-        self.template_list.setStyleSheet("QListWidget::item { padding: 6px 10px; }")
+        scroll = ("QScrollBar:vertical { background: " + DARK["surface"] + "; width: 10px; margin: 0; }"
+                  "QScrollBar::handle:vertical { background: " + DARK["border"] + "; min-height: 24px; border-radius: 4px; }"
+                  "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+                  "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }")
+        self.template_list.setStyleSheet("QListWidget::item { padding: 6px 10px; }" + scroll)
         self.template_list.addItems([tr_text("Tüm taslaklar") + "  ·  " + str(len(TYPES)),
-                                     tr_text("Katalogdan test modülü")] + list(TYPES))
+                                     tr_text("Fonksiyon Kataloğu")] + list(TYPES))
         sidebar.addWidget(self.template_list)
         self.template_list.setCurrentRow(2 + TYPES.index("textbox"))
-        body.addWidget(label(tr_text("Test taslakları") + "  ·  Python / SikuliX", "heading"))
+        body.addWidget(label(tr_text("Fonksiyon Taslakları") + "  ·  Python / SikuliX", "heading"))
         self.template_target = ObjectTypeFilter()
         self.template_target.setAccessibleName(tr_text("Katalog değişkeni"))
         self.template_target.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -1287,10 +1294,17 @@ class Studio(W.QMainWindow):
         self.template_tip.setWordWrap(True)
         body.addWidget(self.template_tip)
         self.template_code = editor()
-        self.template_code.setAccessibleName(tr_text("Test kodu"))
-        self.template_code.setStyleSheet("QPlainTextEdit { font-family: monospace; padding: 10px; }")
+        self.template_code.setAccessibleName(tr_text("Fonksiyon kodu"))
+        self.template_code.setStyleSheet("QPlainTextEdit { font-family: monospace; padding: 10px; }" + scroll)
         body.addWidget(self.template_code, 1)
         footer = W.QHBoxLayout()
+        self.template_edit_button = button(tr_text("Taslağı Düzenle"), self.edit_template)
+        self.template_update_button = button(tr_text("Taslağı Kaydet"), self.update_template, primary=True)
+        self.template_preview_button = button(tr_text("Önizlemeye Dön"), self.preview_template)
+        self.template_reset_button = button(tr_text("Varsayılanı Getir"), self.reset_template)
+        for control in (self.template_edit_button, self.template_update_button,
+                        self.template_preview_button, self.template_reset_button):
+            footer.addWidget(control)
         footer.addStretch()
         self.template_copy_button = button(tr_text("Kodu kopyala"), self.copy_template)
         self.template_save_button = button(tr_text("Dışa Aktar…"), self.save_template, primary=True)
@@ -1299,6 +1313,7 @@ class Studio(W.QMainWindow):
         body.addLayout(footer)
         self.template_list.currentRowChanged.connect(self.show_template)
         self.template_target.activated.connect(self.bind_template)
+        self.template_code.textChanged.connect(self.remember_template_edit)
         return page
 
     def refresh_templates(self):
@@ -1325,23 +1340,96 @@ class Studio(W.QMainWindow):
             self.template_choices[TYPES[row - 2]] = self.template_target.currentData()
             self.show_template()
 
+    def template_sources(self):
+        return {kind: self.settings.value("function_templates/" + kind) for kind in TYPES
+                if self.settings.contains("function_templates/" + kind)}
+
+    def remember_template_edit(self):
+        row = self.template_list.currentRow()
+        if row >= 2 and self.editing_template:
+            kind = TYPES[row - 2]
+            code = self.template_code.toPlainText()
+            if code == self.settings.value("function_templates/" + kind, default_source(kind)):
+                self.template_edits.pop(kind, None)
+            else:
+                self.template_edits[kind] = code
+
+    def edit_template(self):
+        self.editing_template = True
+        self.show_template()
+
+    def preview_template(self):
+        self.editing_template = False
+        self.show_template()
+
+    def reset_template(self):
+        kind = TYPES[self.template_list.currentRow() - 2]
+        self.template_code.setPlainText(default_source(kind))
+
+    def update_template(self):
+        kind = TYPES[self.template_list.currentRow() - 2]
+        code = self.template_code.toPlainText()
+        try:
+            render(kind, code)
+        except ValueError as error:
+            self.report(tr_text("Taslak kaydedilemedi · {}").format(error))
+            return
+        setting = "function_templates/" + kind
+        if code.strip() == default_source(kind).strip():
+            self.settings.remove(setting)
+        else:
+            self.settings.setValue(setting, code)
+        self.settings.sync()
+        if self.settings.status() != C.QSettings.NoError:
+            self.report(tr_text("Taslak ayarlara yazılamadı."))
+            return
+        self.template_edits.pop(kind, None)
+        self.preview_template()
+        self.notify(tr_text("Fonksiyon taslağı kaydedildi."))
+
     def show_template(self):
+        try:
+            self.render_template()
+        except ValueError as error:
+            self.template_code.clear()
+            self.template_tip.setText(tr_text("Fonksiyonlar oluşturulamadı · {}").format(error))
+            self.template_copy_button.setEnabled(False)
+            self.template_save_button.setEnabled(False)
+
+    def render_template(self):
         row = self.template_list.currentRow()
         if row < 0:
             return
-        self.template_target.setVisible(row >= 2)
+        editing = row >= 2 and self.editing_template
+        self.template_code.setReadOnly(not editing)
+        self.template_target.setVisible(row >= 2 and not editing)
         self.template_target.clear()
+        self.template_edit_button.setVisible(row >= 2 and not editing)
+        for control in (self.template_update_button, self.template_preview_button, self.template_reset_button):
+            control.setVisible(editing)
+        self.template_save_button.setVisible(not editing)
+        self.template_copy_button.setVisible(not editing)
+        sources = self.template_sources()
+        if editing:
+            kind = TYPES[row - 2]
+            code = self.template_edits.get(kind, sources.get(kind, default_source(kind)))
+            self.template_tip.setText(tr_text("Fonksiyonları düzenleyin veya yeni bir def ekleyin. İlk parametreler session ve target olmalı. Pencere ve bölge parametreleri dışa aktarırken eklenir."))
+            blocked = self.template_code.blockSignals(True)
+            if self.template_code.toPlainText() != code:
+                self.template_code.setPlainText(code)
+            self.template_code.blockSignals(blocked)
+            return
         available = True
         if row == 1:
-            code, included, excluded = catalog_draft_module(self.catalog.records)
+            code, included, excluded = catalog_function_module(self.catalog.records, sources)
             available = bool(included)
-            text = tr_text("{} kontrol hazır · {} nesne kapsam dışında.").format(included, excluded)
+            text = tr_text("{} nesne için fonksiyon hazır · {} nesne kapsam dışında.").format(included, excluded)
             if available:
                 text += " " + self.template_objects_hint()
             else:
                 text += " " + tr_text("Geçerli alias ve benzersiz seçicisi olan bir katalog nesnesi ekleyin.")
                 code = ""
-            self.template_filename = "object_studio_catalog_checks.py"
+            self.template_filename = "object_studio_catalog_functions.py"
         elif row >= 2:
             kind = TYPES[row - 2]
             targets = self.template_targets.get(kind, {})
@@ -1356,7 +1444,7 @@ class Studio(W.QMainWindow):
                 self.template_target.setCurrentIndex(self.template_target.findData(name))
             text = (self.template_objects_hint() if bindings else
                     tr_text("target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi"))
-            code = draft_module((kind,), bindings)
+            code = function_module((kind,), bindings, sources)
             self.template_filename = "{}_template.py".format(kind)
         else:
             bindings = {kind: self.template_targets[kind][name] for kind, name in self.template_choices.items()
@@ -1364,8 +1452,8 @@ class Studio(W.QMainWindow):
             text = tr_text("{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.").format(len(bindings))
             if bindings:
                 text += " " + self.template_objects_hint()
-            code = draft_module(TYPES, bindings)
-            self.template_filename = "object_studio_templates.py"
+            code = function_module(TYPES, bindings, sources)
+            self.template_filename = "object_studio_functions.py"
         self.template_tip.setText(text + " " + tr_text("Taslaklar kendiliğinden çalışmaz. İşlemler sağlayıcı desteğine bağlıdır."))
         self.template_code.setPlainText(code)
         self.template_copy_button.setEnabled(available)
@@ -1392,7 +1480,7 @@ class Studio(W.QMainWindow):
             if preview.files[path][0] is not None:
                 self.report(tr_text("Dosya zaten var. Taslağı korumak için başka bir klasör seçin."))
                 return
-            if self.confirm_dialog(tr_text("Test taslakları"), tr_text("Yeni dosya oluşturulsun mu?\n\n{}").format(path)):
+            if self.confirm_dialog(tr_text("Fonksiyon Taslakları"), tr_text("Yeni dosya oluşturulsun mu?\n\n{}").format(path)):
                 preview.write()
                 self.settings.setValue("export_path", folder)
                 self.notify(tr_text("Kaydedildi · {}").format(path), True)
@@ -4000,6 +4088,10 @@ class Studio(W.QMainWindow):
         self.controls()
 
     def closeEvent(self, event):
+        if self.template_edits and not self.confirm_dialog(
+                tr_text("Fonksiyon Taslakları"), tr_text("Kaydedilmemiş taslak düzenlemeleri bırakılıp uygulama kapatılsın mı?")):
+            event.ignore()
+            return
         self.cancel_value_check(announce=False)
         W.QApplication.instance().removeEventFilter(self)
         self.highlight.hide()

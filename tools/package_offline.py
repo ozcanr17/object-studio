@@ -230,6 +230,13 @@ def main():
         parser.error("The packaged catalog needs a unique name and locator for each object.")
     checks.write_bytes(code.encode("utf-8"))
     shared.append((checks, "examples/" + checks.name))
+    from object_studio.function_templates import catalog_function_module, function_module
+    for name, code in (
+            ("object_studio_functions.py", function_module(TYPES, {})),
+            ("object_studio_catalog_functions.py", catalog_function_module(load_objects(sample).records)[0])):
+        output = OUTPUT / name
+        output.write_bytes(code.encode("utf-8"))
+        shared.append((output, "examples/" + name))
     artifacts = ((OUTPUT / "Object-Studio-Windows-x64.zip", write_windows),
                  (OUTPUT / "Object-Studio-Linux-x64.tar.gz", write_linux))
     for path, writer in artifacts:

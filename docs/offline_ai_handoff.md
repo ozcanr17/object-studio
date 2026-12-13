@@ -74,7 +74,7 @@ Windows ve CentOS üzerindeki sentetik testler ile RHEL 8.10’da açık kalan d
 | Sentetik oturum, pencere kapsamı, okuma ve eylemler | `object_studio/capture.py`, `object_studio/fixture_registry.py`, `object_studio/platforms/`, `playground/` |
 | Etiket, alias, gözlem ve kimlik | `object_studio/catalog.py`, `object_studio/comparison.py` |
 | Dışa aktarım, alan seçimi ve yeniden açma | `object_studio/objects.py`, `object_studio/export_fields.py`, `object_studio/export.py` |
-| Dışa Aktar → Test taslakları | `object_studio/drafts.py`, `tests/test_drafts.py`, `docs/sikulix_automation.md`. Paketleyici genel modülü `examples/object_studio_templates.py` olarak üretir. Düzenleme yaparken taslağı çalışma klasörüne kopyalayın. Kalıcı üretici değişikliklerini `drafts.py` içinde yapın. |
+| Dışa Aktar → Fonksiyon Taslakları | `object_studio/function_templates.py`, `tests/test_function_templates.py`, `docs/sikulix_automation.md`. Kullanıcı taslakları tür bazında ayarlarda saklanır. Paketleyici fabrika taslaklarını `examples/object_studio_functions.py` olarak üretir. Önceki kontrol betikleri için `drafts.py` korunur. |
 | Python/Jython 2.7 sentetik test istemcisi | `object_studio/fixture_client.py`, `object_studio/fixture_rpc.py`, [SikuliX sözleşmesi](sikulix_automation.md) |
 | Başlatıcılar ve platform arşivi | `start.bat`, `start.sh`, `setup-linux.sh`, `requirements/`, `tools/package_offline.py` |
 
