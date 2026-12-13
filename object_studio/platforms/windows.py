@@ -1,4 +1,3 @@
-import base64
 import ctypes
 from ctypes import wintypes
 import json
@@ -206,6 +205,7 @@ def close_window(session, title):
 
 
 def scan_process(args, request, cancelled):
+    is_operation = bool(request.get("action"))
     request = (json.dumps(request) + "\n").encode("ascii")
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           creationflags=subprocess.CREATE_NO_WINDOW) as process:
@@ -219,6 +219,8 @@ def scan_process(args, request, cancelled):
                 except subprocess.TimeoutExpired:
                     request = None
             else:
+                if is_operation:
+                    raise TimeoutError("The operation timed out. Read the current value before retrying.")
                 raise TimeoutError("Accessibility scan timed out.")
         finally:
             if process.poll() is None:
@@ -227,8 +229,6 @@ def scan_process(args, request, cancelled):
     if process.returncode:
         raise RuntimeError(stderr.decode("utf-8", "replace").strip() or "Accessibility scan failed.")
     rows = json.loads(stdout.decode("utf-8-sig"))
-    if len(rows) < 2:
-        raise RuntimeError("The backend did not expose a fixture accessibility tree.")
     return rows
 
 
@@ -241,13 +241,13 @@ class UIAReader:
         self.closed = False
 
     def _start(self):
-        command = Path(__file__).with_name("uia.ps1").read_text(encoding="utf-8")
-        encoded = base64.b64encode(command.encode("utf-16le")).decode("ascii")
         system_root = os.environ.get("SystemRoot", r"C:\Windows")
         host = Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-        args = [str(host), "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+        env = dict(os.environ, OBJECT_STUDIO_UIA_HELPER=str(Path(__file__).with_name("uia.ps1").resolve()))
+        command = "& ([ScriptBlock]::Create([IO.File]::ReadAllText($env:OBJECT_STUDIO_UIA_HELPER)))"
+        args = [str(host), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command]
         self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+                                        stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW, env=env)
         self.responses = Queue()
         self.reader = Thread(target=self._read_lines, daemon=True)
         self.reader.start()
@@ -274,20 +274,26 @@ class UIAReader:
         with self.lock:
             self._stop()
 
-    def snapshot(self, session, title, cancelled):
+    def request(self, session, title, cancelled, operation=None):
         deadline = time.monotonic() + 16
 
         def check():
             if self.closed or cancelled.is_set():
                 raise InterruptedError("Capture canceled.")
             if time.monotonic() >= deadline:
+                if operation:
+                    raise TimeoutError("The operation timed out. Read the current value before retrying.")
                 raise TimeoutError("Accessibility scan timed out.")
 
         while not self.lock.acquire(timeout=0.05):
             check()
         try:
             check()
-            request = {"pid": session.pid, "hwnd": fixture_handle(session, title)}
+            request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
+                       "allow_window_geometry": bool(getattr(session, "independent", False)
+                                                     and session.kind == "javafx")}
+            if operation:
+                request.update(operation)
             if self.process is None or self.process.poll() is not None:
                 self._stop()
                 self._start()
@@ -306,9 +312,13 @@ class UIAReader:
             rows = json.loads(response.decode("utf-8-sig"))
             if isinstance(rows, dict) and "error" in rows:
                 raise RuntimeError(rows["error"])
-            if not isinstance(rows, list) or len(rows) < 2:
+            if operation:
+                if rows != {"ok": True}:
+                    raise RuntimeError("The provider did not acknowledge the operation.")
+            elif not isinstance(rows, list) or not rows:
                 raise RuntimeError("The backend did not expose a fixture accessibility tree.")
-            rows[0]["window_id"] = request["hwnd"]
+            else:
+                rows[0]["window_id"] = request["hwnd"]
             return rows
         except BaseException:
             # A late reply after cancellation must never satisfy the next request.
@@ -318,13 +328,85 @@ class UIAReader:
             self.lock.release()
 
 
+def java_request(session, title, cancelled, operation=None):
+    request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
+               "dll": str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))}
+    if operation:
+        request.update(operation)
+    return scan_process([sys._base_executable, "-m", "object_studio.platforms.jab"], request, cancelled)
+
+
 def snapshot(session, title, cancelled):
     if session.kind in ("swing", "awt") or getattr(session, "java_bridge", False):
-        request = {"pid": session.pid, "hwnd": fixture_handle(session, title),
-                   "dll": str(session.java.resolve().with_name("WindowsAccessBridge-64.dll"))}
-        args = [sys._base_executable, "-m", "object_studio.platforms.jab"]
-        rows = scan_process(args, request, cancelled)
-        rows[0]["window_id"] = request["hwnd"]
+        rows = java_request(session, title, cancelled)
+        if not isinstance(rows, list) or not rows:
+            raise RuntimeError("The backend did not expose a fixture accessibility tree.")
+        rows[0]["window_id"] = fixture_handle(session, title)
         return rows, "real · Windows Java Access Bridge"
     reader = vars(session).setdefault("uia_reader", UIAReader())
-    return reader.snapshot(session, title, cancelled), "real · Windows UI Automation"
+    return reader.request(session, title, cancelled), "real · Windows UI Automation"
+
+
+def lab_actions(record, defaults):
+    if record.get("ambiguous") or record["availability"] != "observed":
+        return ()
+    actions = ("read",) if "read" in defaults else ()
+    props = record["properties"]
+    observation = record.get("observation", {})
+    address = observation.get("address", {})
+    native = observation.get("provider_properties", {})
+    visible = props.get("visible", {}).get("value")
+    within_window = record["fixture"] == "javafx" and native.get("WithinFixtureWindow", {}).get("value") is True
+    if props.get("enabled", {}).get("value") is not True or not (
+            visible is True or (visible is None and within_window)):
+        return actions
+    role = record["role"]
+    selected = props.get("selected", {}).get("status") == "supported"
+    editable = props.get("read_only", {}).get("value") is False
+    if record["source"] == "real · Windows Java Access Bridge" and address.get("native_signature"):
+        # AWT TextComponent exposes AccessibleText but lacks the Swing editor
+        # implementation required by Java Access Bridge's setTextContents.
+        if record["fixture"] != "awt" and role == "textbox" and editable and native.get("text", {}).get("value"):
+            actions += ("text", "clear")
+        if role in ("button", "radio", "checkbox", "toggle") and native.get("activation", {}).get("value"):
+            actions += ("click",)
+            if role in ("checkbox", "toggle") and selected:
+                actions += ("check", "uncheck")
+    if record["source"] == "real · Windows UI Automation" and address.get("runtime_id"):
+        patterns = set(native.get("SupportedPatterns", {}).get("value", []))
+        if role == "textbox" and editable and "ValuePatternIdentifiers.Pattern" in patterns:
+            actions += ("text", "clear")
+        if role in ("slider", "spinbox") and editable and "RangeValuePatternIdentifiers.Pattern" in patterns:
+            actions += ("value",)
+        if role in ("checkbox", "toggle") and "TogglePatternIdentifiers.Pattern" in patterns:
+            actions += ("click",)
+            if selected:
+                actions += ("check", "uncheck")
+        if role == "button" and "InvokePatternIdentifiers.Pattern" in patterns:
+            actions += ("click",)
+        if role == "radio" and "SelectionItemPatternIdentifiers.Pattern" in patterns:
+            actions += ("click",)
+        if role in ("list", "combobox") and props.get("options", {}).get("value") and (
+                "SelectionPatternIdentifiers.Pattern" in patterns):
+            actions += ("select",)
+    return actions
+
+
+def lab_action(session, title, record, action, value, cancelled):
+    from ..fixture_registry import IndependentLab
+    if not isinstance(session, IndependentLab) or action not in lab_actions(record, ()):
+        raise RuntimeError("This action is not exposed by the application.")
+    if cancelled.is_set():
+        raise InterruptedError("Capture canceled.")
+    handle = fixture_handle(session, title)
+    if user32.IsIconic(handle):
+        raise RuntimeError("The control changed. Select it again.")
+    observation = record["observation"]
+    operation = {"action": action, "value": value, "address": observation["address"],
+                 "role": observation["native_role"], "label": observation["label"]}
+    if session.java_bridge:
+        if java_request(session, title, cancelled, operation) != {"ok": True}:
+            raise RuntimeError("The provider did not acknowledge the operation.")
+    else:
+        reader = vars(session).setdefault("uia_reader", UIAReader())
+        reader.request(session, title, cancelled, operation)

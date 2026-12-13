@@ -95,6 +95,24 @@ FIELDS = {
     "shapes": "Şekiller", "options_coverage": "Seçenek kapsamı",
 }
 ERRORS = {
+    "The control is no longer available. Open its tab and capture again.":
+        "Nesne artık erişilebilir değil. İlgili sekmeyi açıp yeniden tarayın.",
+    "The control is disabled.": "Nesne uygulamada devre dışı.",
+    "The provider did not acknowledge the operation.":
+        "Erişilebilirlik sağlayıcısı işlemi onaylamadı. Tekrarlamadan önce güncel değeri okuyun.",
+    "The operation timed out. Read the current value before retrying.":
+        "İşlem zaman aşımına uğradı. Tekrarlamadan önce güncel değeri okuyun.",
+    "The accessibility provider denied access. Check the target's desktop and access level.":
+        "Erişilebilirlik sağlayıcısı erişimi reddetti. Hedef masaüstünü ve erişim düzeyini kontrol edin.",
+    "The provider did not expose the option as a selectable child.":
+        "Sağlayıcı bu seçeneği seçilebilir olarak yayımlamadı. Hedefte listeyi açıp tekrar okuyun.",
+    "More than one option has this name.": "Aynı adda birden çok seçenek var. Seçim uygulanmadı.",
+    "The fixture process no longer owns this window.": "Pencere artık seçilen sürece ait değil. Hedefi yeniden seçin.",
+    "Accessibility tree exceeded the scan limit.": "Erişilebilirlik ağacı tarama sınırını aştı. Daha dar bir pencere açıp yeniden deneyin.",
+    "The current toggle state is indeterminate.": "Anahtarın durumu belirsiz. Önce hedefte durumu kontrol edin.",
+    "Enter a number within the control's range.": "Nesnenin kabul ettiği aralıkta bir sayı girin.",
+    "Java Access Bridge text is limited to 1023 UTF-16 units.":
+        "Bu Java Access Bridge işleminde metin en çok 1023 UTF-16 birimi olabilir.",
     "No preloader data. Restart the inventory lab with --preloader.":
         "Preloader verisi yok. Laboratuvarı --preloader ile yeniden açın.",
     "Different account. Start Inspector in the window owner's desktop session.":

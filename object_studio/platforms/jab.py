@@ -48,6 +48,18 @@ class RelationSetInfo(C.Structure):
     _fields_ = [("count", INT), ("relations", RelationInfo * 5)]
 
 
+class ActionInfo(C.Structure):
+    _fields_ = [("name", C.c_wchar * 256)]
+
+
+class Actions(C.Structure):
+    _fields_ = [("count", INT), ("items", ActionInfo * 256)]
+
+
+class ActionsToDo(C.Structure):
+    _fields_ = [("count", INT), ("items", ActionInfo * 32)]
+
+
 def signature(info):
     return [info.role_en, info.name, info.index, info.x, info.y, info.width, info.height]
 
@@ -74,6 +86,9 @@ class Bridge:
             ("getAccessibleTableInfo", W.BOOL, (VM, REF, PTR(TableInfo))),
             ("getAccessibleTableCellInfo", W.BOOL, (VM, REF, INT, INT, PTR(CellInfo))),
             ("getAccessibleRelationSet", W.BOOL, (VM, REF, PTR(RelationSetInfo))),
+            ("getAccessibleActions", W.BOOL, (VM, REF, PTR(Actions))),
+            ("doAccessibleActions", W.BOOL, (VM, REF, PTR(ActionsToDo), PTR(INT))),
+            ("setTextContents", W.BOOL, (VM, REF, C.c_wchar_p)),
             ("releaseJavaObject", None, (VM, REF)),
         ]
         for name, result, arguments in signatures:
@@ -193,7 +208,78 @@ class Bridge:
                         self.dll.releaseJavaObject(self.vm, target)
         return result
 
-    def walk(self, context, parent=-1, depth=0):
+    def activation(self, context):
+        actions = Actions()
+        if self.dll.getAccessibleActions(self.vm, context, C.byref(actions)):
+            # Recognize Java's standard accessible click action only.
+            matches = [row.name for row in actions.items[:max(0, actions.count)] if row.name.lower() == "click"]
+            if len(matches) == 1:
+                return matches[0]
+        return None
+
+    def act(self, context, request):
+        try:
+            address = request["address"]
+            for index in address["native_path"]:
+                child = self.dll.getAccessibleChildFromContext(self.vm, context, index)
+                if not child:
+                    raise RuntimeError("The control changed. Select it again.")
+                self.dll.releaseJavaObject(self.vm, context)
+                context = child
+
+            def state():
+                info = Context()
+                if not self.dll.getAccessibleContextInfo(self.vm, context, C.byref(info)):
+                    raise RuntimeError("The control changed. Select it again.")
+                return info, {part.strip() for part in info.states_en.split(",")}
+
+            info, states = state()
+            if (signature(info) != address["native_signature"] or info.name != request["label"]
+                    or info.role_en != request["role"] or "showing" not in states
+                    or owner(request["hwnd"]) != request["pid"]):
+                raise RuntimeError("The control changed. Select it again.")
+            if "enabled" not in states:
+                raise RuntimeError("The control is disabled.")
+            action = request["action"]
+            if action in ("text", "clear") and info.role_en == "text" and info.text:
+                if "editable" not in states:
+                    raise RuntimeError("This field is read-only.")
+                expected = request["value"] if action == "text" else ""
+                if "\x00" in expected or len(expected.encode("utf-16le")) // 2 > 1023:
+                    raise ValueError("Java Access Bridge text is limited to 1023 UTF-16 units.")
+                accepted = self.dll.setTextContents(self.vm, context, expected)
+
+                def confirmed():
+                    return self.properties(context, *state()).get("value", {}).get("value") == expected
+            elif action == "click" or (action in ("check", "uncheck")
+                                       and info.role_en in ("check box", "toggle button")):
+                command = self.activation(context)
+                if not command:
+                    raise RuntimeError("This action is not exposed by the application.")
+                expected = action == "check"
+                if action != "click" and ("checked" in states or "selected" in states) == expected:
+                    return
+                perform = ActionsToDo(count=1)
+                perform.items[0].name = command
+                accepted = self.dll.doAccessibleActions(self.vm, context, C.byref(perform), C.byref(INT()))
+
+                def confirmed():
+                    _, flags = state()
+                    return ("checked" in flags or "selected" in flags) == expected
+            else:
+                raise RuntimeError("This action is not exposed by the application.")
+            if not accepted:
+                raise RuntimeError("The application rejected the action.")
+            if action != "click":
+                for _ in range(20):
+                    if confirmed():
+                        return
+                    time.sleep(0.05)
+                raise RuntimeError("The change could not be confirmed by reading it back.")
+        finally:
+            self.dll.releaseJavaObject(self.vm, context)
+
+    def walk(self, context, parent=-1, depth=0, path=()):
         try:
             if depth > 32 or len(self.rows) >= 6000:
                 raise RuntimeError("Java accessibility tree exceeded the scan limit.")
@@ -206,12 +292,16 @@ class Bridge:
             index = len(self.rows)
             native = {field: value(getattr(info, field)) for field, _ in Context._fields_}
             native["states_en"] = value(sorted(states - {""}))
+            if info.action and info.role_en in ("push button", "check box", "radio button", "toggle button"):
+                command = self.activation(context)
+                if command:
+                    native["activation"] = value(command)
             relations = self.relations(context)
             if relations:
                 native["relations"] = value(relations)
             self.rows.append(dict(parent=parent, depth=depth, role=info.role_en, label=info.name,
                                   rect=rect, focused="focused" in states, props=props, child_count=info.count,
-                                  native_signature=signature(info),
+                                  native_signature=signature(info), native_path=list(path),
                                   relation_targets=relations.get("labelFor", []), native_properties=native,
                                   fixture_data=info.description if info.description.startswith(
                                       ("os-headers:", "os-colors:", "os-combobox-scrollable:")) else ""))
@@ -220,7 +310,7 @@ class Bridge:
             for i in range(info.count):
                 child = self.dll.getAccessibleChildFromContext(self.vm, context, i)
                 if child:
-                    self.walk(child, index, depth + 1)
+                    self.walk(child, index, depth + 1, path + (i,))
         finally:
             self.dll.releaseJavaObject(self.vm, context)
 
@@ -230,13 +320,19 @@ def main():
     if owner(request["hwnd"]) != request["pid"]:
         raise RuntimeError("Fixture PID did not match the window.")
     bridge = Bridge(request["dll"])
-    bridge.walk(bridge.root(request["hwnd"], request["pid"]))
-    sys.stdout.buffer.write(json.dumps(bridge.rows).encode("utf-8"))
+    root = bridge.root(request["hwnd"], request["pid"])
+    if request.get("action"):
+        bridge.act(root, request)
+        response = {"ok": True}
+    else:
+        bridge.walk(root)
+        response = bridge.rows
+    sys.stdout.buffer.write(json.dumps(response).encode("utf-8"))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, OSError, AttributeError) as error:
+    except (RuntimeError, OSError, AttributeError, ValueError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)

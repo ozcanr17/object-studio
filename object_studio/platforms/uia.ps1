@@ -9,6 +9,11 @@ function Pattern($node, $id) {
     if ($node.TryGetCurrentPattern($id, [ref]$instance)) { $instance }
 }
 
+function InsideWindow($rect, $window) {
+    return (!$rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0 -and
+            !$window.IsEmpty -and $window.Contains($rect))
+}
+
 function NativeValue($item) {
     if ($null -eq $item) { return $null }
     if ($item -is [Windows.Automation.AutomationElement]) {
@@ -156,10 +161,14 @@ function Visit($node, [int]$parent, [int]$depth) {
     $captionId = if ($labeledBy -and $labeledBy.Current.ProcessId -eq $request.pid) {
         $labeledBy.GetRuntimeId() -join '.'
     } else { '' }
+    $native = NativeProperties $node
+    if ($request.allow_window_geometry -and $offscreen -isnot [bool]) {
+        $native['WithinFixtureWindow'] = Value (InsideWindow $bounds $windowBounds)
+    }
     $rows.Add(@{parent=$parent; depth=$depth; role=$role; label=$current.Name; rect=$rect;
                 focused=$current.HasKeyboardFocus; props=$props; key=$key; help_text=$helpText;
                 runtime_id=($node.GetRuntimeId() -join '.'); caption_id=$captionId;
-                native_properties=(NativeProperties $node)})
+                native_properties=$native})
     if ($grid -and $role -in @('Table', 'DataGrid') -and $props.cells -and !$props.cell_access) {
         return
     }
@@ -173,9 +182,129 @@ function Visit($node, [int]$parent, [int]$depth) {
 function Snapshot($request) {
     $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]([long]$request.hwnd))
     if ($root.Current.ProcessId -ne $request.pid) { throw 'The fixture process no longer owns this window.' }
+    $windowBounds = $root.Current.BoundingRectangle
     $rows = New-Object 'System.Collections.Generic.List[object]'
     Visit $root -1 0
     [Console]::WriteLine((ConvertTo-Json -InputObject $rows.ToArray() -Depth 10 -Compress))
+}
+
+function FindTarget($node, [int]$depth) {
+    $visitCount.Value++
+    if ($depth -gt 32 -or $visitCount.Value -gt 6000) { throw 'Accessibility tree exceeded the scan limit.' }
+    if ($node.Current.ProcessId -ne $request.pid) { return }
+    if (($node.GetRuntimeId() -join '.') -ceq $request.address.runtime_id) { $targets.Add($node) }
+    $child = $walker.GetFirstChild($node)
+    while ($null -ne $child) {
+        FindTarget $child ($depth + 1)
+        $child = $walker.GetNextSibling($child)
+    }
+}
+
+function FindOption($node, $container, [int]$depth) {
+    $visitCount.Value++
+    if ($depth -gt 32 -or $visitCount.Value -gt 6000) { throw 'Accessibility tree exceeded the scan limit.' }
+    if ($node.Current.ProcessId -ne $request.pid) { return }
+    if ($node.Current.Name -ceq $request.value -and $node.Current.IsEnabled) {
+        $item = Pattern $node ([Windows.Automation.SelectionItemPattern]::Pattern)
+        if ($item -and $item.Current.SelectionContainer -and
+            ($item.Current.SelectionContainer.GetRuntimeId() -join '.') -ceq $container) {
+            $targets.Add($item)
+        }
+    }
+    $child = $walker.GetFirstChild($node)
+    while ($null -ne $child) {
+        FindOption $child $container ($depth + 1)
+        $child = $walker.GetNextSibling($child)
+    }
+}
+
+function Act($request) {
+    $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]([long]$request.hwnd))
+    if ($root.Current.ProcessId -ne $request.pid) { throw 'The fixture process no longer owns this window.' }
+    $targets = New-Object 'System.Collections.Generic.List[object]'
+    $count = 0
+    $visitCount = [ref]$count
+    FindTarget $root 0
+    if ($targets.Count -ne 1) { throw 'The control changed. Select it again.' }
+    $node = $targets[0]
+    $current = $node.Current
+    $offscreen = $node.GetCurrentPropertyValue([Windows.Automation.AutomationElement]::IsOffscreenProperty, $true)
+    $visible = if ($offscreen -is [bool]) { !$offscreen } else {
+        $request.allow_window_geometry -and (InsideWindow $current.BoundingRectangle $root.Current.BoundingRectangle)
+    }
+    if ($current.ProcessId -ne $request.pid -or !$visible -or
+        $current.Name -cne $request.label -or
+        $current.ControlType.ProgrammaticName -cne ('ControlType.' + $request.role)) {
+        throw 'The control changed. Select it again.'
+    }
+    if (!$current.IsEnabled) { throw 'The control is disabled.' }
+    $check = $null
+    switch ($request.action) {
+        { $_ -in 'text', 'clear' } {
+            $field = Pattern $node ([Windows.Automation.ValuePattern]::Pattern)
+            if (!$field) { throw 'This action is not exposed by the application.' }
+            if ($field.Current.IsReadOnly) { throw 'This field is read-only.' }
+            $expected = if ($_ -eq 'clear') { '' } else { [string]$request.value }
+            $field.SetValue($expected)
+            $check = { [string]$field.Current.Value -ceq $expected }
+        }
+        'value' {
+            $field = Pattern $node ([Windows.Automation.RangeValuePattern]::Pattern)
+            if (!$field) { throw 'This action is not exposed by the application.' }
+            if ($field.Current.IsReadOnly) { throw 'This field is read-only.' }
+            $expected = 0.0
+            if (![double]::TryParse($request.value, [Globalization.NumberStyles]::Float,
+                    [Globalization.CultureInfo]::InvariantCulture, [ref]$expected) -or
+                [double]::IsNaN($expected) -or [double]::IsInfinity($expected) -or
+                $expected -lt $field.Current.Minimum -or $expected -gt $field.Current.Maximum) {
+                throw "Enter a number within the control's range."
+            }
+            $field.SetValue($expected)
+            $check = { [math]::Abs($field.Current.Value - $expected) -le [math]::Max(1e-9, 1e-9 * [math]::Abs($expected)) }
+        }
+        'select' {
+            if (!(Pattern $node ([Windows.Automation.SelectionPattern]::Pattern))) {
+                throw 'This action is not exposed by the application.'
+            }
+            $targets.Clear()
+            $visitCount.Value = 0
+            FindOption $node $request.address.runtime_id 0
+            if (!$targets.Count) { throw 'The provider did not expose the option as a selectable child.' }
+            if ($targets.Count -ne 1) { throw 'More than one option has this name.' }
+            $item = $targets[0]
+            $item.Select()
+            $check = { $item.Current.IsSelected }
+        }
+        { $_ -in 'click', 'check', 'uncheck' } {
+            $toggle = Pattern $node ([Windows.Automation.TogglePattern]::Pattern)
+            if ($toggle) {
+                $state = $toggle.Current.ToggleState.ToString()
+                if ($_ -eq 'click') { $toggle.Toggle() }
+                else {
+                    if ($state -eq 'Indeterminate') { throw 'The current toggle state is indeterminate.' }
+                    $expected = if ($_ -eq 'check') { 'On' } else { 'Off' }
+                    if ($state -ne $expected) { $toggle.Toggle() }
+                    $check = { $toggle.Current.ToggleState.ToString() -eq $expected }
+                }
+            } elseif ($_ -eq 'click') {
+                $invoke = Pattern $node ([Windows.Automation.InvokePattern]::Pattern)
+                $item = Pattern $node ([Windows.Automation.SelectionItemPattern]::Pattern)
+                if ($invoke) { $invoke.Invoke() }
+                elseif ($item) { $item.Select(); $check = { $item.Current.IsSelected } }
+                else { throw 'This action is not exposed by the application.' }
+            } else { throw 'This action is not exposed by the application.' }
+        }
+        default { throw 'This action is not exposed by the application.' }
+    }
+    if ($check) {
+        $confirmed = $false
+        for ($i = 0; $i -lt 20; $i++) {
+            if (& $check) { $confirmed = $true; break }
+            Start-Sleep -Milliseconds 50
+        }
+        if (!$confirmed) { throw 'The change could not be confirmed by reading it back.' }
+    }
+    [Console]::WriteLine('{"ok":true}')
 }
 
 try {
@@ -190,7 +319,21 @@ try {
     })
     foreach ($id in $baseProperties) { $cache.Add($id) }
     while ($null -ne ($line = [Console]::ReadLine())) {
-        Snapshot ($line | ConvertFrom-Json)
+        $request = $line | ConvertFrom-Json
+        try {
+            if ($request.action) { Act $request }
+            else { Snapshot $request }
+        } catch {
+            $cause = $_.Exception
+            if ($cause.InnerException) { $cause = $cause.InnerException }
+            $message = switch ($cause.GetType().Name) {
+                'ElementNotAvailableException' { 'The control changed. Select it again.' }
+                'ElementNotEnabledException' { 'The control is disabled.' }
+                'UnauthorizedAccessException' { "The accessibility provider denied access. Check the target's desktop and access level." }
+                default { $cause.Message }
+            }
+            [Console]::WriteLine((ConvertTo-Json -InputObject @{error=$message} -Compress))
+        }
     }
 } catch {
     [Console]::WriteLine((ConvertTo-Json -InputObject @{error=$_.Exception.Message} -Compress))

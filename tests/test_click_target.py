@@ -87,3 +87,24 @@ class ClickTargetTests(unittest.TestCase):
         self.assertEqual(atspi.lab_actions(row, ("read",)), ("read",))
         row["availability"] = "hidden"
         self.assertEqual(atspi.lab_actions(row, ("read",)), ())
+
+    def test_action_interface_alone_does_not_advertise_click(self):
+        from object_studio.platforms import atspi
+        props = {"enabled": {"value": True}, "visible": {"value": True},
+                 "selected": {"status": "supported", "value": False}}
+        native = {"interfaces": {"value": ["Action"]}}
+        row = dict(role="checkbox", source=atspi.SOURCE, availability="observed", properties=props,
+                   observation={"provider_properties": native})
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read",))
+        native["activation"] = {"value": True}
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read", "click", "check", "uncheck"))
+
+    def test_duplicate_selection_children_do_not_advertise_selection(self):
+        from object_studio.platforms import atspi
+        props = {"enabled": {"value": True}, "visible": {"value": True}, "options": {"value": ["A"]}}
+        native = {"interfaces": {"value": ["Selection"]}, "direct_options": {"value": ["A", "A"]}}
+        row = dict(role="list", source=atspi.SOURCE, availability="observed", properties=props,
+                   observation={"provider_properties": native})
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read",))
+        native["direct_options"]["value"] = ["A", "B"]
+        self.assertEqual(atspi.lab_actions(row, ("read",)), ("read", "select"))

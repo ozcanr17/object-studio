@@ -10,6 +10,12 @@ Object Studio, kayıtlı sentetik masaüstü örneklerini inceleyen ve çevrimd�
 
 Windows ve CentOS 8.0.1905 X11 üzerinde Qt, JavaFX, Swing ve AWT laboratuvarları doğrudan Python veya Java ile açıldı. Başlatıcı kaydı, model dosyası ve işlem kanalı olmadan 8 Canlı Tarama ve 8 Tıklayarak Seç denemesi geçti. Windows’ta standart JavaFX UI Automation üzerinden 25 nesne sundu. CentOS’ta standart JavaFX yalnızca pencereyi yayımladı. Ayrı AccessibleFxLab örneği Java ATK Wrapper üzerinden 9 nesne sundu. Ayrıntılar, sınırlamalar ve tekrar komutları [bağımsız masaüstü rehberinde](direct_desktop.md).
 
+## Doğrudan oturumlarda sağlayıcı işlemleri
+
+UI Automation, Java Access Bridge ve AT-SPI doğrudan sentetik oturumlarda işleme göre yetenek bildirir. İşlem başlamadan önce güncel seçici çözülür. Metin, işaret, sayısal değer ve seçim işlemleri sağlayıcıdan tekrar okunarak doğrulanır. Windows’ta Qt, standart JavaFX ve Swing metin yazma/silme, iki yönlü onay kutusu ve Apply testlerini geçti. CentOS’ta Qt, Swing ve erişilebilir JavaFX örneğinde aynı işlemler gözlendi. AWT iki ortamda Apply tıklamasını ve sonuç okumasını geçti. AWT metin yazma ve onay kutusu işlemi sağlayıcı tarafından sunulmadı. Qt aralık denetimi ve 115 atama iki ortamda geçti. Qt liste seçimi Windows’ta geçti, CentOS sağlayıcısı bu liste için doğrulanmış seçme arayüzü sunmadı.
+
+Pencere doğrulaması, tarama, okuma ve işlem hataları uygulamada ayrı başlıklarla gösterilir. Test, desteklenmeyen bir isteğin ayrıntı panelinde ve işlem geçmişinde yer aldığını doğrular. CentOS’ta standart JavaFX yalnızca pencereyi yayımladı. Erişilebilir JavaFX örneği ayrı bir koşumda GTK/GLib yerel hatasıyla açılışta kapandı. Bu durumda nesne verisi üretilemez. [Yetenekler ve tekrar komutları](direct_desktop.md).
+
 ## İkinci bir inceleyiciyle karşılaştırma
 
 İlk hedef, **önceden açılmış standart JavaFX laboratuvarını** mevcut Inspector’ın tıklayarak ne kadar okuyabildiğini görmek. Karşılaştırmayı deponun sentetik envanter ekranında baştan sona tamamlayın.

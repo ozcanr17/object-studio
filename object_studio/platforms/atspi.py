@@ -1,13 +1,20 @@
 """AT-SPI queries scoped to the application PID of the Linux fixture."""
+from collections import Counter
 import ctypes as C
 from ctypes.util import find_library
 import json
+import math
 import os
 
 from ..catalog import property_value
 
 
 SOURCE = "real · Linux AT-SPI"
+ACTIVATION = ("click", "press", "toggle", "activate")
+
+
+def activation(service):
+    return [index for index in range(service.nActions) if service.getName(index).lower() in ACTIVATION]
 
 
 def api():
@@ -170,6 +177,16 @@ def snapshot(session, title, cancelled):
             pass
         index = len(rows)
         native = native_properties(node, states, native_role)
+        interfaces = native["interfaces"].get("value", [])
+        if native_role in ("check box", "push button", "radio button", "toggle button") and "Action" in interfaces:
+            native["activation"] = activation_observation(node)
+        if role in ("list", "list box", "combo box") and "Selection" in interfaces:
+            try:
+                names = [child.name for child in node if child is not None
+                         and child.get_process_id() == session.pid]
+                native["direct_options"] = supported(names)
+            except (AttributeError, NotImplementedError, RuntimeError):
+                native["direct_options"] = property_value(status="unavailable", source=SOURCE)
         address = native["object_path"].get("value")
         rows.append(dict(parent=parent, depth=depth, role=role, label=name, rect=rect,
                          props=props, focused=states.contains(pyatspi.STATE_FOCUSED),
@@ -193,6 +210,13 @@ def snapshot(session, title, cancelled):
     return rows, SOURCE
 
 
+def activation_observation(node):
+    try:
+        return property_value(len(activation(node.queryAction())) == 1, "supported", SOURCE)
+    except (AttributeError, NotImplementedError, RuntimeError):
+        return property_value(status="unavailable", source=SOURCE)
+
+
 def lab_actions(record, defaults):
     """Only expose actions with a measured interface on the visible lab control."""
     if record.get("ambiguous") or record["source"] != SOURCE or record["availability"] != "observed":
@@ -206,10 +230,18 @@ def lab_actions(record, defaults):
     role = record["role"]
     if role == "textbox" and "EditableText" in interfaces and props.get("read_only", {}).get("value") is False:
         actions += ("text", "clear")
-    if "Action" in interfaces and role in ("checkbox", "button", "radio", "toggle"):
+    if native.get("activation", {}).get("value") is True and role in ("checkbox", "button", "radio", "toggle"):
         actions += ("click",)
         if role in ("checkbox", "toggle") and props.get("selected", {}).get("status") == "supported":
             actions += ("check", "uncheck")
+    if role in ("slider", "spinbox") and "Value" in interfaces and all(
+            props.get(field, {}).get("status") == "supported" for field in ("value", "minimum", "maximum")):
+        actions += ("value",)
+    options = props.get("options", {}).get("value", [])
+    if role in ("list", "combobox") and options:
+        selectable = Counter(native.get("direct_options", {}).get("value", []))
+        if any(selectable[option] == 1 for option in options):
+            actions += ("select",)
     return actions
 
 
@@ -240,13 +272,35 @@ def lab_action(session, title, record, action, value, cancelled):
         accepted = node.queryEditableText().setTextContents(expected)
         def matched():
             return node.queryText().getText(0, -1) == expected
+    elif action == "value":
+        try:
+            expected = float(value)
+        except (TypeError, ValueError):
+            raise ValueError("Enter a number within the control's range.")
+        numeric = node.queryValue()
+        if not math.isfinite(expected) or not numeric.minimumValue <= expected <= numeric.maximumValue:
+            raise ValueError("Enter a number within the control's range.")
+        numeric.currentValue = expected
+        accepted = True
+        def matched():
+            return math.isclose(numeric.currentValue, expected, rel_tol=1e-9, abs_tol=1e-9)
+    elif action == "select":
+        # Only select a direct child whose name and owning PID are proven.
+        matches = [index for index, child in enumerate(node) if child is not None
+                   and child.get_process_id() == session.pid and child.name == value]
+        if not matches:
+            raise RuntimeError("The provider did not expose the option as a selectable child.")
+        if len(matches) != 1:
+            raise RuntimeError("More than one option has this name.")
+        selection = node.querySelection()
+        accepted = selection.selectChild(matches[0])
+        def matched():
+            return selection.isChildSelected(matches[0])
     else:
         if action in ("check", "uncheck") and states.contains(spi.STATE_CHECKED) == (action == "check"):
             return
         actions = node.queryAction()
-        choices = [i for i in range(actions.nActions) if actions.getName(i).lower() in ("click", "press", "toggle")]
-        if not choices and actions.nActions == 1:
-            choices = [0]
+        choices = activation(actions)
         if len(choices) != 1:
             raise RuntimeError("This action is not exposed by the application.")
         accepted = actions.doAction(choices[0])

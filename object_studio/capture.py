@@ -229,10 +229,7 @@ def available_actions(session, record, with_tab_navigation=False):
             or session.process.poll() is not None):
         return ()
     if getattr(session, "independent", False):
-        if sys.platform.startswith("linux") and session.kind in ("qt", "javafx"):
-            from .platforms.atspi import lab_actions
-            return lab_actions(record, record_actions(record))
-        return tuple(action for action in record_actions(record) if action == "read")
+        return adapter().lab_actions(record, record_actions(record))
     if not session.action_path:
         return tuple(action for action in record_actions(record) if action == "read")
     return record_actions(record, with_tab_navigation)
@@ -448,7 +445,7 @@ def perform_action(session, record, action, value, cancelled, snapshot=None):
         if fresh["properties"].get("read_only", {}).get("value") is True and action in ("text", "clear", "value"):
             raise RuntimeError("Nesne uygulamada salt okunur.")
         raise RuntimeError("Uygulama bu nesnede seçilen işlemi şu anda desteklemiyor.")
-    if action in ("select", "expand", "collapse") and fresh["properties"]["options"]["value"].count(value) != 1:
+    if action in ("select", "expand", "collapse") and fresh["properties"].get("options", {}).get("value", []).count(value) != 1:
         raise ValueError("Seçenek tekil olarak doğrulanamadı.")
     if action == "read":
         return before
@@ -499,7 +496,9 @@ def acquire_component(session, title, record, cancelled, snapshot=None, *, activ
                 break
             if cancelled.wait(0.05):
                 raise InterruptedError("Capture canceled.")
-    if len(matches) != 1:
+    if not matches:
+        raise RuntimeError("The control is no longer available. Open its tab and capture again.")
+    if len(matches) != 1 or matches[0].get("ambiguous"):
         raise RuntimeError("Nesne seçicisi bu hedefte tekil olarak doğrulanamadı.")
     return snapshot, matches[0]
 
@@ -835,6 +834,9 @@ def node_observation(raw, index, paths):
     address = {"tree_path": list(paths[index])}
     if row.get("runtime_id"):
         address["runtime_id"] = row["runtime_id"]
+    if row.get("native_path") is not None:
+        address["native_path"] = row["native_path"]
+        address["native_signature"] = row["native_signature"]
     properties = row.get("native_properties", {})
     object_path = properties.get("object_path", {})
     if object_path.get("status") == "supported" and object_path.get("value"):

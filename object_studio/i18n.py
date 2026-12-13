@@ -1,6 +1,11 @@
 """Application strings and language preference. Observed values stay in their source language."""
 
 ENGLISH = {
+    "Pencere doğrulanamadı.": "Could not verify the window.",
+    "Tarama tamamlanamadı.": "Could not complete capture.",
+    "Nesne okunamadı.": "Could not read the object.",
+    "İşlem tamamlanamadı.": "Could not complete the action.",
+    "İşlem uygulandı, yeniden okuma tamamlanamadı.": "The action was accepted, but the follow-up read failed.",
     "Nesne kataloğu": "Object catalog",
     "Test taslakları": "Test templates",
     "Tüm taslaklar": "All templates",

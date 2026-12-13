@@ -2081,13 +2081,20 @@ class Studio(W.QMainWindow):
             if not job.cancelled.is_set():
                 if self.live:
                     self.stop_live()
+                details = error_text(message)
                 if job.action:
                     if job.applied:
-                        message = tr_text("İşlem uygulandı, yeniden okuma tamamlanamadı. ") + message
-                    self.show_action_feedback(error_text(message), warning=True)
+                        heading = tr_text("İşlem uygulandı, yeniden okuma tamamlanamadı.")
+                    elif job.action[1] == "read":
+                        heading = tr_text("Nesne okunamadı.")
+                    else:
+                        heading = tr_text("İşlem tamamlanamadı.")
+                    self.show_action_feedback(heading + " " + details, warning=True)
                 else:
+                    heading = tr_text("Pencere doğrulanamadı." if isinstance(job, TargetJob) else "Tarama tamamlanamadı.")
                     self.source = "Tarama yapılamadı" if "BLOCKED" in message else "Tarama uyarısı"
-                self.report(message)
+                    self.show_action_feedback(heading + " " + details, warning=True)
+                self.report(heading + " " + details)
             self.controls()
 
     def arm_pick(self, live=False):

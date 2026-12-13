@@ -25,7 +25,7 @@ $jab = '-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.
 & $java $jab -cp $jar AwtPlayground
 ```
 
-Kaynak ağacında JavaFX JAR’ı `playground/java/build/fx-playground.jar` yolunda olabilir. Qt ve standart JavaFX UI Automation kullanır. Swing ve AWT için hedef Java sürecinde Java Access Bridge etkin olmalı ve kullanılan Java dağıtımı 64 bit köprü DLL’sini içermelidir. Windows’ta doğrudan oturumun sağladığı nesne işlemleri okuma ile sınırlıdır.
+Kaynak ağacında JavaFX JAR’ı `playground/java/build/fx-playground.jar` yolunda olabilir. Qt ve standart JavaFX UI Automation kullanır. Swing ve AWT için hedef Java sürecinde Java Access Bridge etkin olmalı ve kullanılan Java dağıtımı 64 bit köprü DLL’sini içermelidir.
 
 ## CentOS, X11 ve AT-SPI
 
@@ -59,3 +59,13 @@ CentOS’ta JavaFX nesnelerini taramak için [AccessibleFxLab komutunu](linux_se
 | JavaFX | Standart JavaFX, UI Automation · 25 kayıt | AccessibleFxLab, AT-SPI · 9 kayıt. Standart JavaFX yalnız pencere |
 
 Java denemelerinde Temurin 11.0.33.1 ve JavaFX denemelerinde OpenJFX 11.0.2 kullanıldı. Doğrudan başlattığınız hedefin PID’siyle `python -m tests.direct_desktop javafx <PID>` komutunu çalıştırarak başarılı yolu tekrarlayabilirsiniz. Qt, Swing ve AWT için `javafx` yerine `qt`, `swing` veya `awt` yazın. Test gerçek fare girdisi gönderdiği için deneme boyunca ilgili masaüstünü boş bırakın.
+
+## Nesne işlemleri ve hata geri bildirimi
+
+- **Windows UI Automation** sağlayıcının yayımladığı Value, RangeValue, Toggle, Invoke ve Selection örüntülerine göre işlemleri açar. Standart JavaFX, `IsOffscreen` bilgisini yayımlamadığında bu alan belirsiz kalır. İşleme izin vermek için nesnenin güncel sınırı aynı doğrulanmış pencerenin içinde olmalıdır.
+- **Windows Java Access Bridge** düzenlenebilir Swing metin alanlarına yazabilir ve köprünün bildirdiği tıklama işlemini çağırabilir. AWT’nin standart metin bağlamı bu yazma yolunu sunmadığı için AWT yazma düğmesi gösterilmez.
+- **Linux AT-SPI** EditableText, doğrulanmış Action, Value ve Selection arayüzlerine göre çalışır. Açılır listenin aranan öğesi yalnızca doğrulanmış ve tekil bir alt nesne olarak yayımlanıyorsa seçilir.
+- İşlem öncesinde güncel seçici çözülür. Metin, seçim, sayı ve işaret durumu işlemden sonra yeniden okunur. Bir düğme tıklamasında sağlayıcının çağrıyı kabul etmesi, hedefin iş sonucunu kanıtlamaz. Bunun için ilgili durum nesnesini ayrıca **Kontrol** ile sınayın.
+- Pencere doğrulaması, tarama, okuma ve işlem hataları ayrı başlıklarla görünür. Ayrıntı panelinde geri bildirim ve **İşlem Geçmişi** kaydı vardır. Kaybolan ve çoklu eşleşen nesneler ayrı bildirilir. İşlem zaman aşımında yeniden denemeden önce güncel değeri okuyun.
+
+Canlı işlemleri de sınamak için `tests.direct_desktop` komutuna `--actions` ekleyin. Test metni değiştirir, temizler ve eski değerine döndürür. Onay kutusunu iki yönde kontrol eder ve Apply sonrası durum alanını okur. Qt’de liste ve sayısal aralık kontrolü de vardır. Sağlayıcının yayımlamadığı işlemler `UNAVAILABLE` olarak raporlanır.
