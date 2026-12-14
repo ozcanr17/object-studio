@@ -19,7 +19,8 @@ from .catalog import (COLORS, Catalog, FIXTURE_TABS, display_role, display_tab, 
 from .comparison import compare
 from .colors import color_family
 from .drafts import TYPES, catalog_targets, draft_types, technical_type
-from .function_templates import catalog_function_module, default_source, function_module, render
+from .function_templates import (catalog_function_module, default_source, definitions, function_module,
+                                 object_draft_key, render, source_for_object)
 from .export import Preview
 from .export_fields import CORE_FIELDS, field_inventory
 from .field_picker import FieldPicker
@@ -608,6 +609,7 @@ class Studio(W.QMainWindow):
         self.template_choices = {}
         self.template_edits = {}
         self.editing_template = False
+        self.editing_template_object = None
         self.template_focus = None
         self.reference_catalog = None
         self.reference_name = ""
@@ -1298,11 +1300,14 @@ class Studio(W.QMainWindow):
         self.template_code.setStyleSheet("QPlainTextEdit { font-family: monospace; padding: 10px; }" + scroll)
         body.addWidget(self.template_code, 1)
         footer = W.QHBoxLayout()
-        self.template_edit_button = button(tr_text("Taslağı Düzenle"), self.edit_template)
+        self.template_edit_button = button(tr_text("Tür Taslağını Düzenle"), self.edit_template)
+        self.template_object_button = button(tr_text("Nesneye Özel Düzenle"), self.edit_object_template)
         self.template_update_button = button(tr_text("Taslağı Kaydet"), self.update_template, primary=True)
         self.template_preview_button = button(tr_text("Önizlemeye Dön"), self.preview_template)
         self.template_reset_button = button(tr_text("Varsayılanı Getir"), self.reset_template)
-        for control in (self.template_edit_button, self.template_update_button,
+        self.template_inherit_button = button(tr_text("Türden Fonksiyon Al…"), self.insert_inherited_template)
+        for control in (self.template_edit_button, self.template_object_button,
+                        self.template_update_button, self.template_inherit_button,
                         self.template_preview_button, self.template_reset_button):
             footer.addWidget(control)
         footer.addStretch()
@@ -1311,7 +1316,7 @@ class Studio(W.QMainWindow):
         footer.addWidget(self.template_copy_button)
         footer.addWidget(self.template_save_button)
         body.addLayout(footer)
-        self.template_list.currentRowChanged.connect(self.show_template)
+        self.template_list.currentRowChanged.connect(self.change_template_type)
         self.template_target.activated.connect(self.bind_template)
         self.template_code.textChanged.connect(self.remember_template_edit)
         return page
@@ -1344,38 +1349,96 @@ class Studio(W.QMainWindow):
         return {kind: self.settings.value("function_templates/" + kind) for kind in TYPES
                 if self.settings.contains("function_templates/" + kind)}
 
+    def object_template_sources(self):
+        prefix = "object_function_templates/"
+        return {setting[len(prefix):]: self.settings.value(setting)
+                for setting in self.settings.allKeys() if setting.startswith(prefix)}
+
+    def template_context(self):
+        kind = TYPES[self.template_list.currentRow() - 2]
+        record = self.editing_template_object
+        if record is not None:
+            return kind, "object_function_templates/" + object_draft_key(record), ""
+        return kind, "function_templates/" + kind, default_source(kind)
+
     def remember_template_edit(self):
         row = self.template_list.currentRow()
         if row >= 2 and self.editing_template:
-            kind = TYPES[row - 2]
+            _, setting, default = self.template_context()
             code = self.template_code.toPlainText()
-            if code == self.settings.value("function_templates/" + kind, default_source(kind)):
-                self.template_edits.pop(kind, None)
+            if code == self.settings.value(setting, default):
+                self.template_edits.pop(setting, None)
             else:
-                self.template_edits[kind] = code
+                self.template_edits[setting] = code
+
+    def change_template_type(self):
+        if self.editing_template_object is not None:
+            self.preview_template()
+        else:
+            self.show_template()
 
     def edit_template(self):
         self.editing_template = True
         self.show_template()
 
+    def edit_object_template(self):
+        row = self.template_list.currentRow()
+        if row < 2:
+            return
+        kind = TYPES[row - 2]
+        record = self.template_targets.get(kind, {}).get(self.template_target.currentData())
+        if record is None or kind != next(draft_types(record)):
+            return
+        self.editing_template_object = record
+        self.edit_template()
+        self.template_code.setFocus()
+
     def preview_template(self):
         self.editing_template = False
+        self.editing_template_object = None
         self.show_template()
 
     def reset_template(self):
-        kind = TYPES[self.template_list.currentRow() - 2]
-        self.template_code.setPlainText(default_source(kind))
+        _, _, default = self.template_context()
+        self.template_code.setPlainText(default)
+
+    def insert_inherited_template(self):
+        kind, _, _ = self.template_context()
+        record = self.editing_template_object
+        source = self.settings.value("function_templates/" + kind, default_source(kind, record))
+        try:
+            inherited = {item[0]: item for item in definitions(kind, source)}
+            code = self.template_code.toPlainText().strip()
+            if code:
+                for operation, _, _, _ in definitions(kind, code):
+                    inherited.pop(operation, None)
+        except ValueError as error:
+            self.report(tr_text("Fonksiyonlar oluşturulamadı · {}").format(error))
+            return
+        if not inherited:
+            self.notify(tr_text("Alınabilecek başka tür fonksiyonu yok."))
+            return
+        name, ok = W.QInputDialog.getItem(self, tr_text("Türden Fonksiyon Al…"),
+                                         tr_text("Fonksiyon"), sorted(inherited), 0, False)
+        if ok:
+            _, args, body, _ = inherited[name]
+            params = ", ".join(part for part in ("session, target", args) if part)
+            self.template_code.appendPlainText("\ndef {}_{}({}):\n{}\n".format(name, kind, params, body))
 
     def update_template(self):
-        kind = TYPES[self.template_list.currentRow() - 2]
+        kind, setting, default = self.template_context()
         code = self.template_code.toPlainText()
         try:
-            render(kind, code)
+            record = self.editing_template_object
+            if record is None:
+                render(kind, code)
+            else:
+                render(kind, self.settings.value("function_templates/" + kind), record,
+                       object_source=code if code.strip() else None)
         except ValueError as error:
             self.report(tr_text("Taslak kaydedilemedi · {}").format(error))
             return
-        setting = "function_templates/" + kind
-        if code.strip() == default_source(kind).strip():
+        if code.strip() == default.strip():
             self.settings.remove(setting)
         else:
             self.settings.setValue(setting, code)
@@ -1383,7 +1446,7 @@ class Studio(W.QMainWindow):
         if self.settings.status() != C.QSettings.NoError:
             self.report(tr_text("Taslak ayarlara yazılamadı."))
             return
-        self.template_edits.pop(kind, None)
+        self.template_edits.pop(setting, None)
         self.preview_template()
         self.notify(tr_text("Fonksiyon taslağı kaydedildi."))
 
@@ -1405,23 +1468,34 @@ class Studio(W.QMainWindow):
         self.template_target.setVisible(row >= 2 and not editing)
         self.template_target.clear()
         self.template_edit_button.setVisible(row >= 2 and not editing)
+        self.template_object_button.hide()
+        self.template_inherit_button.setVisible(editing and self.editing_template_object is not None)
         for control in (self.template_update_button, self.template_preview_button, self.template_reset_button):
             control.setVisible(editing)
         self.template_save_button.setVisible(not editing)
         self.template_copy_button.setVisible(not editing)
         sources = self.template_sources()
         if editing:
-            kind = TYPES[row - 2]
-            code = self.template_edits.get(kind, sources.get(kind, default_source(kind)))
-            self.template_tip.setText(tr_text("Fonksiyonları düzenleyin veya yeni bir def ekleyin. İlk parametreler session ve target olmalı. Pencere ve bölge parametreleri dışa aktarırken eklenir."))
+            _, setting, default = self.template_context()
+            code = self.template_edits.get(setting, self.settings.value(setting, default))
+            record = self.editing_template_object
+            self.template_reset_button.setText(tr_text("Özeli Temizle" if record else "Varsayılanı Getir"))
+            if record:
+                text = tr_text("Yalnızca objects.{} · Bir def ekleyin veya türden alın. Aynı adlı fonksiyon bu nesne için değiştirilir.").format(record["alias"])
+                self.template_code.setPlaceholderText("def read_trimmed(session, target):\n    return session.get(target).strip()")
+            else:
+                text = tr_text("Fonksiyonları düzenleyin veya yeni bir def ekleyin. İlk parametreler session ve target olmalı. Pencere ve bölge parametreleri dışa aktarırken eklenir.")
+            self.template_tip.setText(text)
             blocked = self.template_code.blockSignals(True)
             if self.template_code.toPlainText() != code:
                 self.template_code.setPlainText(code)
             self.template_code.blockSignals(blocked)
             return
+        self.template_code.setPlaceholderText("")
+        object_sources = self.object_template_sources()
         available = True
         if row == 1:
-            code, included, excluded = catalog_function_module(self.catalog.records, sources)
+            code, included, excluded = catalog_function_module(self.catalog.records, sources, object_sources)
             available = bool(included)
             text = tr_text("{} nesne için fonksiyon hazır · {} nesne kapsam dışında.").format(included, excluded)
             if available:
@@ -1444,7 +1518,11 @@ class Studio(W.QMainWindow):
                 self.template_target.setCurrentIndex(self.template_target.findData(name))
             text = (self.template_objects_hint() if bindings else
                     tr_text("target parametresine katalogdaki nesneyi verin. Örnek: objects.nesne_adi"))
-            code = function_module((kind,), bindings, sources)
+            record = bindings.get(kind)
+            self.template_object_button.setVisible(bool(record and kind == next(draft_types(record))))
+            if source_for_object(kind, record, object_sources):
+                text += " " + tr_text("Bu nesnenin özel fonksiyonları var.")
+            code = function_module((kind,), bindings, sources, object_sources)
             self.template_filename = "{}_template.py".format(kind)
         else:
             bindings = {kind: self.template_targets[kind][name] for kind, name in self.template_choices.items()
@@ -1452,7 +1530,7 @@ class Studio(W.QMainWindow):
             text = tr_text("{} taslak katalog değişkenine bağlı. Diğerleri target parametresini kullanır.").format(len(bindings))
             if bindings:
                 text += " " + self.template_objects_hint()
-            code = function_module(TYPES, bindings, sources)
+            code = function_module(TYPES, bindings, sources, object_sources)
             self.template_filename = "object_studio_functions.py"
         self.template_tip.setText(text + " " + tr_text("Taslaklar kendiliğinden çalışmaz. İşlemler sağlayıcı desteğine bağlıdır."))
         self.template_code.setPlainText(code)

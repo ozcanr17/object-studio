@@ -1,10 +1,11 @@
 """Editable function definitions and source-only Python 2.7 exports."""
 
 import ast
+from hashlib import sha256
 import re
 
 from .drafts import TYPES, catalog_targets, draft_types
-from .catalog import valid_alias
+from .catalog import key, valid_alias
 
 
 READ = {"get": ("property_name='value'", "return session.get(target, property_name)"),
@@ -115,7 +116,12 @@ def definitions(kind, source):
         yield operation, match.group(2).split(",", 2)[2].strip() if len(args.args) > 2 else "", body, indent
 
 
-def render(kind, source=None, record=None, *, per_object=False):
+def object_draft_key(record):
+    """Keep the draft with the technical selector when a Python alias changes."""
+    return sha256(key(record).encode("utf-8")).hexdigest()
+
+
+def render(kind, source=None, record=None, *, per_object=False, object_source=None):
     if record and (not valid_alias(record["alias"]) or record.get("ambiguous") or kind not in draft_types(record)):
         raise ValueError("Invalid catalog binding.")
     if source is None:
@@ -124,7 +130,10 @@ def render(kind, source=None, record=None, *, per_object=False):
     argument = "objects" if record else "target"
     target = "objects." + record["alias"] if record else "target"
     blocks = []
-    for operation, args, body, indent in definitions(kind, source):
+    functions = {item[0]: item for item in definitions(kind, source)}
+    if object_source is not None:
+        functions.update((item[0], item) for item in definitions(kind, object_source))
+    for operation, args, body, indent in functions.values():
         parameters = ", ".join(part for part in ("session", argument, args, SCOPE) if part)
         blocks.append("def {}_{}({}):\n{}target = session.scope({}, window_name, contains, region)\n{}".format(
             operation, owner, parameters, indent, target, body))
@@ -136,20 +145,32 @@ def render(kind, source=None, record=None, *, per_object=False):
     return code
 
 
-def function_module(kinds, bindings, sources=None):
+def function_module(kinds, bindings, sources=None, object_sources=None):
     sources = sources or {}
-    return join_blocks(render(kind, sources.get(kind), bindings.get(kind)) for kind in kinds)
+    object_sources = object_sources or {}
+    return join_blocks(
+        render(kind, sources.get(kind), bindings.get(kind),
+               object_source=source_for_object(kind, bindings.get(kind), object_sources))
+        for kind in kinds)
 
 
-def catalog_function_module(records, sources=None):
+def source_for_object(kind, record, object_sources):
+    if record and kind == next(draft_types(record)):
+        return object_sources.get(object_draft_key(record))
+    return None
+
+
+def catalog_function_module(records, sources=None, object_sources=None):
     sources = sources or {}
+    object_sources = object_sources or {}
     eligible = catalog_targets(records)
     blocks = []
     for record in records:
         kind = next(draft_types(record))
         if record["alias"] not in eligible.get(kind, {}):
             continue
-        blocks.append(render(kind, sources.get(kind), record, per_object=True))
+        blocks.append(render(kind, sources.get(kind), record, per_object=True,
+                             object_source=source_for_object(kind, record, object_sources)))
     return join_blocks(blocks), len(blocks), len(records) - len(blocks)
 
 

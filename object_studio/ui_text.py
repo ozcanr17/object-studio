@@ -548,9 +548,12 @@ yeni durumu tarayın. <b>Karşılaştır</b>’a basınca önceki ve sonraki de�
 </p>
 <h3><a name="drafts"></a>8. Fonksiyon taslağı hazırlayın</h3>
 <p><b>Dışa Aktar → Fonksiyon Taslakları</b> altında bir nesne türü seçin.
-<b>Taslağı Düzenle</b> ile fonksiyonları değiştirin veya yeni bir tanım ekleyin.
+<b>Tür Taslağını Düzenle</b> ile ortak fonksiyonları değiştirin veya yeni bir tanım ekleyin.
 Başlığı tek satırda tutun, ilk iki parametreyi <tt>session, target</tt> olarak yazın ve
 gövdeyi girintileyin. <b>Taslağı Kaydet</b> düzenlemeyi sonraki açılışlar için saklar.</p>
+<p>Katalog listesinden tek nesne seçip <b>Nesneye Özel Düzenle</b> ile yalnız o nesneye
+fonksiyon ekleyin. <b>Türden Fonksiyon Al…</b> mevcut fonksiyonu kopyalar. Kaydedilen
+tanım aynı adlı tür fonksiyonunun yerini yalnız seçili nesnede alır.</p>
 <p><b>Fonksiyon Kataloğu</b> kaydedilen taslakları geçerli adı ve tekil seçicisi olan
 her nesneye uygular. Genel fonksiyon tek nesne alır. Bağlı fonksiyona tüm katalog modülünü
 verin. <b>Kodu kopyala</b> veya <b>Dışa Aktar…</b> ile önizlemeyi alın.</p>
@@ -677,9 +680,12 @@ saved catalog with <b>Open Reference…</b>. Change the application, capture its
 click <b>Compare</b> to review the previous and current values.</p>
 <h3><a name="drafts"></a>8. Prepare a function draft</h3>
 <p>Choose an object type in <b>Export → Function Drafts</b>.
-Use <b>Edit Draft</b> to change a function or add a definition.
+Use <b>Edit Type Draft</b> to change a shared function or add a definition.
 Write the signature on one line, start with <tt>session, target</tt> and indent the body.
 <b>Save Draft</b> keeps changes for later sessions.</p>
+<p>Select an object from the catalog list and use <b>Edit for This Object</b> to add a function.
+<b>Copy Function from Type…</b> copies an existing definition. Saving it replaces the
+function with the same name for the selected object only.</p>
 <p><b>Function Catalog</b> applies saved drafts to each object with a valid name and
 unique locator. A generic function takes one object. Pass the whole catalog module to
 a bound function. Use <b>Copy code</b> or <b>Export…</b> to take the preview.</p>

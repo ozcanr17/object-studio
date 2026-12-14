@@ -23,6 +23,22 @@ Doğrudan Linux laboratuvarı için [oturum ve ek bağımlılık rehberine](linu
 
 **Temel alanlar** örneği `examples/playground_objects_lib.sikuli/playground_objects_lib.py` altında. **Katalog Aç** ile açın. [Nesne alanları](objects_format.md) · [AI ve geliştirici devir notu](offline_ai_handoff.md) · [Test kaydı](handoff.md)
 
+## Çevrimdışı Git geçmişi
+
+Linux arşiviyle birlikte aynı sürüm sayfasındaki `Object-Studio-v0.1.3.bundle` dosyasını taşıyın. Bundle yayımlanan `main` dalının geçmişini ve sürüm etiketlerini taşır. Arşiv çalışma ortamı, hazır örnekler ve belgeler için kullanılır.
+
+```bash
+tar -xzf Object-Studio-Linux-x64.tar.gz
+git clone --branch main ./Object-Studio-v0.1.3.bundle Object-Studio-dev
+cd Object-Studio-dev
+git bundle verify ../Object-Studio-v0.1.3.bundle
+git log -5 --oneline
+export OBJECT_STUDIO_RUNTIME_DIR="$(cd ../Object-Studio/.runtime && pwd)"
+bash start.sh
+```
+
+Görevi devralırken `docs/offline_ai_handoff.md` ile başlayın. Kullanıcı ayarlarında saklanan taslakları da taşıyacaksanız çalışma çıktısı için **Fonksiyon Kataloğu** modülünü, ilgili nesne kataloğuyla birlikte dışa aktarın. Bu modüller Git geçmişinden ayrı saklanır.
+
 Yalnız arşivi taşıdığınızda `gzip -t Object-Studio-Linux-x64.tar.gz` ile sıkıştırılmış verinin bütünlüğünü kontrol edin. Beklenen SHA-256 ile karşılaştırmak için arşiv yanında doğrulama dosyasını da isteğe bağlı taşıyın. Arşivlerin SHA-256 değerleri `SHA256SUMS.txt` dosyasındadır. Linux’ta arşivin bulunduğu dizinden `sha256sum --ignore-missing -c SHA256SUMS.txt` çalıştırın. Yeniden hazırlama aracı izlenen kaynakları, seçilen örnek çıktıyı ve yerel çalışma ortamlarını paketler. Paketleyici Windows JDK 11 ile JavaFX örneğini derler. Hazırlama klasöründe `.tools/javafx/openjfx-11.0.2-windows.zip` ve `.tools/javafx/openjfx-11.0.2-linux.zip` adlarıyla ilgili x64 SDK arşivlerini bekler. Linux hazırlama makinesinde `.tools/java25/linux-jre.tar.gz` Temurin 25 JRE ve `.tools/java25/javafx25-linux.zip` OpenJFX 25 SDK’dır. Paketleyici Java/OpenJFX lisans dosyalarını korur. Kullanılan kaynaklar Python NuGet, Python Build Standalone, PyPI, Eclipse Temurin ve Gluon OpenJFX SDK’dır. [OpenJFX SDK](https://openjfx.io/openjfx-docs/install-javafx)
 
 ## Envanter laboratuvarı JAR’ını koruma

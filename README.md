@@ -31,7 +31,7 @@ Clone or unpack the project. Prepare the platform dependencies using the [setup 
 
 1. Start **Live Capture** and click inside the example window. Browse its tabs, then select an object in the tree.
 2. Use **Export → Object catalog** to preview and save its data. Choose **Core fields** for a reusable locator or choose the fields you need for a smaller snapshot.
-3. In **Export → Function Drafts**, choose a type and select **Edit Draft** to customize or add functions. Save the draft and use **Function Catalog** to apply it to every eligible object. Copy or export the generated Python code. Press **F1** for in-app help.
+3. In **Export → Function Drafts**, choose a type and select **Edit Type Draft** for shared functions. Select a catalog object and use **Edit for This Object** for object-specific functions. Save the draft and export the result through **Function Catalog**. Press **F1** for in-app help.
 
 For example, with the exported bundle on the Python or SikuliX import path, a script can access a saved dictionary by its object name.
 

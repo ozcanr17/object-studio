@@ -4,6 +4,10 @@ Güncel durum 14 Aralık 2026. Önce [README.md](../README.md), ardından deği�
 
 ## 0.1.3
 
+Güncelleme, **Nesneye Özel Düzenle** ile tekil nesneye fonksiyon ekler ve aynı adlı tür fonksiyonunu yalnız o nesne için değiştirebilir. Kayıt teknik seçiciyle ilişkilidir. Özel fonksiyon yoksa ortak tür tanımı kullanılır. **Türden Fonksiyon Al…** tek bir tanımı kopyalar. **Özeli Temizle** ve kaydetme yeniden tür tanımına döndürür.
+
+Windows ve CentOS 8 üzerinde 85 test ve taslak düzenleyicisinin masaüstü koşumu geçti. İki aynı türde nesneyle kapsam ayrımı, kalıcılık, türden kopyalama, varsayılana dönme ve Python adı değişirken doğru üretim sınandı. CentOS arayüz testi Xvfb’de çalıştırıldı. [Çevrimdışı Git geçmişi](offline_packages.md#çevrimdışı-git-geçmişi) bölümünde Linux arşivi ve bundle birlikte kullanılır.
+
 Taslaklar tür bazında `QSettings` içinde saklanır. `function_templates.py` kullanıcı tanımlarını çalıştırmadan ayrıştırır, Python adlarına bağlar ve ortak pencere/bölge parametrelerini ekler. `fixture_rpc.py` başlık ve bölgeyi işlemden önce doğrular. Katalog penceresi değiştirilemez. Bölge kısıtı varken otomatik sekme açma uygulanmaz. Ana pencerenin açılması ve kapatılması yönetilen laboratuvar oturumuna bağlıdır. [Kullanım](sikulix_automation.md#fonksiyon-taslaklarını-düzenleyin)
 
 84 birim testi Windows ve CentOS’ta geçti. Taslak düzenleyicisinde tür değiştirme, yerel kaydetme, yeniden başlatma ve iki nesneye özel fonksiyon üretimi sınandı. Üretilen fonksiyonlarla Qt ve JavaFX senaryoları SikuliX 2.0.5’te denendi. Pencere kapsamı, yanlış bölge reddi, metin yazma/okuma/silme, checkbox, sekme ve açılır liste işlemleri ile yönetilen ana pencereyi kapatma kapsandı. Önceden açılmış standart Linux JavaFX için 0.1.2 sağlayıcı bulgusu geçerlidir.

@@ -36,6 +36,15 @@ session.assert_all(target, {"value": u"Demo", "enabled": True}, seconds=3)
 
 Örnek katalog adı `qt_settings_window_general_name_textbox` için `set_qt_settings_window_general_name_textbox(session, objects, u"Demo")` üretilir. Genel taslağı kullanıyorsanız aynı nesne için `set_textbox(session, objects.qt_settings_window_general_name_textbox, u"Demo")` çağrılır.
 
+### Yalnızca seçili nesneye fonksiyon ekleyin
+
+1. Türü seçin ve önizlemenin üstündeki katalog listesinden nesnenin Python adını seçin.
+2. **Nesneye Özel Düzenle** ile bir fonksiyon ekleyin. Mevcut bir fonksiyonu uyarlamak için **Türden Fonksiyon Al…** ile düzenleyiciye kopyalayın.
+3. **Taslağı Kaydet** ile kaydedin. Özel tanımla adı aynı olan tür fonksiyonu bu nesnede özel tanımdan gelir. Diğer tür fonksiyonları miras alınır. Aynı türün diğer nesneleri kendi tanımlarıyla devam eder.
+4. **Fonksiyon Kataloğu** çıktısında örneğin `verify_name(session, objects)` imzasını görürsünüz. Burada `verify` işlem adı, `name` nesnenin Python adıdır.
+
+Özel taslak, nesnenin teknik seçicisiyle yerel ayarlara kaydedilir. Python adını değiştirip kataloğu yeniden üretirseniz fonksiyon yeni adı kullanır. **Özeli Temizle** ve ardından **Taslağı Kaydet** ile nesnenin bütün fonksiyonları yeniden tür taslağından gelir. Dışa aktarılan Python modülü fonksiyonları çalıştırmak veya başka bilgisayarda düzenlemek için taşınabilir.
+
 | Parametre | Davranış |
 |---|---|
 | `window_name=None` | Katalog penceresi kullanılır. Verilen ad tam pencere başlığı veya temel başlık olabilir. |

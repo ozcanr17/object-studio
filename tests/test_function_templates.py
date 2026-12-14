@@ -6,7 +6,8 @@ from object_studio.catalog import observed
 from object_studio.drafts import TYPES
 from object_studio.fixture_client import Fixture
 from object_studio.fixture_rpc import execute, scoped_title
-from object_studio.function_templates import catalog_function_module, default_source, function_module, render
+from object_studio.function_templates import (catalog_function_module, default_source, function_module,
+                                              object_draft_key, render)
 
 
 class FunctionTemplateTests(unittest.TestCase):
@@ -52,6 +53,30 @@ class FunctionTemplateTests(unittest.TestCase):
                 render("textbox", source)
         a, b = self.record("First"), self.record("First")
         self.assertEqual(catalog_function_module([a, b])[1:], (0, 2))
+
+    def test_object_draft_adds_and_overrides_only_its_own_functions(self):
+        first, second = self.record("First"), self.record("Second")
+        renamed = dict(first, alias="my_first")
+        originals = {"textbox": default_source("textbox") +
+                     "\ndef inherited(session, target):\n    return 20\n"}
+        private = ("def get_textbox(session, target):\n    return 31\n\n"
+                   "def custom(session, target):\n    return 42\n")
+        self.assertEqual(object_draft_key(first), object_draft_key(renamed))
+        overrides = {object_draft_key(first): private}
+        namespace = {}
+        module, count, skipped = catalog_function_module([renamed, second], originals, overrides)
+        self.assertEqual((count, skipped), (2, 0))
+        exec(module, namespace)
+        objects = SimpleNamespace(my_first=renamed, **{second["alias"]: second})
+        session = Fixture(".", "qt")
+        session.get = Mock(return_value=11)
+        self.assertEqual(namespace["get_my_first"](session, objects), 31)
+        self.assertEqual(namespace["custom_my_first"](session, objects), 42)
+        self.assertEqual(namespace["inherited_my_first"](session, objects), 20)
+        self.assertEqual(namespace["get_" + second["alias"]](session, objects), 11)
+        self.assertNotIn("custom_" + second["alias"], namespace)
+        self.assertNotIn("def custom", function_module(("textbox",), {}, originals, overrides))
+        self.assertIn("def custom_textbox", function_module(("textbox",), {"textbox": renamed}, originals, overrides))
 
     def test_scope_never_retargets_or_chooses_first(self):
         session = SimpleNamespace(kind="qt", titles=["Settings Window · Qt", "Secondary Window · Qt"])

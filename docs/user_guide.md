@@ -70,7 +70,7 @@ Qt örneğinde Windows UI Automation, Linux AT-SPI kullanılır. JavaFX laboratu
 
 Python 2.7/Jython istemcisi sentetik testler için `get`, `set`, `copy`, `paste`, `clear`, `select`, `check`, `uncheck` ve `switch` sağlar. Görünürlük, ekran sınırı ve sağlayıcının bildirdiği renkler görüntü kaydetmeden doğrulanabilir. [SikuliX işlemleri ve @staticmethod örneği](sikulix_automation.md) · [Mimari](architecture.md)
 
-**Dışa Aktar → Fonksiyon Taslakları** her tür için düzenlenebilir Python fonksiyonları sunar. **Taslağı Düzenle** ile fonksiyon ekleyin veya değiştirin ve **Taslağı Kaydet** ile saklayın. Tarama yapmadan da kullanabilirsiniz. Türü veya **Tüm taslaklar** seçeneğini seçip kopyalayın ya da yeni bir `.py` dosyasına aktarın. Katalog açıkken mevcut Python adını seçebilirsiniz. Hazır genel taslaklar dağıtımın `examples/object_studio_functions.py` dosyasında bulunur.
+**Dışa Aktar → Fonksiyon Taslakları** her tür için düzenlenebilir Python fonksiyonları sunar. **Tür Taslağını Düzenle** seçeneği o tür için ortak fonksiyonları değiştirir. Katalog listesinden tek bir nesne seçip **Nesneye Özel Düzenle** ile yalnız o nesneye ekleme veya değişiklik yapabilirsiniz. **Taslağı Kaydet** ile saklayın. **Fonksiyon Kataloğu** özel ve ortak fonksiyonları bir araya getirir. Hazır genel taslaklar dağıtımın `examples/object_studio_functions.py` dosyasında bulunur.
 
 **Kontrol → Test kodu** seçilen koşulu ve süreyi Python veya SikuliX betiğine taşır. Bir test oturumu için seçiciyi ya da katalog değişkenini kullanabilir, ana pencere için tam betik kopyalayabilirsiniz. [Kullanım ve sonuçlar](sikulix_automation.md)
 
